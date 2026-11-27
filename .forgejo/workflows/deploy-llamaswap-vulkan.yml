@@ -1,0 +1,90 @@
+name: deploy-llamaswap-vulkan
+
+# Manual only, and deliberately so: this host is the Vulkan comparison bench, not
+# production. A push to `main` already restarts llama-swap on the ROCm host; doing
+# the same here on every commit would rebuild a second box for nothing. Dispatch it
+# when Vulkan has to catch up with a change that was already applied to ROCm.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-llamaswap-vulkan
+  cancel-in-progress: false
+
+env:
+  HOST: 192.168.18.12
+  DEPLOY_KEY: /run/credentials/forgejo-runner-ci.service/deploykey
+
+jobs:
+  deploy:
+    runs-on: host
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check over SSH that the LXC is up
+        run: |
+          if ! timeout 5 bash -c "echo > /dev/tcp/$HOST/22"; then
+            echo "::error::SSH not available on $HOST. Aborting deployment."
+            exit 1
+          fi
+
+      # The deploy key is authorized in `hosts/llamaswap-lxc/configuration.nix`, which
+      # both llama-swap hosts share. It therefore works on Vulkan only after that file
+      # has been applied there once by hand: a key cannot deploy itself.
+      - name: Check that the deploy key is authorized
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          if ! ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              "nixos-llamaswap-vulkan@$HOST" true; then
+            echo "::error::The deploy key is not authorized on $HOST yet: apply hosts/llamaswap-lxc/configuration.nix there by hand once. A key cannot deploy itself."
+            exit 1
+          fi
+
+      # A switch restarts llama-swap and kills whatever is measuring. ROCm cannot
+      # check this before an automatic deploy; here the run is manual, so a refusal
+      # costs a click and saves the battery.
+      - name: Refuse while a measurement is running
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          busy=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "nixos-llamaswap-vulkan@$HOST" \
+            "pgrep -af 'bench_model\.sh|spec-bench\.sh|rss-ladder\.sh|ctx-ceiling\.sh|llama-bench' || true")
+          if [ -n "$busy" ]; then
+            echo "::error::A measurement is running on $HOST; a switch would kill it. Re-dispatch when it ends."
+            echo "$busy"
+            exit 1
+          fi
+
+      # The benchmark scripts arrive on the host through this pin, and the last
+      # deploy of ROCm already carried the same bump. Repeated here so a Vulkan
+      # deploy never serves older scripts than ROCm does; the new rev is in this
+      # job log, because the change is not committed.
+      - name: Update the llama-bench-runner pin
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME"
+          export PATH="/run/current-system/sw/bin:$PATH"
+          nix run .#update-llama-bench-runner
+
+      - name: Deploy
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          export NIX_SSHOPTS="-i $DEPLOY_KEY \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+
+          nixos-rebuild switch --flake ".#nixos-llamaswap-vulkan" \
+            --target-host "nixos-llamaswap-vulkan@$HOST" --elevate=sudo

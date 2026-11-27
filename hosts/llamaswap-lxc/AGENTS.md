@@ -21,7 +21,12 @@ flake outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`.
 - The `llamaswap-rocm` branch runs `nixos-rebuild test`: it activates the
   configuration in the running system without making it the boot default, so a
   reboot reverts it.
-- `nixos-llamaswap-vulkan` is applied manually.
+- `nixos-llamaswap-vulkan` deploys only when `deploy-llamaswap-vulkan` is dispatched
+  from **Forgejo** (Actions → the workflow → Run workflow; the runner lives on
+  `nixos-ci`, so a dispatch on the GitHub mirror queues with nowhere to run). It is
+  the comparison bench, and it refuses to start while a measurement is alive on the
+  host. Applying it by hand is still possible and is the bootstrap the deploy key
+  needs.
 
 ## Dependencies
 
@@ -88,6 +93,13 @@ No sops-nix configuration. GPU/cache paths are not secret.
   (`signal: aborted`) and cuts the stream mid-write — the harness records that as
   `ERR_API`. Raise the window with `amdgpu.gttsize=16384 ttm.pages_limit=4194304` on the
   Proxmox kernel (`pages_limit` is in 4 KiB pages), or keep the model inside 13.9 GiB.
+- **Each backend reports a different total, and neither is the container (2026-11-27).**
+  On the ROCm host `ROCm0` reports the GTT alone (16384 MiB); on the Vulkan host
+  `Vulkan0` reports **VRAM + GTT = 20480 MiB** (`mem_info_vram_total` 4096 plus
+  `mem_info_gtt_total` 16384), while the container's cgroup is 18 GiB. The 2 GiB
+  difference is headroom the backend believes it has and the cgroup will not grant:
+  a Vulkan configuration that fits its own budget can still be OOM-killed. Read the
+  ceiling from the container, never from the device total.
 - `hostName` specialArg is mandatory - the module has no default.
 
 ## Modification guide

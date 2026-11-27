@@ -109,7 +109,10 @@ workflow on `nixos-ci`. Pushing to `main` runs `nixos-rebuild switch` against
 `llamaswap-rocm` branch runs `nixos-rebuild test`: it activates the configuration
 in the running system without making it the boot default, so a reboot reverts it.
 
-`nixos-llamaswap-vulkan` is applied manually. Remote:
+`nixos-llamaswap-vulkan` is not reached by a push: it deploys when the
+`deploy-llamaswap-vulkan` workflow is dispatched, which is the same
+`nixos-rebuild switch` the line below runs by hand. It refuses to run while a
+measurement is alive there. Remote, for the by-hand bootstrap:
 
 ```bash
 nixos-rebuild switch --flake .#nixos-llamaswap-vulkan --target-host <user>@<ip> --elevate=sudo

@@ -123,15 +123,23 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
     `hosts/nixos-omniroute/configuration.nix`. **A key cannot deploy itself**: until
     that host has been applied by hand once, the workflow fails with
     `Permission denied (publickey)`, and that is the bootstrap, not a broken job.
+- `.forgejo/workflows/deploy-llamaswap-vulkan.yml` deploys the Vulkan host, and
+  **only on `workflow_dispatch`**. It is the comparison bench, not production, so a
+  push does not rebuild it; dispatch it when it has to catch up with a change
+  already applied to ROCm. It runs the same `update-llama-bench-runner` step, and
+  before that it refuses to run while a measurement is alive on the host
+  (`bench_model.sh`, `spec-bench.sh`, `rss-ladder.sh`, `ctx-ceiling.sh`,
+  `llama-bench`), because a switch restarts llama-swap and kills the run.
 - The deploy key is the sops secret `deploy-key`; systemd exposes it to
   `forgejo-runner-ci` as a credential.
 - Before building, the workflow runs `nix run .#update-llama-bench-runner`, which
   points `llamaBenchRunner` at the runner repository's published `main` (see
   `DECISIONS.md`). That change is not committed: the deployed pin can be ahead of
   the committed one and the job log is its record.
-- Only `nixos-llamaswap-rocm` and `nixos-omniroute` are automated. The rest of the
-  hosts are applied manually. A push to `main` is therefore a production action: do
-  not push configuration that is not ready to deploy.
+- Only `nixos-llamaswap-rocm` and `nixos-omniroute` deploy on a push. The Vulkan
+  host deploys only when dispatched, and the rest of the hosts are applied by hand.
+  A push to `main` is therefore a production action: do not push configuration that
+  is not ready to deploy.
 
 ## Nix conventions
 
