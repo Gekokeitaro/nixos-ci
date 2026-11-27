@@ -5,7 +5,7 @@ State of this host and what is still open. Mechanics live in
 [`../../skills/model-files/SKILL.md`](../../skills/model-files/SKILL.md); what is
 deployed on the host, in [`../../MEMORY.md`](../../MEMORY.md).
 
-Last updated: 2026-11-22.
+Last updated: 2026-11-27.
 
 ## Variants
 
@@ -75,6 +75,34 @@ Per-model knob values are in each model's `.nix`, where they are applied.
   which is the convention for building the `.nix`. Performance depends on the
   hardware and the llama.cpp version, so the family values are a starting point to
   tune, not a fixed truth.
+
+## Vulkan profile
+
+- `nixos-llamaswap-vulkan` runs the same pin as ROCm (`b12774-1715275`) and is
+  measured against it on one GGUF since 2026-11-27
+  (`../llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/vulkan.md`). It is a
+  comparison bench, not production; it deploys only on dispatch.
+- **The Vulkan build is at its compile-time ceiling.** nixpkgs sets `GGML_VULKAN=ON`
+  and puts `shaderc` in `nativeBuildInputs`, so the shaders are compiled at build
+  time (`find_package(Vulkan COMPONENTS glslc REQUIRED)`). Every fast shader variant
+  — integer dot, coopmat, coopmat2, bf16, fp4/e2m1, e4m3 — is **auto-detected** by
+  testing glslc; none is a switch. The device line proves what got in:
+  `fp16: dot2 bf16: 0 fp4: 0 int dot: 1 matrix cores: none`. What is missing is
+  RDNA2 hardware, not a flag. The only Vulkan cmake options that exist are debug
+  ones (`GGML_VULKAN_CHECK_RESULTS`, `_DEBUG`, `_MEMORY_DEBUG`, `_SHADER_DEBUG_INFO`,
+  `_VALIDATE`, `_RUN_TESTS`) and all of them make it slower.
+- **The real Vulkan knob is a runtime env var, and it is set conservatively:
+  `GGML_VK_MAX_NODES_PER_SUBMIT=1`** (upstream default 100). At 1 every graph node is
+  its own submission. It was added as a DeviceLost workaround, and the upstream fix
+  (`PR #24872`) landed in **b9782** — thousands of builds before ours, so the cap may
+  be pure cost now. It hangs off `systemd.services.llama-swap.environment` via
+  `gpuEnv`, so **a battery launched over SSH does not inherit it** and measures the
+  best case, not the served one.
+- `-DGGML_CUDA_FA_ALL_QUANTS=ON` is passed on both hosts and is a CUDA/HIP-only
+  option: inert on Vulkan, and it should be conditional.
+- The backend reports **20480 MiB** of device memory because it sums the 4 GiB
+  carve-out and the 16 GiB GTT; the container is 18 GiB, so it believes in 2 GiB it
+  will not get. Read the ceiling from the cgroup.
 
 ## Memory budget
 

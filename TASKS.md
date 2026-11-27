@@ -19,6 +19,14 @@ moves to the file that owns it.
    about. Task: one GGUF (the reference 9B, whose ROCm numbers are the yardstick), the same battery
    on both profiles, the same health gate, and a fault/tg64 table over a multi-hour run. Only then
    is a model with no ROCm path — Bonsai, or anything else that aborts — served on Vulkan.
+   **Started 2026-11-27.** The ROCm half is closed: 147 rows, 15/15 steps, `tg64` 11.62-11.72 over
+   2 h 08 (`llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/base.md`). The Vulkan half was
+   launched at 12:48:51 UTC on the same GGUF and the same build (`b12774-1715275`), detached, ETA
+   ~15:00; partial results in `…/vulkan.md`. First read: `tg` −4 % and ~+600 MiB of peak Δ against
+   ROCm, `pp512` faster, `pp16` 13 % slower — no abort in the first 38 minutes. **Pending: close
+   it, read the 15 gates, then the `GGML_VK_MAX_NODES_PER_SUBMIT` A/B (100 vs 1, served-style;
+   `llama-bench-runner/TASKS.md`).** Until that A/B lands the Vulkan numbers are its best case: the
+   battery does not inherit the service's environment.
 
 0. **Roles for the parity run, prepared 2026-11-23 (pending deploy).** The six roles from
    `modelLib.profiles.roles` are now declared on `Unsloth-gemma-4-12B-…` (replacing its
@@ -82,3 +90,20 @@ moves to the file that owns it.
    entries**; the deploy is the one pending. After it: prove the POST, then measure scale 0
    against scale 1 on the same tests (the bare id has no role suite, so start with `--triage` on
    the DavidAU entry and only spend a CORE if it does not lose).
+8. **Push the two local commits and update n8n in the same sitting (2026-11-27).** `HEAD` is
+   `75b50bc`, two commits ahead of `origin/main`, and they are **not pushed on purpose**: the
+   merge of the two llama-swap workflows **renames the file** to
+   `deploy-llamaswap.yml`, and n8n dispatches by file name
+   (`POST …/actions/workflows/{workflowfilename}/dispatches`). Pushing it without touching the
+   n8n node turns every dispatch into a 404. Order: `git push` → the push deploys ROCm with the
+   new file → point the n8n HTTP node at
+   `{{ $json.url }}/actions/workflows/deploy-llamaswap.yml/dispatches` with body
+   `{"ref":"main","inputs":{"target":"rocm"}}`. Do not push while a measurement runs: the push
+   deploys ROCm and restarts llama-swap. Detail and rationale: `docs/adr/0005`.
+9. **Two packaging cleanups the Vulkan review found (2026-11-27).** In
+   `hosts/llamaswap-lxc/packages/llama-cpp/default.nix`: `-DGGML_CUDA_FA_ALL_QUANTS=ON` is a
+   CUDA/HIP-only option and is passed on the Vulkan host too — make it
+   `lib.optionals isLlamacppRocm`. And add an assert that the Vulkan build actually carries
+   `-DGGML_VULKAN=ON` in `oldAttrs.cmakeFlags`, the way the build-number pair is asserted, so a
+   wrong `vulkanSupport` ternary fails at evaluation instead of shipping a CPU-only binary. Both
+   need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch, `target: vulkan`).
