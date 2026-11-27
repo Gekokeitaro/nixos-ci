@@ -93,11 +93,20 @@ Per-model knob values are in each model's `.nix`, where they are applied.
   `_VALIDATE`, `_RUN_TESTS`) and all of them make it slower.
 - **The real Vulkan knob is a runtime env var, and it is set conservatively:
   `GGML_VK_MAX_NODES_PER_SUBMIT=1`** (upstream default 100). At 1 every graph node is
-  its own submission. It was added as a DeviceLost workaround, and the upstream fix
-  (`PR #24872`) landed in **b9782** — thousands of builds before ours, so the cap may
-  be pure cost now. It hangs off `systemd.services.llama-swap.environment` via
-  `gpuEnv`, so **a battery launched over SSH does not inherit it** and measures the
-  best case, not the served one.
+  its own submission. **Measured evidence says it earns its keep:** the battery of
+  2026-11-27 ran *without* it (an SSH shell does not inherit `systemd.services.llama-swap.environment`),
+  hit `vk::DeviceLostError` at 63 minutes, and left the GPU wedged until a host power
+  cycle (`vulkan.md`). Do not remove it on the strength of "the upstream fix is already
+  in b9782" — that reasoning was wrong once already.
+- **It is a Vulkan-only knob**, despite the comment in `configuration.nix` calling it
+  "shared": the variable is read in `ggml-vulkan.cpp` and nowhere in the ROCm path, so
+  on `nixos-llamaswap-rocm` it does nothing.
+- **The fault signature is this host's, not the model's:** read page faults
+  (`PERMISSION_FAULTS: 0x3`, `RW: 0x0`) from UTCL2/TCP, then `ring comp_1.1.0 timeout`,
+  `Ring comp_1.1.0 reset failed`, a full `MODE2 reset` that reports `device wedged, but
+  recovered through reset` and finally `Failed to initialize parser -125!`. After that
+  the GPU answers with nominal clocks (`*2200 MHz`, 62 °C, 0 % busy) at ~44 % of the
+  `tg64` baseline: **power-cycle the Proxmox host**, a container restart will not do it.
 - `-DGGML_CUDA_FA_ALL_QUANTS=ON` is passed on both hosts and is a CUDA/HIP-only
   option: inert on Vulkan, and it should be conditional.
 - The backend reports **20480 MiB** of device memory because it sums the 4 GiB

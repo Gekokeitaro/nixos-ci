@@ -22,11 +22,20 @@ moves to the file that owns it.
    **Started 2026-11-27.** The ROCm half is closed: 147 rows, 15/15 steps, `tg64` 11.62-11.72 over
    2 h 08 (`llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/base.md`). The Vulkan half was
    launched at 12:48:51 UTC on the same GGUF and the same build (`b12774-1715275`), detached, ETA
-   ~15:00; partial results in `…/vulkan.md`. First read: `tg` −4 % and ~+600 MiB of peak Δ against
-   ROCm, `pp512` faster, `pp16` 13 % slower — no abort in the first 38 minutes. **Pending: close
-   it, read the 15 gates, then the `GGML_VK_MAX_NODES_PER_SUBMIT` A/B (100 vs 1, served-style;
-   `llama-bench-runner/TASKS.md`).** Until that A/B lands the Vulkan numbers are its best case: the
-   battery does not inherit the service's environment.
+   ~15:00; partial results in `…/vulkan.md`. **Verdict, 2026-11-27 13:51:46:** Vulkan
+   **lost the device** after 63 minutes and 70 of 147 rows. `vk::DeviceLostError` from
+   `llama-bench`, and on the Proxmox host ten read page faults then `ring comp_1.1.0
+   timeout` → failed per-ring reset → full MODE2 reset → `device wedged, but recovered
+   through reset` → `Failed to initialize parser -125!`. The GPU then reads nominal
+   clocks at 44 % of its `tg64` baseline until a **host power cycle**. It was the
+   **uncapped** path (`GGML_VK_MAX_NODES_PER_SUBMIT` is service-scoped and the battery
+   does not inherit it) and it followed the `-b 4096` rows that peaked 11 094 MiB. ROCm
+   ran the same battery for 2 h 08 with every gate between 11.62 and 11.72. So the
+   profile is **worse than ROCm under this workload, not merely slower**: ~4 % less tg,
+   ~600 MiB more peak, and a driver failure ROCm never produced. Next arms, in order:
+   the battery with the cap at 1, the uncapped arm with `GGML_VK_SERIALIZE_SUBMISSIONS=1`,
+   and `-lm mmap` on the `-b 4096` steps (upstream issue #27360 reports this exact GPU
+   fixed by `--load-mode mmap`). The upstream issue table and URLs are in `vulkan.md`.
 
 0. **Roles for the parity run, prepared 2026-11-23 (pending deploy).** The six roles from
    `modelLib.profiles.roles` are now declared on `Unsloth-gemma-4-12B-…` (replacing its
