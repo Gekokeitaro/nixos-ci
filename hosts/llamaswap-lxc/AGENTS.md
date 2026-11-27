@@ -16,17 +16,21 @@ flake outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`.
 
 ## Deployment
 
+- Both hosts deploy from one workflow, `.forgejo/workflows/deploy-llamaswap.yml`.
 - `nixos-llamaswap-rocm` is deployed automatically from `main` by the Forgejo
   workflow on `nixos-ci`. Pushing to `main` runs `nixos-rebuild switch`.
 - The `llamaswap-rocm` branch runs `nixos-rebuild test`: it activates the
   configuration in the running system without making it the boot default, so a
   reboot reverts it.
-- `nixos-llamaswap-vulkan` deploys only when `deploy-llamaswap-vulkan` is dispatched
-  from **Forgejo** (Actions → the workflow → Run workflow; the runner lives on
-  `nixos-ci`, so a dispatch on the GitHub mirror queues with nowhere to run). It is
-  the comparison bench, and it refuses to start while a measurement is alive on the
-  host. Applying it by hand is still possible and is the bootstrap the deploy key
-  needs.
+- `nixos-llamaswap-vulkan` is the comparison bench and **never deploys on a
+  push**: dispatch the workflow with `target: vulkan`, or `target: both` to bring
+  it up to the generation ROCm just got (ROCm first, and Vulkan only if ROCm
+  succeeded). Dispatch from **Forgejo** — the runner lives on `nixos-ci`, so a
+  dispatch on the GitHub mirror queues with nowhere to run. Applying it by hand is
+  still possible and is the bootstrap the deploy key needs.
+- A dispatch fails while a measurement is alive on its target host, on either
+  host, instead of restarting llama-swap under it. n8n's dispatch of `target:
+  rocm` therefore waits for a battery to end; only a push can still cut one.
 
 ## Dependencies
 

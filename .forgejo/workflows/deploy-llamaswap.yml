@@ -1,0 +1,216 @@
+name: deploy-llamaswap
+
+# One file for both llama-swap hosts. **The file name is an API contract**: n8n
+# dispatches `deploy-llamaswap.yml` through
+# `POST /repos/{owner}/{repo}/actions/workflows/{workflowfilename}/dispatches`,
+# which is indexed by file name and has no numeric id. Renaming this file breaks
+# that caller, so the name is fixed (ADR 0005).
+#
+# ROCm is production: every push to `main` deploys it, and the `llamaswap-rocm`
+# branch deploys it as `test`. Vulkan is the comparison bench: it deploys only
+# when this workflow is dispatched with `target: vulkan` or `target: both`.
+on:
+  push:
+    branches:
+      - main
+      - llamaswap-rocm
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Host to deploy: rocm, vulkan, or both (ROCm first)'
+        required: true
+        type: choice
+        default: rocm
+        options:
+          - rocm
+          - vulkan
+          - both
+
+# Serialised and never cancelled. Without this block, Forgejo cancels the running
+# invocation of a workflow when a push arrives, which would kill a manual Vulkan
+# deploy mid-switch. A queued deploy waits instead.
+concurrency:
+  group: deploy-llamaswap
+  cancel-in-progress: false
+
+env:
+  DEPLOY_KEY: /run/credentials/forgejo-runner-ci.service/deploykey
+
+jobs:
+  deploy_rocm:
+    name: deploy nixos-llamaswap-rocm
+    runs-on: host
+    # A push always deploys ROCm, whatever the dispatch form says. On a push
+    # `inputs.target` is empty, so only the first comparison can be true.
+    if: forgejo.event_name == 'push' || inputs.target == 'rocm' || inputs.target == 'both'
+    env:
+      HOST: 192.168.18.11
+      HOST_USER: nixos-llamaswap-rocm
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check over SSH that the LXC is up
+        run: |
+          if ! timeout 5 bash -c "echo > /dev/tcp/$HOST/22"; then
+            echo "::error::SSH not available on $HOST. Aborting deployment."
+            exit 1
+          fi
+
+      # The deploy key is authorized in `hosts/llamaswap-lxc/configuration.nix`,
+      # which both llama-swap hosts share. It works on a host only after that file
+      # has been applied there once by hand: a key cannot deploy itself.
+      - name: Check that the deploy key is authorized
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          if ! ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              "$HOST_USER@$HOST" true; then
+            echo "::error::The deploy key is not authorized on $HOST yet: apply hosts/llamaswap-lxc/configuration.nix there by hand once. A key cannot deploy itself."
+            exit 1
+          fi
+
+      # A switch restarts llama-swap and kills whatever is measuring. A push
+      # cannot be stopped; a dispatch can, so a dispatch fails instead of
+      # interrupting a running battery. n8n dispatches this workflow, and this is
+      # the step that makes its deploy wait for the measurement to end.
+      - name: Refuse while a measurement is running
+        if: forgejo.event_name == 'workflow_dispatch'
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          busy=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$HOST_USER@$HOST" \
+            "pgrep -af 'bench_model\.sh|spec-bench\.sh|rss-ladder\.sh|ctx-ceiling\.sh|llama-bench' || true")
+          if [ -n "$busy" ]; then
+            echo "::error::A measurement is running on $HOST; a switch would kill it. Dispatch again when it ends."
+            echo "$busy"
+            exit 1
+          fi
+
+      # The llamaBenchRunner pin lags behind every time the runner's repository
+      # gains commits. It is updated here, before building: the new rev ends up in
+      # the job log, because this change is not committed.
+      - name: Update the llama-bench-runner pin
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME"
+          # The runner service pins its PATH in systemd and `nix` only shows up there
+          # after this host's next `nixos-rebuild`; the system profile already
+          # has it, so it is prepended. Remove this once the host is applied.
+          export PATH="/run/current-system/sw/bin:$PATH"
+          nix run .#update-llama-bench-runner
+
+      - name: Deploy
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          export NIX_SSHOPTS="-i $DEPLOY_KEY \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+
+          if [ "${{ forgejo.ref_name }}" = "main" ]; then
+            action=switch
+          else
+            action=test
+          fi
+
+          nixos-rebuild "$action" --flake ".#$HOST_USER" \
+            --target-host "$HOST_USER@$HOST" --elevate=sudo
+
+  deploy_vulkan:
+    name: deploy nixos-llamaswap-vulkan
+    runs-on: host
+    # Ordered behind ROCm, and only for a dispatch that names Vulkan. `always()`
+    # keeps this job alive when ROCm was skipped (target: vulkan); the `both` case
+    # then has to prove ROCm succeeded, which is checked in the next job's step
+    # rather than in an expression.
+    needs: [deploy_rocm]
+    if: always() && forgejo.event_name == 'workflow_dispatch' && inputs.target != 'rocm'
+    env:
+      HOST: 192.168.18.12
+      HOST_USER: nixos-llamaswap-vulkan
+      ROCM_RESULT: ${{ needs.deploy_rocm.result }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # target=both means "bring the bench up to the generation ROCm now serves".
+      # If ROCm did not land, Vulkan is not deployed out of order.
+      - name: Require a successful ROCm deploy when deploying both
+        if: inputs.target == 'both'
+        run: |
+          if [ "$ROCM_RESULT" != "success" ]; then
+            echo "::error::target=both and the ROCm deploy ended as '$ROCM_RESULT'. Vulkan is not deployed out of order."
+            exit 1
+          fi
+
+      - name: Check over SSH that the LXC is up
+        run: |
+          if ! timeout 5 bash -c "echo > /dev/tcp/$HOST/22"; then
+            echo "::error::SSH not available on $HOST. Aborting deployment."
+            exit 1
+          fi
+
+      - name: Check that the deploy key is authorized
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          if ! ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              "$HOST_USER@$HOST" true; then
+            echo "::error::The deploy key is not authorized on $HOST yet: apply hosts/llamaswap-lxc/configuration.nix there by hand once. A key cannot deploy itself."
+            exit 1
+          fi
+
+      - name: Refuse while a measurement is running
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          busy=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$HOST_USER@$HOST" \
+            "pgrep -af 'bench_model\.sh|spec-bench\.sh|rss-ladder\.sh|ctx-ceiling\.sh|llama-bench' || true")
+          if [ -n "$busy" ]; then
+            echo "::error::A measurement is running on $HOST; a switch would kill it. Dispatch again when it ends."
+            echo "$busy"
+            exit 1
+          fi
+
+      # Resolved per job, not shared: jobs have separate checkouts, so a `both`
+      # dispatch can land two consecutive llama-bench-runner revisions if the
+      # runner repository gains a commit between the two deploys. Each job log
+      # names the rev it resolved.
+      - name: Update the llama-bench-runner pin
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME"
+          export PATH="/run/current-system/sw/bin:$PATH"
+          nix run .#update-llama-bench-runner
+
+      - name: Deploy
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          export NIX_SSHOPTS="-i $DEPLOY_KEY \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+
+          nixos-rebuild switch --flake ".#$HOST_USER" \
+            --target-host "$HOST_USER@$HOST" --elevate=sudo

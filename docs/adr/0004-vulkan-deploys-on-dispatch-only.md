@@ -2,7 +2,7 @@
 
 **Date**: 2026-11-27
 
-**Status**: Accepted.
+**Status**: Superseded by [ADR 0005](0005-one-deploy-workflow-for-both-hosts.md).
 
 ## Context
 

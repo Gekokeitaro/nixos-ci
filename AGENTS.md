@@ -106,16 +106,28 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 - Forgejo Actions runs on the `nixos-ci` host. There are two runner instances:
   `ci` (label `host:host`, used for deployment) and `nixos-runner` (label
   `docker`, used for containerized jobs).
-- `.forgejo/workflows/deploy-llamaswap-rocm.yml` deploys the ROCm host:
+- `.forgejo/workflows/deploy-llamaswap.yml` deploys **both** llama-swap hosts:
   - push to `main` → `nixos-rebuild switch` against `nixos-llamaswap-rocm`;
   - push to `llamaswap-rocm` → `nixos-rebuild test` (activates in the running
-    system without making it the boot default; a reboot reverts it).
+    system without making it the boot default; a reboot reverts it);
+  - `workflow_dispatch` takes `target`: `rocm` (the default), `vulkan` or `both`.
+    Vulkan **never** runs on a push; with `both`, the Vulkan job needs the ROCm
+    job and refuses unless it ended `success`, so the bench cannot end on a
+    different generation than production.
+  - A **dispatch** refuses while a measurement is alive on its target host
+    (`bench_model.sh`, `spec-bench.sh`, `rss-ladder.sh`, `ctx-ceiling.sh`,
+    `llama-bench`): a switch restarts llama-swap and kills the run, so the job
+    fails instead of interrupting it. A push cannot be guarded — hence the rule
+    below.
   - The file declares no `schedule`; Forgejo mirrors the GitHub repository and
-    syncs hourly, and that sync arrives as a push event, so the deploy also runs
-    about once an hour. A push to `main` starts it immediately, and
-    `workflow_dispatch` forces one on demand. Consequence, and it outranks
-    convenience: **never push `nixos-ci` while a measurement is running** — the
-    deploy restarts llama-swap and kills the run.
+    syncs hourly, and that sync arrives as a push event, so the ROCm deploy also
+    runs about once an hour. Consequence, and it outranks convenience: **never
+    push `nixos-ci` while a measurement is running** — the deploy restarts
+    llama-swap and kills the run.
+  - **The file name is an API contract.** n8n dispatches it by name through
+    `POST …/actions/workflows/deploy-llamaswap.yml/dispatches` with
+    `{"ref":"main","inputs":{"target":"rocm"}}`; the endpoint has no numeric id,
+    so renaming the file breaks that caller (ADR 0005).
 - `.forgejo/workflows/deploy-omniroute.yml` deploys the gateway:
   - push to `main` touching `hosts/nixos-omniroute/`, `common/` or the flake →
     `nixos-rebuild switch` against `nixos-omniroute`; `workflow_dispatch` forces one.
@@ -123,13 +135,6 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
     `hosts/nixos-omniroute/configuration.nix`. **A key cannot deploy itself**: until
     that host has been applied by hand once, the workflow fails with
     `Permission denied (publickey)`, and that is the bootstrap, not a broken job.
-- `.forgejo/workflows/deploy-llamaswap-vulkan.yml` deploys the Vulkan host, and
-  **only on `workflow_dispatch`**. It is the comparison bench, not production, so a
-  push does not rebuild it; dispatch it when it has to catch up with a change
-  already applied to ROCm. It runs the same `update-llama-bench-runner` step, and
-  before that it refuses to run while a measurement is alive on the host
-  (`bench_model.sh`, `spec-bench.sh`, `rss-ladder.sh`, `ctx-ceiling.sh`,
-  `llama-bench`), because a switch restarts llama-swap and kills the run.
 - The deploy key is the sops secret `deploy-key`; systemd exposes it to
   `forgejo-runner-ci` as a credential.
 - Before building, the workflow runs `nix run .#update-llama-bench-runner`, which

@@ -17,8 +17,9 @@ Both llama-swap hosts were switched on **2026-11-27**: ROCm at 10:32 UTC by the
 workflow, Vulkan at 10:47 by hand. Both answer `build_info b12774-1715275`, the pin
 in `packages/llama-cpp/versions.nix`, so **v1.1.0 is what runs** and the build metadata
 finally belongs to the release it names. The 2026-11-24 note (`4803b6d`, generation
-145, `v1.0.0`) no longer describes either host. The Vulkan host deploys only when
-`deploy-llamaswap-vulkan` is dispatched (`docs/adr/0004`).
+145, `v1.0.0`) no longer describes either host. Both hosts deploy from one workflow,
+`deploy-llamaswap.yml`: ROCm on a push, Vulkan only with `target: vulkan` or
+`both` (`docs/adr/0005`).
 A push to `main` deploys: **the job log records whether the switch ran**, and it, not this file,
 holds the revision. An hourly mirror sync also arrives as a push event, so a restart of
 `llama-swap` alone is not proof of a deploy — the **generation** is
@@ -31,7 +32,7 @@ holds the revision. An hourly mirror sync also arrives as a push event, so a res
 |---|---|---|---|
 | `nixos-ci` | builds LXC images and runs the Forgejo runners | repo configuration | runs the deploy workflow; its last observed run switched `nixos-llamaswap-rocm` on 2026-11-24 |
 | `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | switch 2026-11-27 10:32 UTC; `/props` answers `b12774-1715275`, the `versions.nix` pin (v1.1.0) | serving GGUFs |
-| `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), the comparison bench | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275`; deploys only when `deploy-llamaswap-vulkan` is dispatched | measuring against ROCm |
+| `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), the comparison bench | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275`; deploys only with `target: vulkan`/`both` in `deploy-llamaswap.yml` | measuring against ROCm |
 | `nixos-pi-agent` | `pi` sessions against OmniRoute | configuration on `main` | manual deployment; `models.json` needs normalising (see `TASKS.md`) |
 
 `nixos-forgejo` hosts Forgejo with Actions active and registration closed;
