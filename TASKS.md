@@ -90,8 +90,9 @@ moves to the file that owns it.
    entries**; the deploy is the one pending. After it: prove the POST, then measure scale 0
    against scale 1 on the same tests (the bare id has no role suite, so start with `--triage` on
    the DavidAU entry and only spend a CORE if it does not lose).
-8. **Push the local commits and update n8n in the same sitting (2026-11-27).** `HEAD` is
-   `aa714b2`, three commits ahead of `origin/main`, and they are **not pushed on purpose**: the
+8. **Push the local commits and update n8n in the same sitting (2026-11-27).** `main` is
+   **ahead of `origin/main`** and stays that way on purpose (the count is whatever `git log`
+   says, not a fact worth copying): the
    merge of the two llama-swap workflows **renames the file** to
    `deploy-llamaswap.yml`, and n8n dispatches by file name
    (`POST …/actions/workflows/{workflowfilename}/dispatches`). Pushing it without touching the
