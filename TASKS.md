@@ -5,21 +5,6 @@ moves to the file that owns it.
 
 ## Pending
 
-0. ~~**The Vulkan profile is the fallback this host may need, and it is unstable.**~~
-   **Closed 2026-11-29 — see `docs/adr/0006`.** Three batteries on the reference GGUF lost
-   the device under three configurations (no cap, the served cap of 1, and `-lm mmap`),
-   in 63 min, 37 min and 99 s, with three surfaces of one class: a kernel fault on the
-   compute context, a MODE2 reset that leaves the parser broken, and `tg64` at ~0.4× until
-   the Proxmox host is power-cycled — a container restart does not clear it.
-   **Both containers share the same `/dev/dri`**, so the wedge takes the serving host with
-   it: on 2026-11-29, minutes after the `mmap` arm, `nixos-llamaswap-rocm` read `tg64` 1.85
-   and `pp16` 25.98 against ~11.6 and ~87, with `llama-swap` still answering. The decision:
-   Vulkan is an experimental bench, never a serving fallback; no model enters the park
-   because it needs Vulkan; the third diagnostic arm is abandoned. Evidence and the three
-   traces: `llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/vulkan.md`. The open
-   question it leaves is upstream (ROCm aborts on RDNA2 for some families), and a build
-   bump is the only thing that reopens it.
-
 0. **Roles for the parity run, prepared 2026-11-23 (pending deploy).** The six roles from
    `modelLib.profiles.roles` are now declared on `Unsloth-gemma-4-12B-…` (replacing its
    instruct-only filter), `Unsloth-gemma-4-E4B-…`, `DavidAU-Qwen3.8-27B-…` and
