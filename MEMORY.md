@@ -5,13 +5,14 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-11-27.
+Last updated: 2026-11-29.
 
 ## Working tree
 
-`HEAD` is **`cebbaf5`**, one commit ahead of `origin/main` **on purpose**: a battery is
-running on `nixos-llamaswap-rocm`, and a push to `main` deploys and restarts
-llama-swap. Push when the run ends.
+`HEAD` is **`b3bd681`**, six commits ahead of `origin/main` **on purpose**: the merge
+of the two llama-swap workflows renames the file n8n dispatches by name, so the push
+and the n8n node move together (`TASKS.md` item 8, `docs/adr/0005`). A push to `main`
+deploys ROCm and restarts llama-swap, so it also waits for no measurement to be running.
 
 Both llama-swap hosts were switched on **2026-11-27**: ROCm at 10:32 UTC by the
 workflow, Vulkan at 10:47 by hand. Both answer `build_info b12774-1715275`, the pin
@@ -32,7 +33,7 @@ holds the revision. An hourly mirror sync also arrives as a push event, so a res
 |---|---|---|---|
 | `nixos-ci` | builds LXC images and runs the Forgejo runners | repo configuration | runs the deploy workflow; its last observed run switched `nixos-llamaswap-rocm` on 2026-11-24 |
 | `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | switch 2026-11-27 10:32 UTC; `/props` answers `b12774-1715275`, the `versions.nix` pin (v1.1.0) | serving GGUFs |
-| `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), the comparison bench | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275`; deploys only with `target: vulkan`/`both` in `deploy-llamaswap.yml` | measuring against ROCm |
+| `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), bench only | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275` | **not a serving fallback** (`docs/adr/0006`): loses the device under every configuration tried, and the wedge takes the ROCm host with it; **wedged since 2026-11-29 20:04 UTC until the Proxmox host is power-cycled** |
 | `nixos-pi-agent` | `pi` sessions against OmniRoute | configuration on `main` | manual deployment; `models.json` needs normalising (see `TASKS.md`) |
 
 `nixos-forgejo` hosts Forgejo with Actions active and registration closed;

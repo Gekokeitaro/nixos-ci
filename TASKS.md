@@ -5,37 +5,20 @@ moves to the file that owns it.
 
 ## Pending
 
-0. **The Vulkan profile is the fallback this host may need, and it is unstable.**
-   `nixos-llamaswap-vulkan` exists and is applied by hand (it is the second flake output of the
-   same `configuration.nix`), so switching the model host to Vulkan is a decision, not a rebuild.
-   The reason to keep it on the table: at least one family we want to serve **aborts on ROCm with
-   our GPU class** — PrismML's ternary Bonsai says so in its own `KNOWN_ISSUES.md` (*“ROCm/HIP aborts
-   on consumer RDNA2 GPUs (for example gfx1030)”*, status open, no HIP workaround, *try the Vulkan
-   build*), and this host is `gfx1035` presented as `gfx1030`. The reason not to switch today: the
-   Vulkan profile has been the unstable one, and nothing here has measured it since the
-   llama.cpp 1.0.0 batteries. **What changed is that the workspace can now attack that**: the
-   battery, `spec-bench`, the context grid, the health gate (`tg` against a per-GGUF baseline) and
-   the `dmesg` page-fault signature all exist, so instability can be measured instead of argued
-   about. Task: one GGUF (the reference 9B, whose ROCm numbers are the yardstick), the same battery
-   on both profiles, the same health gate, and a fault/tg64 table over a multi-hour run. Only then
-   is a model with no ROCm path — Bonsai, or anything else that aborts — served on Vulkan.
-   **Started 2026-11-27.** The ROCm half is closed: 147 rows, 15/15 steps, `tg64` 11.62-11.72 over
-   2 h 08 (`llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/base.md`). The Vulkan half was
-   launched at 12:48:51 UTC on the same GGUF and the same build (`b12774-1715275`), detached, ETA
-   ~15:00; partial results in `…/vulkan.md`. **Verdict, 2026-11-27 13:51:46:** Vulkan
-   **lost the device** after 63 minutes and 70 of 147 rows. `vk::DeviceLostError` from
-   `llama-bench`, and on the Proxmox host ten read page faults then `ring comp_1.1.0
-   timeout` → failed per-ring reset → full MODE2 reset → `device wedged, but recovered
-   through reset` → `Failed to initialize parser -125!`. The GPU then reads nominal
-   clocks at 44 % of its `tg64` baseline until a **host power cycle**. It was the
-   **uncapped** path (`GGML_VK_MAX_NODES_PER_SUBMIT` is service-scoped and the battery
-   does not inherit it) and it followed the `-b 4096` rows that peaked 11 094 MiB. ROCm
-   ran the same battery for 2 h 08 with every gate between 11.62 and 11.72. So the
-   profile is **worse than ROCm under this workload, not merely slower**: ~4 % less tg,
-   ~600 MiB more peak, and a driver failure ROCm never produced. Next arms, in order:
-   the battery with the cap at 1, the uncapped arm with `GGML_VK_SERIALIZE_SUBMISSIONS=1`,
-   and `-lm mmap` on the `-b 4096` steps (upstream issue #27360 reports this exact GPU
-   fixed by `--load-mode mmap`). The upstream issue table and URLs are in `vulkan.md`.
+0. ~~**The Vulkan profile is the fallback this host may need, and it is unstable.**~~
+   **Closed 2026-11-29 — see `docs/adr/0006`.** Three batteries on the reference GGUF lost
+   the device under three configurations (no cap, the served cap of 1, and `-lm mmap`),
+   in 63 min, 37 min and 99 s, with three surfaces of one class: a kernel fault on the
+   compute context, a MODE2 reset that leaves the parser broken, and `tg64` at ~0.4× until
+   the Proxmox host is power-cycled — a container restart does not clear it.
+   **Both containers share the same `/dev/dri`**, so the wedge takes the serving host with
+   it: on 2026-11-29, minutes after the `mmap` arm, `nixos-llamaswap-rocm` read `tg64` 1.85
+   and `pp16` 25.98 against ~11.6 and ~87, with `llama-swap` still answering. The decision:
+   Vulkan is an experimental bench, never a serving fallback; no model enters the park
+   because it needs Vulkan; the third diagnostic arm is abandoned. Evidence and the three
+   traces: `llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/vulkan.md`. The open
+   question it leaves is upstream (ROCm aborts on RDNA2 for some families), and a build
+   bump is the only thing that reopens it.
 
 0. **Roles for the parity run, prepared 2026-11-23 (pending deploy).** The six roles from
    `modelLib.profiles.roles` are now declared on `Unsloth-gemma-4-12B-…` (replacing its
@@ -110,10 +93,13 @@ moves to the file that owns it.
    `{{ $json.url }}/actions/workflows/deploy-llamaswap.yml/dispatches` with body
    `{"ref":"main","inputs":{"target":"rocm"}}`. Do not push while a measurement runs: the push
    deploys ROCm and restarts llama-swap. Detail and rationale: `docs/adr/0005`.
-9. **Two packaging cleanups the Vulkan review found (2026-11-27).** In
+9. **Two packaging cleanups the Vulkan review found (2026-11-27) — now optional (`docs/adr/0006`).**
+   In
    `hosts/llamaswap-lxc/packages/llama-cpp/default.nix`: `-DGGML_CUDA_FA_ALL_QUANTS=ON` is a
    CUDA/HIP-only option and is passed on the Vulkan host too — make it
    `lib.optionals isLlamacppRocm`. And add an assert that the Vulkan build actually carries
    `-DGGML_VULKAN=ON` in `oldAttrs.cmakeFlags`, the way the build-number pair is asserted, so a
    wrong `vulkanSupport` ternary fails at evaluation instead of shipping a CPU-only binary. Both
-   need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch, `target: vulkan`).
+   need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch, `target: vulkan`), and with
+   the profile demoted to a bench they buy nothing that is served.
+

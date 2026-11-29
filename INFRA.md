@@ -15,7 +15,7 @@ Last verified: 2026-11-11.
 | `nixos-ci` | Build host + Forgejo runners | `192.168.18.10` | none | `nixos-forgejo` (`192.168.18.31:3000`) |
 | `nixos-forgejo` | Forgejo + Actions | `192.168.18.31` | 3000 | none |
 | `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080 | Proxmox GPU passthrough |
-| `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), inactive | `192.168.18.12` | 8080 | Proxmox GPU passthrough |
+| `nixos-llamaswap-vulkan` | llama.cpp on Vulkan, bench only | `192.168.18.12` | 8080 | Proxmox GPU passthrough (shared with the ROCm host; never serves, `docs/adr/0006`) |
 | `nixos-omniroute` | OmniRoute AI gateway | `192.168.18.28` | 20128 | none |
 | `nixos-hindsight` | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
 | `nixos-n8n` | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |
