@@ -28,6 +28,13 @@ Last verified: 2026-11-11.
 `—` means the address or port is not recorded in the repository. Read it from
 Proxmox or the host's network configuration and add it here once known.
 
+**The `nixos-ci` repository has two names.** On GitHub it is `Gekokeitaro/nixos-ci`;
+Forgejo at `.31` hosts a pull mirror of it under `aumetrathewitch/nixos-homelab`. The
+Actions workflows, the runner registration and the URL n8n dispatches all address the
+Forgejo name, so a change that only exists on GitHub does not reach the runner until
+the mirror syncs (measured 2026-11-29: a guard fix pushed at 20:52 was still absent at
+21:31 and ran as the old file).
+
 ## Service dependencies
 
 - `nixos-ci` → `nixos-forgejo`: runner registration and Actions.

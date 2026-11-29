@@ -92,4 +92,26 @@ moves to the file that owns it.
    wrong `vulkanSupport` ternary fails at evaluation instead of shipping a CPU-only binary. Both
    need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch, `target: vulkan`), and with
    the profile demoted to a bench they buy nothing that is served.
+10. **The `docker` runner is unregistered, and it breaks every switch of `.10` (2026-11-29).**
+    `forgejo-runner-nixos\x2drunner.service` crash-loops with
+    `fail to invoke Declare: unauthenticated: unregistered runner` (restart every 10 s since
+    21:15). Because activation starts that unit, `nixos-rebuild switch --flake .#nixos-ci`
+    ends with `status 4/NOPERMISSION` and leaves `.10` partially activated (it reached
+    `system-30`). The `host:host` runner (`forgejo-runner-ci`) is unaffected and still takes
+    jobs. Fix: new runner registration token in Forgejo (Site Administration → Actions →
+    Runners), update the sops secret, re-register on `.10`.
+11. **A deploy rebuilds llama.cpp from scratch when the GC has taken the closure (2026-11-29).**
+    `nix-gc.service` on `.10` deleted **1564 paths / 9.8 GiB** at 18:52 with
+    `--delete-older-than 3d` (`common/config/default.nix`), including ROCm 7.2.4 and the
+    `llama-cpp-v1.1.0` build: `.10` builds the llamaswap system but is not its consumer, so
+    nothing roots it there. The manual deploy then took 40+ min against the usual ~15
+    (1.9 GiB re-fetched, `llama-cpp` compiled from source). Two fixes, both to review:
+    build on the host that owns the result (`--build-host nixos-llamaswap-rocm@192.168.18.11`,
+    where the derivation already exists and is rooted), or add a GC root for each deployed
+    toplevel on `.10`.
+12. **The mirror sync delays every workflow change by up to an hour (2026-11-29).** A push to
+    GitHub is not visible to the runner until Forgejo's pull mirror syncs, so a fix to
+    `.forgejo/workflows/` can be dispatched against the old file — exactly what happened with
+    the measurement guard. Documented in `INFRA.md`; force it from the mirror's settings when a
+    workflow change has to be tested now.
 

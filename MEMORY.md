@@ -31,8 +31,8 @@ holds the revision. An hourly mirror sync also arrives as a push event, so a res
 
 | Host | Service | Deployed | Status |
 |---|---|---|---|
-| `nixos-ci` | builds LXC images and runs the Forgejo runners | repo configuration | runs the deploy workflow; its last observed run switched `nixos-llamaswap-rocm` on 2026-11-24 |
-| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | switch 2026-11-27 10:32 UTC; `/props` answers `b12774-1715275`, the `versions.nix` pin (v1.1.0) | serving GGUFs |
+| `nixos-ci` | builds LXC images and runs the Forgejo runners | repo configuration | `system-30`, **partially activated**: the `docker` runner is unregistered and its unit fails, so the last switch ended `status 4`; the `host:host` runner works |
+| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | `system-158` (`f0sbzj`), switched 2026-11-29 22:21 UTC by the workflow (push from the mirror sync); `/props` answers `b12774-1715275` | serving GGUFs |
 | `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), bench only | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275` | **not a serving fallback** (`docs/adr/0006`): loses the device under every configuration tried, and the wedge takes the ROCm host with it; **wedged since 2026-11-29 20:04 UTC until the Proxmox host is power-cycled** |
 | `nixos-pi-agent` | `pi` sessions against OmniRoute | configuration on `main` | manual deployment; `models.json` needs normalising (see `TASKS.md`) |
 
