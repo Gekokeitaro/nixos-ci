@@ -5,15 +5,17 @@ moves to the file that owns it.
 
 ## Pending
 
-0. **Roles for the parity run, prepared 2026-11-23 (pending deploy).** The six roles from
-   `modelLib.profiles.roles` are now declared on `Unsloth-gemma-4-12B-…` (replacing its
+0. **Roles for the parity run — deployed, verified 2026-11-29.** The six roles from
+   `modelLib.profiles.roles` are declared on `Unsloth-gemma-4-12B-…` (replacing its
    instruct-only filter), `Unsloth-gemma-4-E4B-…`, `DavidAU-Qwen3.8-27B-…` and
    `Ukisai-Swift-1.5-Qwen3.8-27B-…` (the last keeps its bare id on `profiles.thinking` with
    presence 0). Their bare ids keep the sampling their `cmd` carries. Sampler research for the
    family, 2026-11-23: Qwen3.8 card `1.0/0.95/20` thinking and `0.7/0.80/20` instruct; DavidAU
    tester settings `temp .5-1, top_k 64, min_p .05, top_p .95` and tools at `.6-.7`; Gemma 4 card
    `1.0/0.95/64` (four independent sources). The roles still use the library's geometry until
-   session 8b tunes them per model.
+   session 8b tunes them per model. **No deploy is owed:** `/v1/models` on the serving host
+   lists six aliases on each of the four entries. What is owed is the OmniRoute re-discovery
+   that makes those ids addressable by `pi`, and then the suites.
 1. Normalize `hosts/nixos-pi-agent/config/`. In `models.json`, `baseUrl` has a
    double slash (`...:20128//v1`), the API key is in clear text, and every
    `contextWindow` (262144, or 131072 for the 27B) is larger than the
@@ -63,15 +65,18 @@ moves to the file that owns it.
    against 1.0, CORE or the role suites against its own baseline, never mixed with another knob.
    The two-arm A/B can avoid a redeploy with `--lora-init-without-apply` plus
    `POST /upstream/<model>/lora-adapters` once that POST is proven through llama-swap. Procedure:
-   `skills/model-files/references/lora-adapters.md`. **Applied 2026-11-23 at scale 1.0 in both
-   entries**; the deploy is the one pending. After it: prove the POST, then measure scale 0
-   against scale 1 on the same tests (the bare id has no role suite, so start with `--triage` on
-   the DavidAU entry and only spend a CORE if it does not lose).
+   `skills/model-files/references/lora-adapters.md`. **Applied at scale 1.0 in both entries and
+   verified deployed 2026-11-29**: the validated config llama-swap runs
+   (`--config=/nix/store/…-llama-swap-validated-config.yaml`) carries
+   `--lora /models/Qwen3.8-27B-pi-lora-F16.gguf` in both `cmd`s. Remaining: prove the POST, then
+   measure scale 0 against scale 1 on the same tests (the bare id has no role suite, so start with
+   `--triage` on the DavidAU entry and only spend a CORE if it does not lose).
 8. **Push the local commits and update n8n in the same sitting (2026-11-27).** `main` is
    **ahead of `origin/main`** and stays that way on purpose (the count is whatever `git log`
-   says, not a fact worth copying): the
-   merge of the two llama-swap workflows **renames the file** to
-   `deploy-llamaswap.yml`, and n8n dispatches by file name
+   says, not a fact worth copying): what it carries is documentation plus the
+   merge of the two llama-swap workflows, which **renames the file** to
+   `deploy-llamaswap.yml`. Roles and the `pi` LoRA are **already upstream and deployed**
+   (`TASKS.md` items 0 and 7); the push is not what lands them. n8n dispatches by file name
    (`POST …/actions/workflows/{workflowfilename}/dispatches`). Pushing it without touching the
    n8n node turns every dispatch into a 404. Order: `git push` → the push deploys ROCm with the
    new file → point the n8n HTTP node at
