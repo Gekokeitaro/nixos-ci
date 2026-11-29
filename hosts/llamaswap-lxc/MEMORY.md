@@ -5,7 +5,7 @@ State of this host and what is still open. Mechanics live in
 [`../../skills/model-files/SKILL.md`](../../skills/model-files/SKILL.md); what is
 deployed on the host, in [`../../MEMORY.md`](../../MEMORY.md).
 
-Last updated: 2026-11-27.
+Last updated: 2026-11-29.
 
 ## Variants
 
@@ -78,10 +78,15 @@ Per-model knob values are in each model's `.nix`, where they are applied.
 
 ## Vulkan profile
 
-- `nixos-llamaswap-vulkan` runs the same pin as ROCm (`b12774-1715275`) and is
-  measured against it on one GGUF since 2026-11-27
-  (`../llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/vulkan.md`). It is a
-  comparison bench, not production; it deploys only on dispatch.
+- `nixos-llamaswap-vulkan` runs the same pin as ROCm (`b12774-1715275`) and was measured
+  against it on one GGUF in 2026-11-27/29
+  (`../../../llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/vulkan.md`). **It is a
+  bench and never a serving fallback** (`../../docs/adr/0006`): it deploys only on dispatch,
+  no model is served on it, and no model enters the park because it needs Vulkan.
+- **Both containers share one `/dev/dri`.** A wedged Vulkan device degrades the serving host
+  too: measured 2026-11-29, minutes after the `-lm mmap` arm, ROCm answered `tg64` 1.85 and
+  `pp16` 25.98 against ~11.6 and ~87 with `llama-swap` still up. A Vulkan experiment is a
+  serving outage of unknown length, so it is scheduled as one.
 - **The Vulkan build is at its compile-time ceiling.** nixpkgs sets `GGML_VULKAN=ON`
   and puts `shaderc` in `nativeBuildInputs`, so the shaders are compiled at build
   time (`find_package(Vulkan COMPONENTS glslc REQUIRED)`). Every fast shader variant
@@ -91,22 +96,22 @@ Per-model knob values are in each model's `.nix`, where they are applied.
   RDNA2 hardware, not a flag. The only Vulkan cmake options that exist are debug
   ones (`GGML_VULKAN_CHECK_RESULTS`, `_DEBUG`, `_MEMORY_DEBUG`, `_SHADER_DEBUG_INFO`,
   `_VALIDATE`, `_RUN_TESTS`) and all of them make it slower.
-- **The real Vulkan knob is a runtime env var, and it is set conservatively:
-  `GGML_VK_MAX_NODES_PER_SUBMIT=1`** (upstream default 100). At 1 every graph node is
-  its own submission. **Measured evidence says it earns its keep:** the battery of
-  2026-11-27 ran *without* it (an SSH shell does not inherit `systemd.services.llama-swap.environment`),
-  hit `vk::DeviceLostError` at 63 minutes, and left the GPU wedged until a host power
-  cycle (`vulkan.md`). Do not remove it on the strength of "the upstream fix is already
-  in b9782" — that reasoning was wrong once already.
+- **`GGML_VK_MAX_NODES_PER_SUBMIT=1` is still set and no longer has evidence behind it.**
+  The 2026-11-27 claim that the cap earns its keep — one run without it lost the device —
+  was refuted on 2026-11-29: the battery **with** the cap lost the device at the same row,
+  and the cap cost about 6 % of `tg128` (10.41-10.47 against 11.06-11.16). It stays because
+  nothing serves on Vulkan; do not cite it as protection.
 - **It is a Vulkan-only knob**, despite the comment in `configuration.nix` calling it
   "shared": the variable is read in `ggml-vulkan.cpp` and nowhere in the ROCm path, so
   on `nixos-llamaswap-rocm` it does nothing.
-- **The fault signature is this host's, not the model's:** read page faults
-  (`PERMISSION_FAULTS: 0x3`, `RW: 0x0`) from UTCL2/TCP, then `ring comp_1.1.0 timeout`,
-  `Ring comp_1.1.0 reset failed`, a full `MODE2 reset` that reports `device wedged, but
-  recovered through reset` and finally `Failed to initialize parser -125!`. After that
-  the GPU answers with nominal clocks (`*2200 MHz`, 62 °C, 0 % busy) at ~44 % of the
-  `tg64` baseline: **power-cycle the Proxmox host**, a container restart will not do it.
+- **The fault class is this host's, not the model's**, and it has two surfaces. Read page
+  faults (`PERMISSION_FAULTS: 0x3`, `RW: 0x0`) from UTCL2/TCP, then `ring comp_1.1.0
+  timeout`, `Ring comp_1.1.0 reset failed`, a full `MODE2 reset` that reports `device
+  wedged, but recovered through reset` and finally `Failed to initialize parser -125!`.
+  Under `-lm mmap` the kernel instead reports `GPUVM fault`, `CLIENT_ID: (SQC (data))`,
+  `PERMISSION_FAULTS: 3`, `RW: 0` before RADV cancels the context. Either way the GPU then
+  answers with nominal clocks (`*2200 MHz`, idle) at ~0.4× of its `tg64` baseline:
+  **power-cycle the Proxmox host**, a container restart will not do it.
 - `-DGGML_CUDA_FA_ALL_QUANTS=ON` is passed on both hosts and is a CUDA/HIP-only
   option: inert on Vulkan, and it should be conditional.
 - The backend reports **20480 MiB** of device memory because it sums the 4 GiB

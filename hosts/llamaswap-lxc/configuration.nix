@@ -10,7 +10,9 @@
     {
       # Shared: use main memory instead of failing when VRAM runs out.
       GGML_CUDA_ENABLE_UNIFIED_MEMORY = "1";
-      # Shared: cap the size of Vulkan/ROCm submissions.
+      # Vulkan only: read in ggml-vulkan.cpp, inert on the ROCm host. Measured on
+      # 2026-11-29 to cost about 6 % of tg128 and not to prevent a device loss;
+      # kept because nothing is served there (hosts/llamaswap-lxc/MEMORY.md).
       GGML_VK_MAX_NODES_PER_SUBMIT = "1";
     }
     // lib.optionalAttrs isLlamacppRocm {

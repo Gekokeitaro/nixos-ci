@@ -9,8 +9,8 @@ Last updated: 2026-11-29.
 
 ## Working tree
 
-`HEAD` is **`b3bd681`**, six commits ahead of `origin/main` **on purpose**: the merge
-of the two llama-swap workflows renames the file n8n dispatches by name, so the push
+`main` is **ahead of `origin/main`, on purpose** (the count is whatever `git log` says): the
+merge of the two llama-swap workflows renames the file n8n dispatches by name, so the push
 and the n8n node move together (`TASKS.md` item 8, `docs/adr/0005`). A push to `main`
 deploys ROCm and restarts llama-swap, so it also waits for no measurement to be running.
 
@@ -51,12 +51,13 @@ single pinned commit`). `rev` is the **commit behind the annotated tag**, and `b
 `b11960`/`8642541` — the metadata of **0.8.0** — so `/props` reported `b11960-v1.0.0`, a pair that
 belonged to no release of ours. Expected once this pin is built: **`b12774-1715275`**.
 
-The host still runs **`v1.0.0`** (deployed 2026-11-27 at `44b1b19`, before the pin landed), so its
-`build_info` is still the wrong pair until the next switch. `v0.9.0` (build 8642541, the previous
-confirmed state) no longer runs there: the 2026-11-12 battery and the `v0.9.0` spec sweep were
-measured on it, and their numbers are in `../llama-bench-runner/`. The store path changes with every
-version: take the
-newest of `ls -lut /nix/store | grep llamacpp` before quoting what serves today.
+Both hosts answer **`b12774-1715275`** since the 2026-11-27 switches, so the pair that
+belonged to no release of ours (`b11960-v1.0.0`) is gone from what runs; a `/props` reading
+of either host is the check after any later switch. `v0.9.0` (build 8642541, the previous
+confirmed state) no longer runs on either: the 2026-11-12 battery and the `v0.9.0` spec sweep
+were measured on it, and their numbers are in `../llama-bench-runner/`. The store path changes
+with every version: take the newest of `ls -lut /nix/store | grep llamacpp` before quoting
+what serves today.
 
 The committed benchmark-scripts pin is `llamaBenchRunner`, rev
 `139c6f1f7e9edf2132f912f87ed6a3111d3aac44`. The deploy workflow bumps it in its
