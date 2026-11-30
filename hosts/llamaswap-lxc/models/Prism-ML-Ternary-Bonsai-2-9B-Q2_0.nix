@@ -17,7 +17,7 @@
     filters = modelLib.mkFilters {
       default = modelLib.profiles.thinking;
       coding = modelLib.profiles.coding;
-      instruct = modelLib.profiles.instruct;
+      instruct = modelLib.profiles.instruct // modelLib.profiles.noThink;
     };
 
     ttl = 600;

@@ -10,7 +10,7 @@
       -b 256 -ub 128 -ctk f16 -ctv f16
       --ctx-size 32768
       --temp .6 --top-p 0.95 --top-k 20 --repeat-penalty 1.1
-      --chat-template-kwargs '{"enable_thinking":true}'
+      --chat-template-kwargs '{"enable_thinking":false}'
     '';
     ttl = 600;
   };

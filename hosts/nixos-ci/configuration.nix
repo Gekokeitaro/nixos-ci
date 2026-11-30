@@ -1,6 +1,5 @@
 {
   pkgs,
-  config,
   ...
 }: {
   imports = [
@@ -33,22 +32,6 @@
       bat
       magic-wormhole
     ];
-  };
-
-  virtualisation.podman.enable = true;
-  services.forgejo-runner.instances.nixos-runner = {
-    enable = true;
-    settings.runner.labels = ["docker"];
-    settings.server.connections.nixos-forgejo = {
-      url = "http://192.168.18.31:3000/";
-      uuid = "48ffc057-ff70-4b49-a19d-2848045fa023";
-    };
-    secrets = {
-      server.connections.nixos-forgejo = {
-        token_url = config.sops.secrets.forgejo-runner-token.path;
-      };
-    };
-    runtimes.podman = true;
   };
 
   programs.ssh.extraConfig = ''
