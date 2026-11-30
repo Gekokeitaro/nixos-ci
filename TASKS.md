@@ -14,8 +14,13 @@ moves to the file that owns it.
    tester settings `temp .5-1, top_k 64, min_p .05, top_p .95` and tools at `.6-.7`; Gemma 4 card
    `1.0/0.95/64` (four independent sources). The roles still use the library's geometry until
    session 8b tunes them per model. **No deploy is owed:** `/v1/models` on the serving host
-   lists six aliases on each of the four entries. What is owed is the OmniRoute re-discovery
-   that makes those ids addressable by `pi`, and then the suites.
+   lists six aliases on each of the four entries. Discovery and coverage are partial: Ukisai's
+   five role+cross suites ran 2026-11-26/27; E4B role ids resolve but the model remains parked on
+   `<unused49>`; DavidAU has only a passing supervisor `t07` probe, with its role suites waiting on
+   the profile work; the last recorded Gemma 12B `MTP:<role>` probe returned `not found`, and no
+   successful rediscovery is recorded by 2026-11-29. Re-discover the 12B variants in OmniRoute,
+   refresh `pi`'s catalog and probe a variant before retrying its suites.
+   See `../ai-tests/TASKS.md` and its model measurements for remaining evaluation work.
 1. Normalize `hosts/nixos-pi-agent/config/`. In `models.json`, `baseUrl` has a
    double slash (`...:20128//v1`), the API key is in clear text, and every
    `contextWindow` (262144, or 131072 for the 27B) is larger than the
@@ -42,11 +47,14 @@ moves to the file that owns it.
    **Closed 2026-11-22: `cross` reads 12/12 → 9/12 → 11/12 → 11/12 and the last two are the
    same 12 rows under the same no-filter config, so the wobble was repetition noise on `t07`,
    not the sampler.** The pinned `thinking` id ties at 11/12. That 54/96 was taken on the
-   **no-filter** bare id, so the six role rows stand and the bare id owes a fresh CORE; nothing
-   else is owed on it.
+   **no-filter** bare id, so the six role rows stand and the bare id owes a fresh CORE. Role+cross
+   parity ran 2026-11-23 (`../ai-tests/measurements/qwen3.6-35b-a3b-reap-48-v2.md`). The
+   implementer cell remains provisional: the same served `1.05` config read 18/30 then 14/30.
+   Repeat the `1.0`/`1.05` A/B before quoting it (`../ai-tests/TASKS.md`); the bare-id CORE also
+   remains owed after the `thinking` pin.
 6. **`reasoning_effort` is a lever, and it travels from the client (decided 2026-11-20).** It
-   exists only where the GGUF template implements it: the 27B base quants and two served 27B
-   entries (`Ukisai Swift 1.5`, `Ternary Bonsai 2 27B`) declare `{xhigh, medium, low}` and
+   exists only where the GGUF template implements it: the 27B base quants and the served 27B
+   entry (`Ukisai Swift 1.5`) declare `{xhigh, medium, low}` and
    Spark `{high, low}`, while the reference, the 35B and the `David AU` 27B read nothing
    (`llama-bench-runner/measurements/reasoning-effort-templates.md`). **No variant is created**:
    it is sent by `pi` (`PI_EXTRA='--thinking <tier>'`) and the factory is the place that will
@@ -58,49 +66,39 @@ moves to the file that owns it.
 7. **Apply and measure the `pi` LoRA on the Qwen3.8 27B entries (noted 2026-11-23).**
    `/models/Qwen3.8-27B-pi-lora-F16.gguf`, 318,802,304 B, sha256
    `a64f91844f19e67da500d8628bdf9383aa334e61b7ab687805802e7d272d7b67`, `adapter.type lora`,
-   FFN-only tensors, `general.architecture = qwen35` — the architecture all three served 27B GGUFs
-   report. Plan: add `--lora /models/Qwen3.8-27B-pi-lora-F16.gguf` to the `cmd` of
-   `DavidAU-Qwen3.8-27B-TBrill-50X-…` and `Ukisai-Swift-1.5-Qwen3.8-27B-…`; the Prism ternary
-   entry only after the first two show a win. Measure it as a candidate, same GGUF at scale 0
-   against 1.0, CORE or the role suites against its own baseline, never mixed with another knob.
+   FFN-only tensors, `general.architecture = qwen35` — the architecture reported by the two active
+   27B GGUFs. Plan: add `--lora /models/Qwen3.8-27B-pi-lora-F16.gguf` to the `cmd` of
+   `DavidAU-Qwen3.8-27B-TBrill-50X-…` and `Ukisai-Swift-1.5-Qwen3.8-27B-…`; keep their A/B task
+   ongoing. Defer the Prism ternary target until its GGUF is restored to `/models`, then consider it
+   only after the first two show a win. Measure it as a candidate, same GGUF at scale 0 against 1.0,
+   CORE or the role suites against its own baseline, never mixed with another knob.
    The two-arm A/B can avoid a redeploy with `--lora-init-without-apply` plus
    `POST /upstream/<model>/lora-adapters` once that POST is proven through llama-swap. Procedure:
    `skills/model-files/references/lora-adapters.md`. **Applied at scale 1.0 in both entries and
    verified deployed 2026-11-29**: the validated config llama-swap runs
    (`--config=/nix/store/…-llama-swap-validated-config.yaml`) carries
-   `--lora /models/Qwen3.8-27B-pi-lora-F16.gguf` in both `cmd`s. Remaining: prove the POST, then
+   `--lora /models/Qwen3.8-27B-pi-lora-F16.gguf` in both `cmd`s. Ukisai's five scale-1.0
+   role+cross suites ran 2026-11-26/27, but timeouts and gateway errors limit the reading
+   (`../ai-tests/measurements/ukisai-swift-1.5-27b.md`); DavidAU has only a passing supervisor
+   `t07` probe, not a full role suite. Neither is a scale-0/1 A/B. Remaining: prove the POST, then
    measure scale 0 against scale 1 on the same tests (the bare id has no role suite, so start with
    `--triage` on the DavidAU entry and only spend a CORE if it does not lose).
-8. **Push the local commits and update n8n in the same sitting (2026-11-27).** `main` is
-   **ahead of `origin/main`** and stays that way on purpose (the count is whatever `git log`
-   says, not a fact worth copying): what it carries is documentation plus the
-   merge of the two llama-swap workflows, which **renames the file** to
-   `deploy-llamaswap.yml`. Roles and the `pi` LoRA are **already upstream and deployed**
-   (`TASKS.md` items 0 and 7); the push is not what lands them. n8n dispatches by file name
-   (`POST …/actions/workflows/{workflowfilename}/dispatches`). Pushing it without touching the
-   n8n node turns every dispatch into a 404. Order: `git push` → the push deploys ROCm with the
-   new file → point the n8n HTTP node at
-   `{{ $json.url }}/actions/workflows/deploy-llamaswap.yml/dispatches` with body
-   `{"ref":"main","inputs":{"target":"rocm"}}`. Do not push while a measurement runs: the push
-   deploys ROCm and restarts llama-swap. Detail and rationale: `docs/adr/0005`.
-9. **Two packaging cleanups the Vulkan review found (2026-11-27) — now optional (`docs/adr/0006`).**
+8. **Two packaging cleanups the Vulkan review found (2026-11-27) — now optional (`docs/adr/0006`).**
    In
    `hosts/llamaswap-lxc/packages/llama-cpp/default.nix`: `-DGGML_CUDA_FA_ALL_QUANTS=ON` is a
    CUDA/HIP-only option and is passed on the Vulkan host too — make it
    `lib.optionals isLlamacppRocm`. And add an assert that the Vulkan build actually carries
    `-DGGML_VULKAN=ON` in `oldAttrs.cmakeFlags`, the way the build-number pair is asserted, so a
-   wrong `vulkanSupport` ternary fails at evaluation instead of shipping a CPU-only binary. Both
-   need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch, `target: vulkan`), and with
-   the profile demoted to a bench they buy nothing that is served.
-10. **The `docker` runner is unregistered, and it breaks every switch of `.10` (2026-11-29).**
-    `forgejo-runner-nixos\x2drunner.service` crash-loops with
-    `fail to invoke Declare: unauthenticated: unregistered runner` (restart every 10 s since
-    21:15). Because activation starts that unit, `nixos-rebuild switch --flake .#nixos-ci`
-    ends with `status 4/NOPERMISSION` and leaves `.10` partially activated (it reached
-    `system-30`). The `host:host` runner (`forgejo-runner-ci`) is unaffected and still takes
-    jobs. Fix: new runner registration token in Forgejo (Site Administration → Actions →
-    Runners), update the sops secret, re-register on `.10`.
-11. **A deploy rebuilds llama.cpp from scratch when the GC has taken the closure (2026-11-29).**
+   wrong `vulkanSupport` ternary fails at evaluation instead of shipping a CPU-only binary. If
+   chosen, both need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch,
+   `target: vulkan`); with the profile demoted to a bench, they are not prerequisites for serving.
+9. **Apply removal of the unused `docker` runner on `nixos-ci` (2026-11-30).**
+    The `nixos-runner` registration was already unregistered and its service failed
+    activation, leaving the host partially activated at `system-30` (`status 4`).
+    Its desired config and Podman dependency are now removed. Apply the config on
+    `nixos-ci`; the `ci` (`host:host`) runner and deployment workflows remain. This manual
+    apply is separate from the successful ROCm dispatch on 2026-11-30.
+10. **A deploy rebuilds llama.cpp from scratch when the GC has taken the closure (2026-11-29).**
     `nix-gc.service` on `.10` deleted **1564 paths / 9.8 GiB** at 18:52 with
     `--delete-older-than 3d` (`common/config/default.nix`), including ROCm 7.2.4 and the
     `llama-cpp-v1.1.0` build: `.10` builds the llamaswap system but is not its consumer, so
@@ -109,9 +107,14 @@ moves to the file that owns it.
     build on the host that owns the result (`--build-host nixos-llamaswap-rocm@192.168.18.11`,
     where the derivation already exists and is rooted), or add a GC root for each deployed
     toplevel on `.10`.
-12. **The mirror sync delays every workflow change by up to an hour (2026-11-29).** A push to
+11. **The mirror sync delays every workflow change by up to an hour (2026-11-29).** A push to
     GitHub is not visible to the runner until Forgejo's pull mirror syncs, so a fix to
     `.forgejo/workflows/` can be dispatched against the old file — exactly what happened with
     the measurement guard. Documented in `INFRA.md`; force it from the mirror's settings when a
     workflow change has to be tested now.
-
+12. **User-owned: download both Mellum Instruct GGUFs to `/models`.** Download
+    [`JetBrains/Mellum2-12B-A2.5B-Instruct-GGUF-Q4_K_M`](https://huggingface.co/JetBrains/Mellum2-12B-A2.5B-Instruct-GGUF-Q4_K_M)
+    as `Mellum2-12B-A2.5B-Instruct-Q4_K_M.gguf` and
+    [`JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF`](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF)
+    as `Mellum2.1-12B-A2.5B-Instruct-Q4_K_M.gguf`. Add model entries only after both downloads
+    are present.

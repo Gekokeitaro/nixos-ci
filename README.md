@@ -50,7 +50,7 @@ host, and in [`TASKS.md`](TASKS.md) for the rest.
 
 ## CI/CD
 
-`.forgejo/workflows/deploy-llamaswap-rocm.yml` runs on the `ci` runner on
+`.forgejo/workflows/deploy-llamaswap.yml` runs on the `ci` runner on
 `nixos-ci`:
 
 - push to `main` → `nixos-rebuild switch` against `nixos-llamaswap-rocm`;

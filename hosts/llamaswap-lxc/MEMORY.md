@@ -5,7 +5,7 @@ State of this host and what is still open. Mechanics live in
 [`../../skills/model-files/SKILL.md`](../../skills/model-files/SKILL.md); what is
 deployed on the host, in [`../../MEMORY.md`](../../MEMORY.md).
 
-Last updated: 2026-11-29.
+Last updated: 2026-11-30.
 
 ## Variants
 
@@ -47,11 +47,9 @@ Last updated: 2026-11-29.
 
 ## Sampling
 
-- 15 of the 16 model files serve the default sampler chain. Only Gemma 4 12B spells its
-  own (`top_k;top_p;min_p;temperature;dry;typ_p;xtc`); **Spark dropped its list on
-  2026-11-19** and now uses the default order, with DRY travelling as a role's corrective.
-- **Open: in the custom chain temperature runs ahead of DRY**, unlike the default
-  chain. Unclear whether that is intended; the order changes the result.
+- All 11 active model files use the default sampler chain. Gemma 4 12B sets the card's
+  sampling values (`--temp 1 --top-p 0.95 --top-k 64`) but does not set a custom chain.
+  Spark's active `cmd` also has no `--samplers` flag; its comment records the old list's removal.
 - **Open: how to disable XTC.** `llama-server --help` prints `1.0 = disabled` for
   `--xtc-threshold`; the server README says anything above `0.5` disables it. XTC is
   off while `--xtc-probability` stays at 0, so nothing depends on it today.
@@ -62,6 +60,18 @@ README lists for `/completion` (which omits `penalties` and `top_n_sigma`). So t
 flag in the model's `cmd` is what applies.
 
 Per-model knob values are in each model's `.nix`, where they are applied.
+
+## Mellum 2 and Mellum 2.1 checkpoints
+
+Both Mellum versions have separate Thinking and Instruct post-trained checkpoints; Instruct is
+not a request-level `enable_thinking` toggle. It answers directly without external CoT and suits
+low-latency work such as small fixes, tool loops, and subagents. Prefer Thinking for difficult
+multi-step debugging, planning, and reasoning.
+
+Only the Thinking GGUFs are currently mounted in `/models`. The two Instruct GGUFs are a
+user-owned download task in `../../TASKS.md`; add model entries only after both files arrive.
+Model cards: [Mellum2 Instruct](https://huggingface.co/JetBrains/Mellum2-12B-A2.5B-Instruct)
+and [Mellum2.1 Instruct](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct).
 
 ## Context
 

@@ -4,27 +4,24 @@ Context guide for LLM agents working on the `nixos-ci` host.
 
 ## Purpose
 
-Development machine for building and updating LXC images. It also runs two
-Forgejo runner instances:
+Development machine for building and updating LXC images. It also runs one
+Forgejo runner instance:
 
 - `ci` — label `host:host`; executes the deployment workflow with
   `nixos-rebuild` and SSH.
-- `nixos-runner` — label `docker`; executes containerized jobs through Podman.
 
 ## Services & ports
 
 | Service | Port | Notes |
 |---|---|---|
 | `forgejo-runner-ci` | — | Host runner; `PATH` includes `nix`, `nixos-rebuild` and `openssh`; loads the `deploykey` credential |
-| `forgejo-runner-nixos-runner` | — | Podman runner; label `docker` |
 
-No inbound TCP ports. Both runners connect outbound to `nixos-forgejo`.
+No inbound TCP ports. The runner connects outbound to `nixos-forgejo`.
 Addresses and ports are in [INFRA.md](../../INFRA.md).
 
 ## Dependencies
 
 - `nixos-forgejo` for runner registration and Actions.
-- Podman (`virtualisation.podman.enable = true`) for the `docker` runner.
 - SSH alias `nixos-llamaswap-rocm` points to the ROCm host (see
   [INFRA.md](../../INFRA.md)), used by the deployment workflow.
 - The `deploy-runner` public key is authorized in
@@ -35,7 +32,7 @@ Addresses and ports are in [INFRA.md](../../INFRA.md).
 sops-nix with `defaultSopsFile = ./secrets.yaml` and
 `age.keyFile = "/home/nixos-ci/.config/sops/age/keys.txt"`:
 
-- `forgejo-runner-token` — shared by both runner instances.
+- `forgejo-runner-token` — used by the `ci` runner.
 - `deploy-key` — mode `0400`; exposed to `forgejo-runner-ci` as the
   `deploykey` systemd credential.
 
@@ -43,8 +40,6 @@ sops-nix with `defaultSopsFile = ./secrets.yaml` and
 
 - Runner `ci`: UUID `15ab8222-2f49-49a6-8969-828b64614dc3`, labels
   `["host:host"]`, service `forgejo-runner-ci`.
-- Runner `nixos-runner`: UUID `48ffc057-ff70-4b49-a19d-2848045fa023`,
-  labels `["docker"]`, connection `nixos-forgejo`, `runtimes.podman = true`.
 - `programs.ssh.extraConfig` maps `nixos-llamaswap-rocm` to the ROCm host
   address (see [INFRA.md](../../INFRA.md)).
 - User `nixos-ci` with `extraGroups = ["wheel"]` and three authorized keys
@@ -52,7 +47,7 @@ sops-nix with `defaultSopsFile = ./secrets.yaml` and
 
 ## Deployment workflow
 
-`.forgejo/workflows/deploy-llamaswap-rocm.yml` runs on the `ci` runner
+`.forgejo/workflows/deploy-llamaswap.yml` runs on the `ci` runner
 (`runs-on: host`):
 
 - Triggers: push to `main`, push to `llamaswap-rocm`, and manual dispatch.
@@ -67,9 +62,8 @@ sops-nix with `defaultSopsFile = ./secrets.yaml` and
 
 - A push to `main` deploys `nixos-llamaswap-rocm` to production. Do not push
   work-in-progress configuration to `main`.
-- If `nixos-forgejo` moves, update both runner connection URLs:
-  `settings.server.connections.nixos-forgejo.url` and
-  `settings.server.connections.forgejo.url`.
+- If `nixos-forgejo` moves, update the runner connection URL in
+  `hosts/nixos-ci/modules/forgejo-runner.nix`.
 - If the llama-swap host moves, update `programs.ssh.extraConfig` and the
   `HostName`; the workflow targets the alias, not an IP.
 - The `ci` service fails without the `deploy-key` secret. Rotate it in sops,

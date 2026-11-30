@@ -29,12 +29,11 @@ nixos-rebuild build-image --image-variant lxc --flake .#nixos-forgejo
 ## CI/CD
 
 Actions are enabled globally. The deployment workflow currently lives in
-`nixos-ci/.forgejo/workflows/deploy-llamaswap-rocm.yml` and uses two runners:
+`nixos-ci/.forgejo/workflows/deploy-llamaswap.yml` and uses the `ci` runner:
 
 | Runner | Label | Purpose |
 |---|---|---|
 | `ci` | `host:host` | `nixos-rebuild` + SSH deployment |
-| `nixos-runner` | `docker` | Containerized jobs |
 
 ## SSH
 

@@ -56,7 +56,7 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 ├── TASKS.md                   # Open work; a task is deleted when it lands.
 ├── .forgejo/
 │   └── workflows/
-│       └── deploy-llamaswap-rocm.yml  # CI: deploy/test llamaswap-rocm.
+│       └── deploy-llamaswap.yml  # CI: deploy both llama-swap hosts.
 ├── common/
 │   ├── default.nix            # Aggregates config/ and modules/ via imports.
 │   ├── config/
@@ -82,7 +82,7 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 │   │   │       └── default.nix  # piCodingAgent module
 │   │   ├── AGENTS.md
 │   │   └── README.md
-│   ├── nixos-ci/              # Dev machine + two Forgejo runners
+│   ├── nixos-ci/              # Dev machine + the Forgejo host runner
 │   │   └── modules/
 │   │       └── forgejo-runner.nix  # Runner `ci`: host label + deploy key.
 │   ├── nixos-forgejo/         # Self-hosted Git forge (Forgejo, SQLite)
@@ -103,9 +103,8 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 
 ## CI/CD and deployment
 
-- Forgejo Actions runs on the `nixos-ci` host. There are two runner instances:
-  `ci` (label `host:host`, used for deployment) and `nixos-runner` (label
-  `docker`, used for containerized jobs).
+- Forgejo Actions runs on the `nixos-ci` host. Its `ci` runner uses the
+  `host:host` label for deployment jobs.
 - `.forgejo/workflows/deploy-llamaswap.yml` deploys **both** llama-swap hosts:
   - push to `main` → `nixos-rebuild switch` against `nixos-llamaswap-rocm`;
   - push to `llamaswap-rocm` → `nixos-rebuild test` (activates in the running

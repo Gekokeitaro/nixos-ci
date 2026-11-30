@@ -19,8 +19,7 @@ listed in [INFRA.md](../../INFRA.md).
 - SQLite database (no external service).
 - `services.forgejo` NixOS module; the service runs as its own system user
   `forgejo`.
-- Two runners registered from `nixos-ci`: `ci` (`host:host`) and
-  `nixos-runner` (`docker`).
+- One runner registered from `nixos-ci`: `ci` (`host:host`).
 
 ## Secrets
 
@@ -64,7 +63,7 @@ forgejo-admin admin user create --username <name> --admin --email <email> --rand
 ### Change the address or port
 
 1. Update `DOMAIN`, `ROOT_URL`, and (if needed) `HTTP_PORT` here.
-2. Update the two runner connection URLs in `hosts/nixos-ci`.
+2. Update the runner connection URL in `hosts/nixos-ci`.
 3. Re-apply both hosts.
 
 ### Add a runner

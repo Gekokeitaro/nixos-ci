@@ -5,14 +5,15 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-11-29.
+Last updated: 2026-11-30.
 
 ## Working tree
 
-`main` is **ahead of `origin/main`, on purpose** (the count is whatever `git log` says): the
-merge of the two llama-swap workflows renames the file n8n dispatches by name, so the push
-and the n8n node move together (`TASKS.md` item 8, `docs/adr/0005`). A push to `main`
-deploys ROCm and restarts llama-swap, so it also waits for no measurement to be running.
+`main` matches `origin/main`; the working tree is clean. The renamed workflow is reachable
+from n8n, and the user confirmed an n8n-triggered ROCm deploy succeeded on **2026-11-30**
+(workflow contract: `docs/adr/0005`). Publishing these changes did not apply `nixos-ci`: its
+manual apply remains pending (`TASKS.md` items 4 and 9). A push to `main` deploys ROCm and
+restarts llama-swap, so it must wait until no measurement is running.
 
 Both llama-swap hosts were switched on **2026-11-27**: ROCm at 10:32 UTC by the
 workflow, Vulkan at 10:47 by hand. Both answer `build_info b12774-1715275`, the pin
@@ -31,14 +32,16 @@ holds the revision. An hourly mirror sync also arrives as a push event, so a res
 
 | Host | Service | Deployed | Status |
 |---|---|---|---|
-| `nixos-ci` | builds LXC images and runs the Forgejo runners | repo configuration | `system-30`, **partially activated**: the `docker` runner is unregistered and its unit fails, so the last switch ended `status 4`; the `host:host` runner works |
+| `nixos-ci` | builds LXC images and runs the Forgejo host runner | `system-30` (old config; removal pending apply) | **Partially activated**: the old `docker` runner was unregistered and its unit failed, so the last switch ended `status 4`; the `host:host` runner works |
 | `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | `system-158` (`f0sbzj`), switched 2026-11-29 22:21 UTC by the workflow (push from the mirror sync); `/props` answers `b12774-1715275` | serving GGUFs |
 | `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), bench only | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275` | **not a serving fallback** (`docs/adr/0006`): loses the device under every configuration tried, and the wedge takes the ROCm host with it; **wedged since 2026-11-29 20:04 UTC until the Proxmox host is power-cycled** |
 | `nixos-pi-agent` | `pi` sessions against OmniRoute | configuration on `main` | manual deployment; `models.json` needs normalising (see `TASKS.md`) |
 
 `nixos-forgejo` hosts Forgejo with Actions active and registration closed;
-`nixos-ci` runs the `ci` (`host:host`) and `nixos-runner` (`docker`) runners. The
-rest (`nixos-n8n`, `nixos-n8n-runner`, `nixos-omniroute`, `nixos-postgresql`,
+`nixos-ci` runs the `ci` (`host:host`) runner. Its desired config no longer
+declares the unused `nixos-runner` (`docker`) runner or Podman; apply this config
+to remove the failed unit from the deployed system. The rest (`nixos-n8n`,
+`nixos-n8n-runner`, `nixos-omniroute`, `nixos-postgresql`,
 `nixos-hindsight`, `nixos-calibre-wa`) records no state here.
 
 ## llama.cpp
