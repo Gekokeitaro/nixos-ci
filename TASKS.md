@@ -118,3 +118,24 @@ moves to the file that owns it.
     [`JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF`](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF)
     as `Mellum2.1-12B-A2.5B-Instruct-Q4_K_M.gguf`. Add model entries only after both downloads
     are present.
+13. **The two authorized pre-spec base entries are written and committed, not deployed.**
+     `hosts/llamaswap-lxc/models/Prism-ML-Ternary-Bonsai-2.5-27B-Q2_0-mtp.nix` and
+     `ISTA-DASLab-Inkling-2-Mini-GSQ-RCO-IQ3_S.nix` serve at `--ctx-size 32768` with no
+     `--spec-*`. Both `-t 8` grids are complete (`../llama-bench-runner/measurements/`):
+     the 27B's best pair is `-b 256 -ub 128` (pp512 64.94, pp4096 62.27, tg128 7.76), and the
+     9B's best tg is `256/512` (23.90 against 23.48) but fails the base-preset gate, so
+     `-b 256 -ub 128` stands for both. **The Inkling does not take its grid winner:** at ctx
+     32768, `-b 2048 -ub 512` never finished a 2401-token prompt (1189 s, 38 min CPU, killed),
+     while `-b 256 -ub 128` served it at pp 65.82 / tg 11.84 t/s, so the entry carries 256/128.
+     Its base record still has one incomplete ROCm allocation cell (`-b 4096 -ub 4096`,
+     `pp4096`), a benchmark caveat, not a health failure. The 27B served a 2001-token prompt
+     at 32k (62 t/s pp) at `256/128`. Deployment is user-authorized but not done: the commit
+     is local, and a push to `main` is what deploys. After deployment, run each model's spec
+     probe/grid, then measure its context ceiling from 32k to `min(n_ctx_train, 64k)`; none is
+     parity-ready yet. The 27B's MTP probe was blocked because no served `cmd` mentioned the
+     GGUF, and Spark's `ngram-mod` fault at this build is recorded in
+     `../llama-bench-runner/TASKS.md`; do not assume either carries a spec preset.
+     The exact official Mainline_Support `Inkling-2-Mini-UD-IQ3_XXS.gguf` remains blocked
+     until the user downloads it. It is a separate GGUF: do not add, serve or measure it
+     before it is present. The existing IQ2_XXS health check (`pp16=41.22`, `tg64=14.32`)
+     passed but is not a substitute.
