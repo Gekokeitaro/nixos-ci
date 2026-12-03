@@ -5,11 +5,12 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-11-30.
+Last updated: 2026-12-03.
 
 ## Working tree
 
-`main` matches `origin/main`; the working tree is clean. The renamed workflow is reachable
+`main` matches `origin/main` on everything published; the two Bonsai preset commits sit local
+and unpublished (`TASKS.md` item 13). The renamed workflow is reachable
 from n8n, and the user confirmed an n8n-triggered ROCm deploy succeeded on **2026-11-30**
 (workflow contract: `docs/adr/0005`). Publishing these changes did not apply `nixos-ci`: its
 manual apply remains pending (`TASKS.md` items 4 and 9). A push to `main` deploys ROCm and
@@ -87,7 +88,11 @@ the record of what each deploy resolved (see `AGENTS.md`).
 `:supervisor`, `:integrator` and `:instruct`; the file writes those flags itself,
 the combo spanning two spec types. `e9d4069` landed the preset, `f9a1c32`
 corrected its header, and it was deployed on 2026-11-18. Spark X2.6 4B serves at
-`196608` with the default chain and no spec. `Unsloth Qwen3.6 35B A3B REAP 48 v2`
+`196608` with the default chain and no spec. **Inkling GSQ and both Bonsai GGUFs** joined
+`/v1/models` on 2026-12-02: the 9B serves `65536` with `--spec-type ngram-mod`, the 27B
+`32768` with no spec flags, and the Inkling `32768` with no `filters` and no spec. Both Bonsai
+entries get the measured triple `24:16:48` when the local commits are pushed; the Inkling
+keeps no speculative path because none pays on this build (`../llama-bench-runner/measurements/`). `Unsloth Qwen3.6 35B A3B REAP 48 v2`
 serves `--ctx-size 163840`, `-t 1 -b 2048 -ub 512`, `ngram-mod` 24:32:48 and the
 six roles, with **no MTP: the GGUF carries none**; its bare id was pinned to the
 vendor's `thinking` preset on 2026-11-22 (`6e4f369`), which retires the no-filter
