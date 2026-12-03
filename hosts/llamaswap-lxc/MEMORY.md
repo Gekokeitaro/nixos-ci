@@ -205,5 +205,7 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
   a speculative-decoding benchmark.
 - Four entries carry it: `Prism-ML-Ternary-Bonsai-2-9B` (`ngram-mod`),
   `Unsloth-gemma-4-E4B` (`ngram-mod,draft-mtp`), the 35B (`ngram-mod`) and the reference
-  (`draft-mtp,ngram-mod`). The combo pays the MTP stack
+  (`draft-mtp,ngram-mod`). A fifth, `Prism-ML-Ternary-Bonsai-2.5-27B`, joins them when its
+  local preset is pushed: `48:8:64`, 4.235x against `none` — that entry needed the full
+  45-arm grid, its four-arm shortcut read only 3.108x. The combo pays the MTP stack
   (~608 MiB) and is correct: on novel text ngram has no match and MTP drafts.

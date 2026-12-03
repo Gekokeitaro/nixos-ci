@@ -129,17 +129,21 @@ moves to the file that owns it.
      (1189 s, 38 min CPU, killed), while `-b 256 -ub 128` served it at pp 65.82 / tg 11.84 t/s,
      so the entry carries 256/128. Its base record still has one incomplete ROCm allocation cell
      (`-b 4096 -ub 4096`, `pp4096`), a benchmark caveat, not a health failure.
-     **Spec results (2026-12-03, build `1715275`):** both Bonsai GGUFs take `ngram-mod` with the
-     triple `24:16:48` — the 9B at 1.082x (+6.3 % over the default triple it serves), the 27B at
-     3.108x with MTP embedded but unused (10.77 t/s against 23.62, and the pair at 1.831x).
+     **Spec results (2026-12-03, build `1715275`):** both Bonsai GGUFs take `ngram-mod`. The 9B
+     keeps `24:16:48` at 1.082x (+6.3 % over the default triple; its whole 45-arm family sits
+     between 0.979x and 1.082x). The 27B takes **`48:8:64` at 4.235x** over the full 45-arm
+     grid and three refine rounds — the four-arm shortcut's `24:16:48` was 3.108x, so the
+     shortcut's corner cost 36 %. MTP is embedded and unused (10.77 t/s; the pair 1.831x).
      Both windows stop at the 64k policy ceiling and fit: 9B VmHWM 4992 MiB at 65536 (9344 MiB
-     of margin), 27B VmHWM 11968 MiB at 65536 (2368 MiB). The Inkling has **no** speculative
+     of margin), 27B VmHWM 11968 MiB at 65536 (2368 MiB, read 30 MiB optimistic now that the
+     entry carries `48:8:64`). The Inkling has **no** speculative
      path on this build: `ngram-mod` reads 0.771x, its `dspark-…` draft is a `dflash` file the
      loader rejects, and the ngram arm peaked at 14302 MiB before the next load faulted.
      Open here: **push the two Bonsai presets** (the commits are local; the Inkling keeps no
      spec), then CORE `-k 3` on each of the three, the 27B's `CACHE=1` full-fill pass before its
      window goes to 65536, and the Inkling's KV/window decision before it can have a ceiling.
-     None is parity-ready. Records:
+     None is parity-ready. The 9B and 27B specs are closed; no further refine is owed on them.
+     Records:
      `../llama-bench-runner/measurements/{ternary-bonsai-2-9b-q2_0,ternary-bonsai-2.5-27b-q2_0-mtp,inkling-2-mini-gsq-rco-iq3_s}/`.
      The exact official Mainline_Support `Inkling-2-Mini-UD-IQ3_XXS.gguf` remains blocked
      until the user downloads it. It is a separate GGUF: do not add, serve or measure it

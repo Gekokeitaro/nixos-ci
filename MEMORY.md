@@ -9,12 +9,16 @@ Last updated: 2026-12-03.
 
 ## Working tree
 
-`main` matches `origin/main` on everything published; the two Bonsai preset commits sit local
-and unpublished (`TASKS.md` item 13). The renamed workflow is reachable
+`main` matches `origin/main` on everything published. The two Bonsai preset commits reached
+`origin/main` and **deployed by themselves on 2026-12-03 09:35 UTC** — the mirror sync arrived
+as a push event, llama-swap restarted, and the running config
+(`/nix/store/gqqlppzxcpn16i4nrqqncil4q0xc15gq-llama-swap-validated-config.yaml`) renders both
+entries with `ngram-mod` in `cmd`. A later local commit moves the 27B triple to `48:8:64`
+(4.235x against 3.108x) and is **unpublished**; pushing it needs a moment with no measurement
+alive, because a push deploys. The renamed workflow is reachable
 from n8n, and the user confirmed an n8n-triggered ROCm deploy succeeded on **2026-11-30**
-(workflow contract: `docs/adr/0005`). Publishing these changes did not apply `nixos-ci`: its
-manual apply remains pending (`TASKS.md` items 4 and 9). A push to `main` deploys ROCm and
-restarts llama-swap, so it must wait until no measurement is running.
+(workflow contract: `docs/adr/0005`). Publishing did not apply `nixos-ci` itself: its manual
+apply is still pending (`TASKS.md` items 4 and 9).
 
 Both llama-swap hosts were switched on **2026-11-27**: ROCm at 10:32 UTC by the
 workflow, Vulkan at 10:47 by hand. Both answer `build_info b12774-1715275`, the pin
@@ -90,9 +94,12 @@ the combo spanning two spec types. `e9d4069` landed the preset, `f9a1c32`
 corrected its header, and it was deployed on 2026-11-18. Spark X2.6 4B serves at
 `196608` with the default chain and no spec. **Inkling GSQ and both Bonsai GGUFs** joined
 `/v1/models` on 2026-12-02: the 9B serves `65536` with `--spec-type ngram-mod`, the 27B
-`32768` with no spec flags, and the Inkling `32768` with no `filters` and no spec. Both Bonsai
-entries get the measured triple `24:16:48` when the local commits are pushed; the Inkling
-keeps no speculative path because none pays on this build (`../llama-bench-runner/measurements/`). `Unsloth Qwen3.6 35B A3B REAP 48 v2`
+`32768` with no spec flags, and the Inkling `32768` with no `filters` and no spec. The 9B serves
+the measured triple `24:16:48` (1.082x) and the 27B the measured `48:8:64` (4.235x) — both
+`ngram-mod`, both in `cmd`; the 27B's flags are newer than the last published commit. The
+Inkling keeps no speculative path because none pays on this build
+(`../llama-bench-runner/measurements/`), so neither does it gain one from this session.
+`Unsloth Qwen3.6 35B A3B REAP 48 v2`
 serves `--ctx-size 163840`, `-t 1 -b 2048 -ub 512`, `ngram-mod` 24:32:48 and the
 six roles, with **no MTP: the GGUF carries none**; its bare id was pinned to the
 vendor's `thinking` preset on 2026-11-22 (`6e4f369`), which retires the no-filter
