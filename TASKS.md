@@ -133,7 +133,8 @@ moves to the file that owns it.
      keeps `24:16:48` at 1.082x (+6.3 % over the default triple; its whole 45-arm family sits
      between 0.979x and 1.082x). The 27B takes **`48:8:64` at 4.235x** over the full 45-arm
      grid and three refine rounds — the four-arm shortcut's `24:16:48` was 3.108x, so the
-     shortcut's corner cost 36 %. MTP is embedded and unused (10.77 t/s; the pair 1.831x).
+     shortcut's corner cost 36 %. MTP is embedded and unused: 10.77 t/s alone, and the pair
+     reads 1.831x at the shortcut's triple and 1.907x at `48:8:64`, 55 % under ngram solo.
      Both windows stop at the 64k policy ceiling and fit: 9B VmHWM 4992 MiB at 65536 (9344 MiB
      of margin), 27B VmHWM 11968 MiB at 65536 (2368 MiB, read 30 MiB optimistic now that the
      entry carries `48:8:64`). The Inkling has **no** speculative

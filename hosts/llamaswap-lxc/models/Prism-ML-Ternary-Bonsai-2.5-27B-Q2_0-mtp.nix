@@ -11,7 +11,9 @@
 # 0.9384, RSS 11017 MiB, per class prose 4.230 / code 5.042 / json 5.148. The four-arm
 # shortcut's 24:16:48 was 3.108x: the shortcut's corner of the family costs 36 %. 48:8:56
 # reads a higher pooled figure with prose 35 % down, and the per-class floor rejects it.
-# The pair draft-mtp,ngram-mod loses at 1.831x. CORE -k 3 is owed.
+# The pair draft-mtp,ngram-mod was measured at both triples: 1.831x at 24:16:48 and
+# 1.907x here, 55 % under ngram solo, and the stronger triple also takes back the prose
+# class MTP won at the shortcut's point. CORE -k 3 is owed.
 # Source: llama-bench-runner/measurements/ternary-bonsai-2.5-27b-q2_0-mtp/spec.md and window.md.
 {llama-server, modelLib}: {
   "Prism ML Ternary Bonsai 2.5 27B Q2_0 MTP" = {
