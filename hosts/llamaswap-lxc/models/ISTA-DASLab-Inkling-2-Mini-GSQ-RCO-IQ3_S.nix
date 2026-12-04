@@ -10,9 +10,9 @@
 # No --spec-*: mtp=absent, and the single ngram-mod arm lost 23 % at the 14302/14336 MiB
 # allowance; the ngram family is unswept. KV measured 2026-12-04 at 32768 with the served
 # pair and 8 threads: `q8_0/q8_0` reads 7.79 t/s against 5.87 `f16/f16` (+33 %) and takes
-# 571 MiB less, `q8_0/q4_0` 8.02 (+37 %) with 727 MiB less; d0 cost 1.5-1.8 %. The sweep
-# runs under the quantised cache. This entry keeps f16 until that preset and its CORE
-# exist (spec.md; KV supplement in base.md).
+# 571 MiB less, `q8_0/q4_0` 8.02 (+37 %) with 727 MiB less; d0 cost 1.5-1.8 %. The entry
+# serves q8_0/q8_0 while the full ngram grid runs; q4_0 on V still owes CORE for quality
+# (spec.md; KV supplement in base.md).
 {llama-server, modelLib}: {
   "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S" = {
     name = "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S";
@@ -21,7 +21,7 @@
       --model /models/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf
       ${modelLib.deviceArgs}
       ${modelLib.checkpointArgs}
-      -b 256 -ub 128 -ctk f16 -ctv f16
+      -b 256 -ub 128 -ctk q8_0 -ctv q8_0
       --ctx-size 32768
     '';
     ttl = 600;
