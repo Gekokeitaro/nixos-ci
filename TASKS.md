@@ -143,7 +143,9 @@ moves to the file that owns it.
      and the ngram arm peaked at 14302 MiB before the next load faulted. The default triple
      is the one the 27B showed to be 36 % off its grid's winner, so one arm does not close
      the family.
-     Open here: CORE `-k 3` on each of the three, the 27B's `CACHE=1` full-fill pass before its
+     Open here: CORE `-k 3` on each of the three once the user registers them (registration is
+     user-owned and waits on spec and ctx; the 27B and the Inkling serve no role ids), the 27B's
+     `CACHE=1` full-fill pass before its
      window goes to 65536, and the Inkling's KV decision at 32768 (`-ctk q8_0`, its tg cost
      measured first) before its reduced ngram sweep and its ceiling. Both Bonsai presets are
      deployed; the Inkling keeps no spec.

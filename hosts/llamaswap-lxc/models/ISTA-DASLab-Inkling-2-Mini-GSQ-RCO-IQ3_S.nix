@@ -7,7 +7,8 @@
 # the same prompt at pp 65.82 and tg 11.84 t/s. The grid row above is one 512-token
 # ubatch; the pair is not usable past it, so the entry takes 256/128.
 # Window: 32768 is the 32k floor; the ceiling from 32k to 64k is owed after deployment.
-# No --spec-* yet: no speculative probe of this GGUF has run.
+# No --spec-*: mtp=absent, and the single ngram-mod arm lost 23 % at the 14302/14336 MiB
+# allowance; the ngram family is unswept, behind a KV decision at 32768 (spec.md).
 {llama-server, modelLib}: {
   "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S" = {
     name = "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S";
