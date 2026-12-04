@@ -5,7 +5,7 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-12-03.
+Last updated: 2026-12-04.
 
 ## Working tree
 
