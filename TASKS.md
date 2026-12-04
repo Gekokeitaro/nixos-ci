@@ -5,6 +5,40 @@ moves to the file that owns it.
 
 ## Pending
 
+**URGENT — IN PROGRESS (2026-12-04). Repoint every active model file at the new `/models` layout.**
+The user is reorganising the bind mount into subdirectories; the model files still carry the flat
+paths. **Four of the fifteen paths the active files cite point at nothing**, and five served entries
+fail the moment they are loaded — `llama-swap` itself starts fine, it only fails at load:
+
+| Entry (client id) | Path the file cites | Where the GGUF is now |
+|---|---|---|
+| `ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S` | `/models/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf` | no file yet (`hosts/llamaswap-lxc/MEMORY.md`) |
+| `Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP` | `/models/mtp-gemma-4-12B-it-Q8_0.gguf` | `/models/speculatives/` |
+| `Unsloth Gemma 4 E4B IT QAT UD Q4_K_XL` | `/models/mtp-gemma-4-E4B-it-Q8_0.gguf` | `/models/speculatives/` |
+| `David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp` | `/models/Qwen3.8-27B-pi-lora-F16.gguf` | `/models/adapters/` |
+| `Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp` | `/models/Qwen3.8-27B-pi-lora-F16.gguf` | `/models/adapters/` |
+
+The running config predates the moves: `llama-swap` entered `ActiveEnterTimestamp` 2026-12-04
+15:13:48 UTC, `adapters/` and `speculatives/` were created at 16:01-16:02. The table is a
+snapshot, not the layout: the user is still moving files, so **re-read `ls -R /models` immediately
+before editing** and take the destination from the user, not from this list.
+
+- Every path lives in one place, the `cmd` of the model file: `git grep -n '/models/' -- hosts/llamaswap-lxc/models`.
+  A path change touches no client id, no `filters` and no preset — only `cmd`.
+- **`/models` is the user's**: this task edits `cmd` paths in Git and nothing else, and it waits for
+  the user's layout instead of inventing one. Who may write the mount: `hosts/llamaswap-lxc/AGENTS.md`.
+- **Active files only.** `models/archived/*.nix` cite paths that no longer resolve and that is not
+  a bug: an archived model is not served. It repoints its own path the day it is revived.
+- The acceptance check is presence on the host, one line per path, not a reading of the diff:
+  `for p in $(grep -rhoE '/models/[A-Za-z0-9._/-]+\.(gguf|jinja)' hosts/llamaswap-lxc/models/*.nix | sort -u); do ssh nixos-llamaswap-rocm@192.168.18.11 "test -f $p" || echo "MISSING $p"; done`
+- This dev host reaches the host only through Windows OpenSSH: `ssh` from Git Bash answers
+  `Permission denied (publickey)` because the private key carries a passphrase and `BatchMode` cannot
+  prompt for it, while `/c/Windows/System32/OpenSSH/ssh.exe` works — the Windows agent already holds
+  the key.
+- Then a deploy, and one load per affected entry, the Inkling last and under its own rule
+  (`hosts/llamaswap-lxc/MEMORY.md`). A deploy restarts
+  `llama-swap`: never push while a measurement runs.
+
 0. **Roles for the parity run — deployed, verified 2026-11-29.** The six roles from
    `modelLib.profiles.roles` are declared on `Unsloth-gemma-4-12B-…` (replacing its
    instruct-only filter), `Unsloth-gemma-4-E4B-…`, `DavidAU-Qwen3.8-27B-…` and

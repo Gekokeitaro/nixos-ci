@@ -35,7 +35,11 @@ flake outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`.
 ## Dependencies
 
 - GPU on the Proxmox host, passed through via `/dev/dri` (see Constraints).
-- GGUF models mounted at `/models/` (outside Nix, on Proxmox host).
+- GGUF models mounted at `/models/` (outside Nix, on Proxmox host). **The container can only read
+  it**: the tree is owned `nobody:nogroup` and no user of the LXC can write it, so creating, moving,
+  renaming or deleting a GGUF is done by the user on the Proxmox host, never over SSH into this
+  container. An agent reads the mount (`ls`, `test -f`) and edits `cmd` paths in Git; a file that
+  has to move is moved by the user first and repointed here after.
 - `packages/llama-cpp` — parameterized override; every mutable value lives in
   `packages/llama-cpp/versions.nix`, and the build metadata is derived from it.
 - `utils/update-llama-cpp.nix` — script exposed as `nix run .#update-llama-cpp`;

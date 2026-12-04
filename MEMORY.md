@@ -35,6 +35,19 @@ holds the revision. An hourly mirror sync also arrives as a push event, so a res
 (`readlink -f /run/current-system`). Earlier switches read here: `f84b0fc` at 18:10, `8644dc7` at
 07:59, `f2ed2c4` on 2026-11-23 21:16.
 
+## /models (2026-12-04, mid-reorganisation)
+
+The bind mount is one ZFS dataset, `rpool/data/llm-models`, **190 GiB used, 571 GiB free**, and it is
+not in Git, so the repository never sees it. Every move, download and deletion happens on the
+Proxmox side, by the user (`hosts/llamaswap-lxc/AGENTS.md` owns why). It is being reorganised that
+way: `adapters/` and `speculatives/` appeared at 16:01-16:02 UTC on 2026-12-04, and `speculatives/`
+now holds the two `mtp-gemma-*` drafts while `adapters/` holds `Qwen3.8-27B-pi-lora-F16.gguf`. The
+running `llama-swap` config was rendered at 15:13:48 UTC, before the moves, so it cites the old flat
+paths; four of the fifteen paths the active model files cite now resolve to nothing, and five
+entries fail at load (the table and the procedure are open work in `TASKS.md`). **The Inkling is out of
+service** (`hosts/llamaswap-lxc/MEMORY.md`). 113 GiB of the 190 GiB are referenced by no active model
+file; that is deliberate inventory for later trials, not garbage, and it is not tracked as a task.
+
 ## Hosts
 
 | Host | Service | Deployed | Status |
@@ -96,7 +109,8 @@ the combo spanning two spec types. `e9d4069` landed the preset, `f9a1c32`
 corrected its header, and it was deployed on 2026-11-18. Spark X2.6 4B serves at
 `196608` with the default chain and no spec. **Inkling GSQ and both Bonsai GGUFs** joined
 `/v1/models` on 2026-12-02: the 9B serves `65536` with `--spec-type ngram-mod`, the 27B
-`32768` with no spec flags, and the Inkling `32768` with no `filters` and no spec. The 9B serves
+`32768` with no spec flags, and the Inkling `32768` with no `filters` and no spec, though it is
+listed and serves nothing (`hosts/llamaswap-lxc/MEMORY.md`). The 9B serves
 the measured triple `24:16:48` (1.082x) and the 27B the measured `48:8:64` (4.235x) — both
 `ngram-mod`, both in `cmd`; the 27B's flags are newer than the last published commit. The
 Inkling keeps no speculative path because none pays on this build

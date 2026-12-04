@@ -5,7 +5,7 @@ State of this host and what is still open. Mechanics live in
 [`../../skills/model-files/SKILL.md`](../../skills/model-files/SKILL.md); what is
 deployed on the host, in [`../../MEMORY.md`](../../MEMORY.md).
 
-Last updated: 2026-11-30.
+Last updated: 2026-12-04.
 
 ## Variants
 
@@ -195,6 +195,21 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
 - The fixed chat template no longer comes from the `/models/templates/` checkout:
   a pinned `fetchurl` of the same bytes (28,234 B, same sha256) takes its place.
   That changes no behaviour, so it needs no CORE of its own.
+
+## Inkling 2 Mini GSQ: out of service (2026-12-04)
+
+- **Its GGUF is being re-downloaded, and a load attempt is a serving outage.** The user suspects the
+  file the entry had is corrupt, and **loading it breaks the GPU driver**: the host drops to slow
+  mode, which is recovered by a shutdown, not by a restart. So the Inkling is listed in `/v1/models`
+  and fails at load until the download lands and the path in its model file is repointed; **do not
+  probe it to "see if it works"** — measure `tg64` against a known-good model instead, and treat the
+  return of the Inkling as a scheduled experiment.
+- `models/ISTA-DASLab-Inkling-2-Mini-GSQ-RCO-IQ3_S.nix` cites `/models/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`,
+  which is gone from the mount. As of 2026-12-04 the mount carries `Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf`
+  and `Inkling-2-Mini-UD-IQ3_XXS.gguf` instead; which of the two the entry serves is the user's call
+  once the download finishes (`../../TASKS.md`, the urgent path task).
+- The rest of its state is unchanged: no speculative path deployed, its ngram family unswept, and its
+  KV decision taken at 32768 (`../../TASKS.md` item 13).
 
 ## Open: spec type
 

@@ -71,7 +71,8 @@ the scale-0/scale-1 A/B, and the Qwen3.8 27B targets:
 - [ ] create `models/<Account>-<model>-<quant>.nix` opening with
       `{llama-server, modelLib}:` and a header comment
 - [ ] `git add` the file and confirm it with `git ls-files --error-unmatch`
-- [ ] put the GGUF under `/models/` on the host
+- [ ] the user puts the GGUF under `/models/` and confirms its final path (who may write it, in
+      the host `AGENTS.md`)
 - [ ] optional: add the `"… MTP"` attribute beside the model, sharing the base
       `cmd`
 - [ ] check the id is free: `git grep -n '"<id>"' -- hosts/llamaswap-lxc/models`
@@ -87,7 +88,8 @@ the scale-0/scale-1 A/B, and the Qwen3.8 27B targets:
   card lives.
 - **Signature.** `${llama-server}` is the delayed wrapper, not the raw server.
   `modelLib` is the fragment library, injected by `models/default.nix`.
-- **`/models/`.** An external Proxmox bind mount, not part of this repository.
+- **`/models/`.** An external Proxmox bind mount, not part of this repository. Write access and
+  who moves a file are the host `AGENTS.md`'s rule.
 - **Preset.** A second attribute; `Unsloth-gemma-4-12B-it-qat-UD-Q4_K_XL.nix` is
   the shape (the rule is in the host `AGENTS.md`). Read
   [`../sampling/SKILL.md`](../sampling/SKILL.md) before choosing the chain, and
