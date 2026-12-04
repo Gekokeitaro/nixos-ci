@@ -8,7 +8,11 @@
 # ubatch; the pair is not usable past it, so the entry takes 256/128.
 # Window: 32768 is the 32k floor; the ceiling from 32k to 64k is owed after deployment.
 # No --spec-*: mtp=absent, and the single ngram-mod arm lost 23 % at the 14302/14336 MiB
-# allowance; the ngram family is unswept, behind a KV decision at 32768 (spec.md).
+# allowance; the ngram family is unswept. KV measured 2026-12-04 at 32768 with the served
+# pair and 8 threads: `q8_0/q8_0` reads 7.79 t/s against 5.87 `f16/f16` (+33 %) and takes
+# 571 MiB less, `q8_0/q4_0` 8.02 (+37 %) with 727 MiB less; d0 cost 1.5-1.8 %. The sweep
+# runs under the quantised cache. This entry keeps f16 until that preset and its CORE
+# exist (spec.md; KV supplement in base.md).
 {llama-server, modelLib}: {
   "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S" = {
     name = "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S";

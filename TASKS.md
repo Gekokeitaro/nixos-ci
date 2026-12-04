@@ -142,12 +142,16 @@ moves to the file that owns it.
      (46.27 against 60.05 t/s), its `dspark-…` draft is a `dflash` file the loader rejects,
      and the ngram arm peaked at 14302 MiB before the next load faulted. The default triple
      is the one the 27B showed to be 36 % off its grid's winner, so one arm does not close
-     the family.
+     the family. **Its KV decision is taken (2026-12-04):** at 32768 the quantised cache is
+     faster and smaller — `q8_0/q8_0` 7.79 t/s against 5.87 `f16/f16` (+33 %), 571 MiB less;
+     `q8_0/q4_0` 8.02 (+37 %), 727 MiB less — at a d0 cost of 1.5–1.8 %. The entry still
+     serves `-ctk f16 -ctv f16`; moving it is a separate deploy decision, and q4_0 on V
+     still owes CORE for its quality.
      Open here: CORE `-k 3` on each of the three once the user registers them (registration is
      user-owned and waits on spec and ctx; the 27B and the Inkling serve no role ids), the 27B's
      `CACHE=1` full-fill pass before its
-     window goes to 65536, and the Inkling's KV decision at 32768 (`-ctk q8_0`, its tg cost
-     measured first) before its reduced ngram sweep and its ceiling. Both Bonsai presets are
+     window goes to 65536, and the Inkling's reduced ngram sweep (six to eight triples around
+     `48:8:64`) under the quantised cache, then its ceiling. Both Bonsai presets are
      deployed; the Inkling keeps no spec.
      None is parity-ready. The 9B and 27B specs are closed; no further refine is owed on them.
      Records:
