@@ -137,12 +137,16 @@ moves to the file that owns it.
      reads 1.831x at the shortcut's triple and 1.907x at `48:8:64`, 55 % under ngram solo.
      Both windows stop at the 64k policy ceiling and fit: 9B VmHWM 4992 MiB at 65536 (9344 MiB
      of margin), 27B VmHWM 11968 MiB at 65536 (2368 MiB, read 30 MiB optimistic now that the
-     entry carries `48:8:64`). The Inkling has **no** speculative
-     path on this build: `ngram-mod` reads 0.771x, its `dspark-…` draft is a `dflash` file the
-     loader rejects, and the ngram arm peaked at 14302 MiB before the next load faulted.
-     Open here: **push the two Bonsai presets** (the commits are local; the Inkling keeps no
-     spec), then CORE `-k 3` on each of the three, the 27B's `CACHE=1` full-fill pass before its
-     window goes to 65536, and the Inkling's KV/window decision before it can have a ceiling.
+     entry carries `48:8:64`). The Inkling has **no** speculative path deployed, and its
+     ngram family is unswept: one arm ran at llama.cpp's default triple and read 0.771x
+     (46.27 against 60.05 t/s), its `dspark-…` draft is a `dflash` file the loader rejects,
+     and the ngram arm peaked at 14302 MiB before the next load faulted. The default triple
+     is the one the 27B showed to be 36 % off its grid's winner, so one arm does not close
+     the family.
+     Open here: CORE `-k 3` on each of the three, the 27B's `CACHE=1` full-fill pass before its
+     window goes to 65536, and the Inkling's KV decision at 32768 (`-ctk q8_0`, its tg cost
+     measured first) before its reduced ngram sweep and its ceiling. Both Bonsai presets are
+     deployed; the Inkling keeps no spec.
      None is parity-ready. The 9B and 27B specs are closed; no further refine is owed on them.
      Records:
      `../llama-bench-runner/measurements/{ternary-bonsai-2-9b-q2_0,ternary-bonsai-2.5-27b-q2_0-mtp,inkling-2-mini-gsq-rco-iq3_s}/`.

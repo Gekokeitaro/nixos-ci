@@ -9,13 +9,15 @@ Last updated: 2026-12-03.
 
 ## Working tree
 
-`main` matches `origin/main` on everything published. The two Bonsai preset commits reached
-`origin/main` and **deployed by themselves on 2026-12-03 09:35 UTC** — the mirror sync arrived
-as a push event, llama-swap restarted, and the running config
-(`/nix/store/gqqlppzxcpn16i4nrqqncil4q0xc15gq-llama-swap-validated-config.yaml`) renders both
-entries with `ngram-mod` in `cmd`. A later local commit moves the 27B triple to `48:8:64`
-(4.235x against 3.108x) and is **unpublished**; pushing it needs a moment with no measurement
-alive, because a push deploys. The renamed workflow is reachable
+`main` matches `origin/main` and the running system renders every Bonsai preset in `main`. The
+first deploy came on **2026-12-03 09:35 UTC** (`gqqlppz…`), when the mirror sync arrived as a
+push event and llama-swap restarted with `ngram-mod` in both Bonsai entries. The second arrived
+the same way on **2026-12-04 08:45:43 UTC** (`ActiveEnterTimestamp`): the config running then was
+`/nix/store/7pqgxy4ni799aa2hb90aimypq87bjxhm-llama-swap-validated-config.yaml` under
+`/nix/store/p6zr417csiln6qaryw3dxkp3ny13d2dr-nixos-system-nixos-llamaswap-rocm-26.11.20261119.0bb8272`,
+and it rendered the 27B with `--spec-ngram-mod-n-match 48 --n-min 8 --n-max 64` (4.235x) and
+the 9B with `24:16:48`, the Inkling with no spec flags. Both presets are live; nothing about
+them is pending publication. The renamed workflow is reachable
 from n8n, and the user confirmed an n8n-triggered ROCm deploy succeeded on **2026-11-30**
 (workflow contract: `docs/adr/0005`). Publishing did not apply `nixos-ci` itself: its manual
 apply is still pending (`TASKS.md` items 4 and 9).
