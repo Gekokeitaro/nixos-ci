@@ -40,7 +40,7 @@
     rev = "0e7962ef2514bbb3a165823af941ddc0a1d471b4";
     # No submodules, which is what update-llama-bench-runner assumes when prefetching.
     fetchSubmodules = false;
-    hash = "sha256-Zj49pKpiMoK3JSS8mzkWyzRMvq5JNlnPl5r2ma28zHg=";
+    hash = "sha256-IxYy/dujGVzHRspenzp8+wR/S0i0JHFUBEdwj/yd7tY=";
   };
 
   # The repo's scripts, packaged in bin/ (read-only store).
