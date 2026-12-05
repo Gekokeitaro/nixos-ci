@@ -198,20 +198,19 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
 
 ## Inkling 2 Mini GSQ: out of service (2026-12-04)
 
-- **Its GGUF is being re-downloaded, and a load attempt is a serving outage.** The user suspects the
-  file the entry had is corrupt, and **loading it breaks the GPU driver**: the host drops to slow
-  mode, which is recovered by a shutdown, not by a restart. So the Inkling is listed in `/v1/models`
-  and fails at load until the download lands — its model file already points at the new path; **do
-  not probe it to "see if it works"** — measure `tg64` against a known-good model instead, and treat the
-  return of the Inkling as a scheduled experiment.
+- **The re-download landed on 2026-12-05, and a load attempt is still a serving outage if the file
+  is bad.** The user suspected the file the entry had was corrupt, and **loading it breaks the GPU
+  driver**: the host drops to slow mode, which is recovered by a shutdown, not by a restart. The
+  new GGUF is complete — 11,425,259,648 B, mtime 08:48:41 UTC, unchanged across the 08:57, 09:06 and
+  09:09 reads and confirmed by the user — so **do not probe it to "see if it works"**: measure
+  `tg64` against a known-good model first, and treat the return of the Inkling as a scheduled
+  experiment.
 - `models/ISTA-DASLab-Inkling-2-Mini-GSQ-RCO-IQ3_S.nix` cites
-  `/models/ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`, and the user is
-  downloading that GGUF into the same directory. **It arrives under its final name, written in
-  place, so `test -f` passes on a partial file**: judge readiness by the size staying put between
-  two reads, never by presence, and load nothing until then — a truncated GGUF is exactly the kind
-  of file whose load wedges the GPU. The directory also holds
-  `Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf` (10.6 GB) and `unsloth-inkling-2-mini/` the `UD-IQ3_XXS`
-  (11.6 GB); the entry serves the IQ3_S (`../../TASKS.md`, the urgent path task).
+  `/models/ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`, the completed file. The
+  directory also holds `Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf` (10.6 GB), and
+  `unsloth-inkling-2-mini/` carries the `UD-IQ3_XXS` (11.6 GB); the entry serves the IQ3_S
+  (`../../TASKS.md`, the urgent path task). A truncated GGUF is what wedges the GPU, and a size
+  that stops moving is the only evidence of completeness the directory can give.
 - The rest of its state is unchanged: no speculative path deployed, its ngram family unswept, and its
   KV decision taken at 32768 (`../../TASKS.md` item 13).
 

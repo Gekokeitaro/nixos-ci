@@ -10,17 +10,22 @@ served config does not.**
 The mount is now one directory per publisher and model, plus `_shared/` for the files more than one
 entry needs, and the active model files point into it: the Inkling was the last one repointed and
 now cites `ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`. All fifteen runtime paths
-resolve on the host (`test -f`, 2026-12-05), but **the Inkling's download is still in flight and
-lands under its final name, written in place**, so `test -f` passes on a partial file: judge it by
-the size staying put between two reads, and load nothing until then
+resolve on the host (`test -f`, 2026-12-05) and **the Inkling's download is complete** —
+11,425,259,648 B, mtime 08:48:41 UTC, unchanged across the 08:57, 09:06 and 09:09 reads and
+confirmed by the user — so the entry cites a finished file and its load is the owed experiment
 (`hosts/llamaswap-lxc/MEMORY.md`).
 
 The served config is still the one rendered at 2026-12-04 15:13:48 UTC, before the directories were
 created (20:37-21:39 that evening), so it cites the flat paths and **no entry is serving yet**: the
-deploy is the remaining half of this task. The mount is still being worked on — `ista-daslab-inkling-2-mini/` is still receiving, so **re-read `ls -R /models` before touching a path again**. The download in `mradermacher-muse-glimmer-uncensored/` is **dead**: three pieces (`.gguf`, `.gguf.1`, `.gguf.2`, 0.23 GB of a 30B IQ3_XXS), last write 2026-12-04 21:42 and unchanged at the 2026-12-05 08:32 UTC read, and three pieces can never be served as one GGUF. The top level also still holds 7 loose GGUFs (55.6 GB) that no model file cites.
+deploy is the remaining half of this task. The mount is still being worked on, so **re-read
+`ls -R /models` before touching a path again**: at the 2026-12-05 09:09 UTC read two writes were in
+flight, neither cited by a model file — `mradermacher-muse-glimmer-uncensored/` adding a fourth
+piece (`.gguf.3`, 11.14 GB at 09:04, so those three pieces were a stalled download, not a dead
+one) and a new `byteshape-qwen3.8-27b/` receiving `Qwen3.8-27B-IQ3_S-3.23bpw.gguf`, 4.07 GB and
+growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file cites.
 
-- Every path lives in the `cmd` of the model file — `--model`, `--lora`, or `-md` for a draft — or
-  in `modelLib.specArgs.mtp`'s `draft` argument:
+- Every path lives in the `let` at the top of each model file — `model`, `draft` where a
+  speculative GGUF is served, and `lora` — and the `cmd` only interpolates them:
   `git grep -n '/models/' -- hosts/llamaswap-lxc/models`. A path change touches no client id, no
   `filters` and no preset.
 - Comments keep their old paths: a header or bench comment records a measurement, not a runtime

@@ -37,7 +37,7 @@ holds the revision. An hourly mirror sync also arrives as a push event, so a res
 
 ## /models (2026-12-05, after the reorganisation)
 
-The bind mount is one ZFS dataset, `rpool/data/llm-models`, **180 GiB used, 585 GiB free**, and it is
+The bind mount is one ZFS dataset, `rpool/data/llm-models`, **195 GiB used, 566 GiB free**, and it is
 not in Git, so the repository never sees it. Every move, download and deletion happens on the
 Proxmox side, by the user (`hosts/llamaswap-lxc/AGENTS.md` owns why). **The reorganisation landed**
 on 2026-12-04 between 20:37 and 21:39: the mount is now one directory per publisher and model
@@ -47,13 +47,15 @@ on 2026-12-04 between 20:37 and 21:39: the mount is now one directory per publis
 The model files were repointed on 2026-12-05 and all fifteen runtime paths resolve, but the
 **running `llama-swap` config is still the one rendered at 15:13:48 UTC that day**, before any of
 it: it cites the flat paths, so no entry is serving until a deploy (the deploy and the loads are
-the open work in `TASKS.md`). One file is still growing: the Inkling's IQ3_S, 2.70 GB at the 2026-12-05 08:32 UTC read and
-rising, downloading into `ista-daslab-inkling-2-mini/` (`hosts/llamaswap-lxc/MEMORY.md`). The
-download in `mradermacher-muse-glimmer-uncensored/` is dead — three pieces, 0.23 GB, last write
-2026-12-04 21:42 — and `TASKS.md` carries it. What sits at the top level — `LFM3-*`,
-`Muse-Glimmer-30B-IQ2_M`, `OpenAI-20B-NEO-MXFP4_MOE4`, the two `Qwen3.8-27B-IQ*` and
-`raon-1-nano` — is referenced by no active model file: that is deliberate inventory for later
-trials, not garbage, and it is not tracked as a task.
+the open work in `TASKS.md`). The Inkling's IQ3_S is **complete**: 11,425,259,648 B, mtime
+08:48:41 UTC, unchanged across the 08:57, 09:06 and 09:09 reads, and the user confirms it
+(`hosts/llamaswap-lxc/MEMORY.md`). Two writes are in flight at that last read and neither is a
+runtime path: `mradermacher-muse-glimmer-uncensored/` took a fourth piece (`.gguf.3`, 11.14 GB at
+09:04, so the three pieces of that evening were a stalled download, not a dead one) and a new
+`byteshape-qwen3.8-27b/` is receiving `Qwen3.8-27B-IQ3_S-3.23bpw.gguf`, 4.07 GB and growing.
+What sits at the top level — `LFM3-*`, `Muse-Glimmer-30B-IQ2_M`, `OpenAI-20B-NEO-MXFP4_MOE4`, the
+two `Qwen3.8-27B-IQ*` and `raon-1-nano` — is referenced by no active model file: that is
+deliberate inventory for later trials, not garbage, and it is not tracked as a task.
 
 ## Hosts
 
