@@ -117,6 +117,16 @@ in {
     };
   };
 
+  # One run at a time on this host. Every instrument takes this file's flock before it touches
+  # the GPU (llama-bench-runner's scripts/run-lock.sh), and the API n8n will call takes the same
+  # one: a process scan cannot close the window between the check and the exec, a lock can.
+  # /run, because a reboot has to drop a stale holder with everything else. `f` creates it 0644
+  # so every user that may run an instrument can take the lock without owning the file.
+  systemd.tmpfiles.rules = [
+    "d /run/llama-bench 0755 ${hostName} users -"
+    "f /run/llama-bench/run.lock 0644 ${hostName} users -"
+  ];
+
   # Runtime GPU drivers, depending on the chosen profile.
   # The llama-cpp build already pulls them in as buildInputs via .override.
   hardware.graphics.extraPackages = with pkgs;
