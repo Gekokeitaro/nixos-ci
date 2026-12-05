@@ -24,8 +24,9 @@ thirteen base ids that are not the Inkling: 13/13 `http 200`, 7-29 s each, no er
 `~/smoke-loads-20261205T093608Z.log` on the host, `~/smoke-loads-20261205T093608Z.log` on the dev
 host, script `~/smoke-loads.sh`. The first attempt at 09:24 UTC died with its transfer because a
 trailing `&` backgrounded the whole `cat && chmod && launch` chain: the script and its log stayed at
-0 bytes, no model loaded and nothing ran. **Remaining: the Inkling load**, which is the scheduled
-experiment in `hosts/llamaswap-lxc/MEMORY.md`.
+0 bytes, no model loaded and nothing ran. **The Inkling load was the owed experiment and passed on
+2026-12-05:** the entry loads the re-downloaded GGUF and answers `/v1/chat/completions` in 12.24 s.
+Its non-cached `/completion` hangs, which is item 13's open decision, not this mount task's.
 The mount is still being worked on, so **re-read `ls -R /models` before touching a path again**:
 at the 2026-12-05 09:09 UTC read two writes were in
 flight, neither cited by a model file — `mradermacher-muse-glimmer-uncensored/` adding a fourth
@@ -195,9 +196,16 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
      is the one the 27B showed to be 36 % off its grid's winner, so one arm does not close
      the family. **Its KV decision is taken (2026-12-04):** at 32768 the quantised cache is
      faster and smaller — `q8_0/q8_0` 7.79 t/s against 5.87 `f16/f16` (+33 %), 571 MiB less;
-     `q8_0/q4_0` 8.02 (+37 %), 727 MiB less — at a d0 cost of 1.5–1.8 %. The entry still
-     serves `-ctk f16 -ctv f16`; moving it is a separate deploy decision, and q4_0 on V
-     still owes CORE for its quality.
+     `q8_0/q4_0` 8.02 (+37 %), 727 MiB less — at a d0 cost of 1.5–1.8 %. **The entry serves
+     `-ctk q8_0 -ctv q8_0` since `1923625` (2026-12-04), deployed.** That KV pair has a live
+     fault: with `--cache-ram 512 --ctx-checkpoints 4`, a `/completion` with
+     `"cache_prompt": false` and a prompt long enough to fill a checkpoint never answers (4,260
+     chars: no reply at 150 s or 90 s; one token answers in 0.5 s), and the server stays `ready`
+     until `/unload`. `/v1/chat/completions` is unaffected, which is why `pi` works. Verified on
+     the served entry on 2026-12-05 (`../llama-bench-runner/measurements/validation-2026-12-05.md`).
+     **Open decision:** revert the entry to `f16/f16`, or drop `--cache-ram`/`--ctx-checkpoints`
+     — the sweep showed `--cache-ram 0` makes the same call return. q4_0 on V still owes CORE
+     for its quality.
      Open here: CORE `-k 3` on each of the three once the user registers them (registration is
      user-owned and waits on spec and ctx; the 27B and the Inkling serve no role ids), the 27B's
      `CACHE=1` full-fill pass before its

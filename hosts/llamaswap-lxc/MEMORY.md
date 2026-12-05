@@ -234,15 +234,22 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
   a pinned `fetchurl` of the same bytes (28,234 B, same sha256) takes its place.
   That changes no behaviour, so it needs no CORE of its own.
 
-## Inkling 2 Mini GSQ: out of service (2026-12-04)
+## Inkling 2 Mini GSQ: serving chat, `/completion` hangs (2026-12-05)
 
-- **The re-download landed on 2026-12-05, and a load attempt is still a serving outage if the file
-  is bad.** The user suspected the file the entry had was corrupt, and **loading it breaks the GPU
-  driver**: the host drops to slow mode, which is recovered by a shutdown, not by a restart. The
-  new GGUF is complete — 11,425,259,648 B, mtime 08:48:41 UTC, unchanged across the 08:57, 09:06 and
-  09:09 reads and confirmed by the user — so **do not probe it to "see if it works"**: measure
-  `tg64` against a known-good model first, and treat the return of the Inkling as a scheduled
-  experiment.
+- **It loads and serves, and the re-download is sound.** The entry answered
+  `/v1/chat/completions` in 12.24 s on 2026-12-05, with the GGUF complete at
+  11,425,259,648 B, mtime 08:48:41 UTC. The earlier suspicion that a bad file wedges the
+  GPU still sets the rule: measure `tg64` on a known-good model first, because a truncated
+  GGUF drops the host to slow mode, which a shutdown recovers, not a restart. That pass
+  read `tg64` 24.19 before and 24.26 after, so nothing was wedged
+  (`../../llama-bench-runner/measurements/validation-2026-12-05.md`).
+- **The served KV pair hangs a non-cached `/completion`.** With
+  `-ctk q8_0 -ctv q8_0 --cache-ram 512 --ctx-checkpoints 4`, a `/completion` carrying
+  `"cache_prompt": false` and a 4,260-character prompt never answered (150 s and 90 s
+  timeouts), while a one-token prompt returned in 0.5 s. `/running` kept reading `ready`;
+  `/unload` stopped it and left no `llama-server`. `/v1/chat/completions` is unaffected,
+  which is why `pi` works. This is the fault the 2026-12-04 sweep recorded, reproduced
+  against the served entry; the entry's fix is open in `../../TASKS.md` item 13.
 - `models/ISTA-DASLab-Inkling-2-Mini-GSQ-RCO-IQ3_S.nix` cites
   `/models/ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`, the completed file. The
   directory also holds `Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf` (10.6 GB), and
