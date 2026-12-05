@@ -6,6 +6,7 @@
 }:
 pkgs.buildGoModule {
   pname = "benchapi";
+  version = "0.1.0";
   src = llamaBenchRunner;
   # `cmd/benchapi` is the whole service and is `package main`; it is the only command in the repo.
   subPackages = ["cmd/benchapi"];
