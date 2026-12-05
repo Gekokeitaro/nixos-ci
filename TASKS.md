@@ -211,3 +211,11 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
      until the user downloads it. It is a separate GGUF: do not add, serve or measure it
      before it is present. The existing IQ2_XXS health check (`pp16=41.22`, `tg64=14.32`)
      passed but is not a substitute.
+
+**Owed here: the package and the unit of the bench API.** The service itself belongs to
+`../llama-bench-runner` (`cmd/benchapi`; its `TASKS.md` carries the task order and its
+`DECISIONS.md` the 2026-12-05 decisions). This repo owes only the deployment side: build it with
+`buildGoModule` from the `llamaBenchRunner` pin it already fetches, add the systemd unit and its
+user, `tmpfiles` for `/run/llama-bench` and `/var/lib/benchapi`, `LoadCredential` for the token
+file, and open **8098** to `192.168.18.22` only. Nothing of it is deployed, and the port is not
+in `INFRA.md` until it is.

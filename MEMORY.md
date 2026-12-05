@@ -5,7 +5,7 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-12-04.
+Last updated: 2026-12-05.
 
 ## Working tree
 
@@ -20,7 +20,11 @@ the 9B with `24:16:48`, the Inkling with no spec flags. Both presets are live; n
 them is pending publication. The renamed workflow is reachable
 from n8n, and the user confirmed an n8n-triggered ROCm deploy succeeded on **2026-11-30**
 (workflow contract: `docs/adr/0005`). Publishing did not apply `nixos-ci` itself: its manual
-apply is still pending (`TASKS.md` items 4 and 9).
+apply is still pending (`TASKS.md` items 4 and 9). **The run lock is written and not applied:**
+`hosts/llamaswap-lxc/configuration.nix` declares `systemd.tmpfiles.rules` for
+`/run/llama-bench` and its `run.lock` 0644, and it reaches the host with the next deploy of
+`nixos-llamaswap-rocm` — until then the scripts have no lock file to take and the store copies
+they come from do not ask for one (`../llama-bench-runner/TASKS.md`, task 7).
 
 Both llama-swap hosts were switched on **2026-11-27**: ROCm at 10:32 UTC by the
 workflow, Vulkan at 10:47 by hand. Both answer `build_info b12774-1715275`, the pin
