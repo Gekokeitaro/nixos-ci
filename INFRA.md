@@ -14,7 +14,7 @@ Last verified: 2026-11-11.
 |---|---|---|---|---|
 | `nixos-ci` | Build host + Forgejo runners | `192.168.18.10` | none | `nixos-forgejo` (`192.168.18.31:3000`) |
 | `nixos-forgejo` | Forgejo + Actions | `192.168.18.31` | 3000 | none |
-| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080 | Proxmox GPU passthrough |
+| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080, 8098 | Proxmox GPU passthrough; 8098 is `benchapi` (reachable only from `192.168.18.22`, i.e. n8n) |
 | `nixos-llamaswap-vulkan` | llama.cpp on Vulkan, bench only | `192.168.18.12` | 8080 | Proxmox GPU passthrough (shared with the ROCm host; never serves, `docs/adr/0006`) |
 | `nixos-omniroute` | OmniRoute AI gateway | `192.168.18.28` | 20128 | none |
 | `nixos-hindsight` | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
@@ -42,6 +42,8 @@ the mirror syncs (measured 2026-11-29: a guard fix pushed at 20:52 was still abs
 - `nixos-hindsight` → `nixos-postgresql`: database `hindsight` with pgvector.
 - `nixos-n8n` → `nixos-postgresql`: database `n8n`.
 - `nixos-n8n-runner` → `nixos-n8n`: task broker (`5679`).
+- `nixos-n8n` → `nixos-llamaswap-rocm`: `benchapi` on 8098 (tuning API; reachable only from 192.168.18.22).
+- `benchapi` → `llama-swap` on 8080: `/running` probe for the occupancy gate.
 - `nixos-pi-agent` → `nixos-omniroute`: LLM provider (`/v1`).
 - `nixos-calibre-web-auto` → pCloud via rclone/FUSE.
 
