@@ -41,7 +41,7 @@ The bind mount is one ZFS dataset, `rpool/data/llm-models`, **180 GiB used, 585 
 not in Git, so the repository never sees it. Every move, download and deletion happens on the
 Proxmox side, by the user (`hosts/llamaswap-lxc/AGENTS.md` owns why). **The reorganisation landed**
 on 2026-12-04 between 20:37 and 21:39: the mount is now one directory per publisher and model
-(`unsloth-gemma-4-12b/`, `jetbrains-mellum2.5-12b/`, `prism-ml-ternary-bonsai-9b/`, …) plus
+(`unsloth-gemma-4-12b/`, `jetbrains-mellum2.1-12b/`, `prism-ml-ternary-bonsai-9b/`, …) plus
 `_shared/` for what more than one entry needs, which holds `adapters/Qwen3.8-27B-pi-lora-F16.gguf`
 (the LoRA the two 27B entries load), the two `Qwen3.5-9B` drafts and `Qwen-Fixed-Chat-Templates`.
 The model files were repointed on 2026-12-05 and all fifteen runtime paths resolve, but the
