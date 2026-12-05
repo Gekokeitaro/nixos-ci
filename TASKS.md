@@ -220,10 +220,26 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
      before it is present. The existing IQ2_XXS health check (`pp16=41.22`, `tg64=14.32`)
      passed but is not a substitute.
 
-**Owed here: the package and the unit of the bench API.** The service itself belongs to
+**The bench API: written here, not deployed (2026-12-05).** The service belongs to
 `../llama-bench-runner` (`cmd/benchapi`; its `TASKS.md` carries the task order and its
-`DECISIONS.md` the 2026-12-05 decisions). This repo owes only the deployment side: build it with
-`buildGoModule` from the `llamaBenchRunner` pin it already fetches, add the systemd unit and its
-user, `tmpfiles` for `/run/llama-bench` and `/var/lib/benchapi`, `LoadCredential` for the token
-file, and open **8098** to `192.168.18.22` only. Nothing of it is deployed, and the port is not
-in `INFRA.md` until it is.
+`DECISIONS.md` the 2026-12-05 decisions). This repo holds the deployment side:
+`hosts/llamaswap-lxc/packages/benchapi` builds it with `buildGoModule` from the `llamaBenchRunner`
+pin it already fetches (`subPackages = ["cmd/benchapi"]`, `vendorHash = null`: the module has no
+dependency); `hosts/llamaswap-lxc/configuration.nix` adds the unit (user `${hostName}`,
+`LoadCredential` from `/var/lib/benchapi/token`, `Restart = on-failure`, and a `path` with the
+tools the instruments call, because a unit's PATH is not the login shell's), `tmpfiles` for
+`/var/lib/benchapi` and its `runs/`, and the firewall rule `iptables -A nixos-fw -p tcp -s
+192.168.18.22 --dport 8098 -j nixos-fw-accept`. That rule is `networking.firewall.extraCommands`
+on purpose: the iptables backend is the default here (`networking.nftables.enable` is false), and
+its sibling `extraInputRules` is declared by the nftables backend and **silently ignored** by this
+one — a rule that evaluates and does not exist. Service and port are both gated on
+`isLlamacppRocm`: only the ROCm host serves, the Vulkan one is bench-only.
+
+Open before it runs: `/var/lib/benchapi/token` (0400, written by hand — the unit fails loudly
+without it and gives up after the start limit), a `nix build` that needs `main` published with
+`cmd/benchapi` in it (the pin `139c6f1` predates the command; `update-llama-bench-runner` moves
+`rev`/`hash` on a push), the switch, `systemctl status benchapi` and `ss -ltnp | grep 8098`, one
+connection from another address refused, and **8098 in `INFRA.md`**. One thing to know before the
+first real run: the API holds `run.lock` for the life of a run and `scripts/run-lock.sh` opens the
+same file again, which `flock` refuses across two descriptions — `../llama-bench-runner`'s
+`MEMORY.md` carries the measurement and the fix.
