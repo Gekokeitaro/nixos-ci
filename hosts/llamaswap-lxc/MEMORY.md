@@ -201,13 +201,17 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
 - **Its GGUF is being re-downloaded, and a load attempt is a serving outage.** The user suspects the
   file the entry had is corrupt, and **loading it breaks the GPU driver**: the host drops to slow
   mode, which is recovered by a shutdown, not by a restart. So the Inkling is listed in `/v1/models`
-  and fails at load until the download lands and the path in its model file is repointed; **do not
-  probe it to "see if it works"** — measure `tg64` against a known-good model instead, and treat the
+  and fails at load until the download lands — its model file already points at the new path; **do
+  not probe it to "see if it works"** — measure `tg64` against a known-good model instead, and treat the
   return of the Inkling as a scheduled experiment.
-- `models/ISTA-DASLab-Inkling-2-Mini-GSQ-RCO-IQ3_S.nix` cites `/models/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`,
-  which is gone from the mount. As of 2026-12-04 the mount carries `Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf`
-  and `Inkling-2-Mini-UD-IQ3_XXS.gguf` instead; which of the two the entry serves is the user's call
-  once the download finishes (`../../TASKS.md`, the urgent path task).
+- `models/ISTA-DASLab-Inkling-2-Mini-GSQ-RCO-IQ3_S.nix` cites
+  `/models/ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`, and the user is
+  downloading that GGUF into the same directory. **It arrives under its final name, written in
+  place, so `test -f` passes on a partial file**: judge readiness by the size staying put between
+  two reads, never by presence, and load nothing until then — a truncated GGUF is exactly the kind
+  of file whose load wedges the GPU. The directory also holds
+  `Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf` (10.6 GB) and `unsloth-inkling-2-mini/` the `UD-IQ3_XXS`
+  (11.6 GB); the entry serves the IQ3_S (`../../TASKS.md`, the urgent path task).
 - The rest of its state is unchanged: no speculative path deployed, its ngram family unswept, and its
   KV decision taken at 32768 (`../../TASKS.md` item 13).
 

@@ -35,18 +35,25 @@ holds the revision. An hourly mirror sync also arrives as a push event, so a res
 (`readlink -f /run/current-system`). Earlier switches read here: `f84b0fc` at 18:10, `8644dc7` at
 07:59, `f2ed2c4` on 2026-11-23 21:16.
 
-## /models (2026-12-04, mid-reorganisation)
+## /models (2026-12-05, after the reorganisation)
 
-The bind mount is one ZFS dataset, `rpool/data/llm-models`, **190 GiB used, 571 GiB free**, and it is
+The bind mount is one ZFS dataset, `rpool/data/llm-models`, **180 GiB used, 585 GiB free**, and it is
 not in Git, so the repository never sees it. Every move, download and deletion happens on the
-Proxmox side, by the user (`hosts/llamaswap-lxc/AGENTS.md` owns why). It is being reorganised that
-way: `adapters/` and `speculatives/` appeared at 16:01-16:02 UTC on 2026-12-04, and `speculatives/`
-now holds the two `mtp-gemma-*` drafts while `adapters/` holds `Qwen3.8-27B-pi-lora-F16.gguf`. The
-running `llama-swap` config was rendered at 15:13:48 UTC, before the moves, so it cites the old flat
-paths; four of the fifteen paths the active model files cite now resolve to nothing, and five
-entries fail at load (the table and the procedure are open work in `TASKS.md`). **The Inkling is out of
-service** (`hosts/llamaswap-lxc/MEMORY.md`). 113 GiB of the 190 GiB are referenced by no active model
-file; that is deliberate inventory for later trials, not garbage, and it is not tracked as a task.
+Proxmox side, by the user (`hosts/llamaswap-lxc/AGENTS.md` owns why). **The reorganisation landed**
+on 2026-12-04 between 20:37 and 21:39: the mount is now one directory per publisher and model
+(`unsloth-gemma-4-12b/`, `jetbrains-mellum2.5-12b/`, `prism-ml-ternary-bonsai-9b/`, …) plus
+`_shared/` for what more than one entry needs, which holds `adapters/Qwen3.8-27B-pi-lora-F16.gguf`
+(the LoRA the two 27B entries load), the two `Qwen3.5-9B` drafts and `Qwen-Fixed-Chat-Templates`.
+The model files were repointed on 2026-12-05 and all fifteen runtime paths resolve, but the
+**running `llama-swap` config is still the one rendered at 15:13:48 UTC that day**, before any of
+it: it cites the flat paths, so no entry is serving until a deploy (the deploy and the loads are
+the open work in `TASKS.md`). One file is still growing: the Inkling's IQ3_S, 2.70 GB at the 2026-12-05 08:32 UTC read and
+rising, downloading into `ista-daslab-inkling-2-mini/` (`hosts/llamaswap-lxc/MEMORY.md`). The
+download in `mradermacher-muse-glimmer-uncensored/` is dead — three pieces, 0.23 GB, last write
+2026-12-04 21:42 — and `TASKS.md` carries it. What sits at the top level — `LFM3-*`,
+`Muse-Glimmer-30B-IQ2_M`, `OpenAI-20B-NEO-MXFP4_MOE4`, the two `Qwen3.8-27B-IQ*` and
+`raon-1-nano` — is referenced by no active model file: that is deliberate inventory for later
+trials, not garbage, and it is not tracked as a task.
 
 ## Hosts
 
