@@ -5,8 +5,7 @@ moves to the file that owns it.
 
 ## Pending
 
-**URGENT — REPOINTED, DEPLOY PENDING (2026-12-05). The model files carry the new layout; the
-served config does not.**
+**URGENT — DEPLOYED (2026-12-05 09:23 UTC), 13 BASE LOADS GREEN (09:39 UTC), INKLING OWED.**
 The mount is now one directory per publisher and model, plus `_shared/` for the files more than one
 entry needs, and the active model files point into it: the Inkling was the last one repointed and
 now cites `ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`. All fifteen runtime paths
@@ -15,10 +14,20 @@ resolve on the host (`test -f`, 2026-12-05) and **the Inkling's download is comp
 confirmed by the user — so the entry cites a finished file and its load is the owed experiment
 (`hosts/llamaswap-lxc/MEMORY.md`).
 
-The served config is still the one rendered at 2026-12-04 15:13:48 UTC, before the directories were
-created (20:37-21:39 that evening), so it cites the flat paths and **no entry is serving yet**: the
-deploy is the remaining half of this task. The mount is still being worked on, so **re-read
-`ls -R /models` before touching a path again**: at the 2026-12-05 09:09 UTC read two writes were in
+The deploy landed at 09:23:15 UTC: `/run/current-system` is now `fih28wfqc2qadykb328rn5lbvbpkay1`
+(`s6n2g2n743…` before), `llama-swap` runs
+`vy1mdx9lb88iczwa4r67lqaa8lpm0ycj-llama-swap-validated-config.yaml`, its fifteen paths are the new
+directories with no flat one left, and `/v1/models` lists 69 client ids. `llama-swap` fails at
+load, not at start, so the other half was the loads themselves. **One request per entry on the
+thirteen base ids that are not the Inkling: 13/13 `http 200`, 7-29 s each, no error body**, run
+09:36:08-09:39:32 UTC detached (`setsid nohup`) after `/unload`; console and log:
+`~/smoke-loads-20261205T093608Z.log` on the host, `~/smoke-loads-20261205T093608Z.log` on the dev
+host, script `~/smoke-loads.sh`. The first attempt at 09:24 UTC died with its transfer because a
+trailing `&` backgrounded the whole `cat && chmod && launch` chain: the script and its log stayed at
+0 bytes, no model loaded and nothing ran. **Remaining: the Inkling load**, which is the scheduled
+experiment in `hosts/llamaswap-lxc/MEMORY.md`.
+The mount is still being worked on, so **re-read `ls -R /models` before touching a path again**:
+at the 2026-12-05 09:09 UTC read two writes were in
 flight, neither cited by a model file — `mradermacher-muse-glimmer-uncensored/` adding a fourth
 piece (`.gguf.3`, 11.14 GB at 09:04, so those three pieces were a stalled download, not a dead
 one) and a new `byteshape-qwen3.8-27b/` receiving `Qwen3.8-27B-IQ3_S-3.23bpw.gguf`, 4.07 GB and

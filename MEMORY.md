@@ -44,15 +44,18 @@ on 2026-12-04 between 20:37 and 21:39: the mount is now one directory per publis
 (`unsloth-gemma-4-12b/`, `jetbrains-mellum2.1-12b/`, `prism-ml-ternary-bonsai-9b/`, …) plus
 `_shared/` for what more than one entry needs, which holds `adapters/Qwen3.8-27B-pi-lora-F16.gguf`
 (the LoRA the two 27B entries load), the two `Qwen3.5-9B` drafts and `Qwen-Fixed-Chat-Templates`.
-The model files were repointed on 2026-12-05 and all fifteen runtime paths resolve, but the
-**running `llama-swap` config is still the one rendered at 15:13:48 UTC that day**, before any of
-it: it cites the flat paths, so no entry is serving until a deploy (the deploy and the loads are
-the open work in `TASKS.md`). The Inkling's IQ3_S is **complete**: 11,425,259,648 B, mtime
-08:48:41 UTC, unchanged across the 08:57, 09:06 and 09:09 reads, and the user confirms it
-(`hosts/llamaswap-lxc/MEMORY.md`). Two writes are in flight at that last read and neither is a
-runtime path: `mradermacher-muse-glimmer-uncensored/` took a fourth piece (`.gguf.3`, 11.14 GB at
-09:04, so the three pieces of that evening were a stalled download, not a dead one) and a new
-`byteshape-qwen3.8-27b/` is receiving `Qwen3.8-27B-IQ3_S-3.23bpw.gguf`, 4.07 GB and growing.
+The model files were repointed on 2026-12-05 and all fifteen runtime paths resolve, and the deploy
+landed that day at 09:23 UTC: `/run/current-system` is `fih28wfqc2qadykb328rn5lbvbpkay1`, the config
+`llama-swap` runs cites the fifteen new directories with no flat path left, and `/v1/models` lists
+69 client ids. **The thirteen base loads passed** on 2026-12-05 09:36-09:39 UTC: one chat request per base id that
+is not the Inkling, 13/13 `http 200` in 7-29 s, no error body (`~/smoke-loads-20261205T093608Z.log`, host
+and dev host). The Inkling's load is the open experiment in `TASKS.md`; `llama-swap` fails at load,
+not at start. The Inkling's IQ3_S is **complete**:
+11,425,259,648 B at mtime 08:48:41 UTC, unchanged across the 08:57, 09:06 and 09:09 reads, and the
+user confirms it (`hosts/llamaswap-lxc/MEMORY.md`). Two writes are in flight at that last read and
+neither is a runtime path: `mradermacher-muse-glimmer-uncensored/` took a fourth piece (`.gguf.3`,
+11.14 GB at 09:04, so the three pieces of that evening were a stalled download, not a dead one) and
+a new `byteshape-qwen3.8-27b/` is receiving `Qwen3.8-27B-IQ3_S-3.23bpw.gguf`, 4.07 GB and growing.
 What sits at the top level — `LFM3-*`, `Muse-Glimmer-30B-IQ2_M`, `OpenAI-20B-NEO-MXFP4_MOE4`, the
 two `Qwen3.8-27B-IQ*` and `raon-1-nano` — is referenced by no active model file: that is
 deliberate inventory for later trials, not garbage, and it is not tracked as a task.
