@@ -20,11 +20,15 @@ the 9B with `24:16:48`, the Inkling with no spec flags. Both presets are live; n
 them is pending publication. The renamed workflow is reachable
 from n8n, and the user confirmed an n8n-triggered ROCm deploy succeeded on **2026-11-30**
 (workflow contract: `docs/adr/0005`). Publishing did not apply `nixos-ci` itself: its manual
-apply is still pending (`TASKS.md` items 4 and 9). **The run lock is written and not applied:**
-`hosts/llamaswap-lxc/configuration.nix` declares `systemd.tmpfiles.rules` for
-`/run/llama-bench` and its `run.lock` 0644, and it reaches the host with the next deploy of
-`nixos-llamaswap-rocm` — until then the scripts have no lock file to take and the store copies
-they come from do not ask for one (`../llama-bench-runner/TASKS.md`, task 7).
+apply is still pending (`TASKS.md` items 4 and 9). **The run lock is applied and validated:**
+the `tmpfiles` rule and the `llama-bench-runner` copies that take it reached the host on
+2026-12-05. `/run/current-system` is now `n1nwhznfmvfc5lvb9lpwxl6wr3qwfgf5-…` (the 09:23
+generation was `fih28wf…`, the 11:07 one that added `tmpfiles` was `6maxxhqb0…`); the 15:15:16
+switch carried the runner's `392d37f`, whose `run-lock.sh` splits a missing lock file from an
+unreadable one and whose `bench_model.sh` also refuses behind a live `llama-server`.
+`/run/llama-bench/run.lock` is `0644` and the six instruments refuse while it is held. The host
+rebooted at 15:36 and `tmpfiles` recreated the file in the emptied `/run` (mtime 15:36:12), the
+last check task 7 owed (`../llama-bench-runner/measurements/validation-2026-12-05.md`, P2b).
 
 Both llama-swap hosts were switched on **2026-11-27**: ROCm at 10:32 UTC by the
 workflow, Vulkan at 10:47 by hand. Both answer `build_info b12774-1715275`, the pin
@@ -49,12 +53,13 @@ on 2026-12-04 between 20:37 and 21:39: the mount is now one directory per publis
 `_shared/` for what more than one entry needs, which holds `adapters/Qwen3.8-27B-pi-lora-F16.gguf`
 (the LoRA the two 27B entries load), the two `Qwen3.5-9B` drafts and `Qwen-Fixed-Chat-Templates`.
 The model files were repointed on 2026-12-05 and all fifteen runtime paths resolve, and the deploy
-landed that day at 09:23 UTC: `/run/current-system` is `fih28wfqc2qadykb328rn5lbvbpkay1`, the config
-`llama-swap` runs cites the fifteen new directories with no flat path left, and `/v1/models` lists
-64 client ids. **The thirteen base loads passed** on 2026-12-05 09:36-09:39 UTC: one chat request per base id that
+landed that day at 09:23 UTC under generation `fih28wf…`; a later switch that day moved
+`/run/current-system` to `6maxxhqb0…` with the run lock, and the 15:15 one to `n1nwhznfmvfc…` with
+the runner's `392d37f` — llama-swap kept the same validated config throughout: it cites the fifteen
+new directories with no flat path left, and `/v1/models` lists 64 client ids. **The thirteen base loads passed** on 2026-12-05 09:36-09:39 UTC: one chat request per base id that
 is not the Inkling, 13/13 `http 200` in 7-29 s, no error body (`~/smoke-loads-20261205T093608Z.log`, host
-and dev host). The Inkling's load is the open experiment in `TASKS.md`; `llama-swap` fails at load,
-not at start. The Inkling's IQ3_S is **complete**:
+and dev host). The Inkling loads too and answered chat in 12.24 s on 2026-12-05, so it is serving:
+what stays open is its `/completion` fault (`TASKS.md` item 13), not a load. The Inkling's IQ3_S is **complete**:
 11,425,259,648 B at mtime 08:48:41 UTC, unchanged across the 08:57, 09:06 and 09:09 reads, and the
 user confirms it (`hosts/llamaswap-lxc/MEMORY.md`). Two writes are in flight at that last read and
 neither is a runtime path: `mradermacher-muse-glimmer-uncensored/` took a fourth piece (`.gguf.3`,
@@ -125,8 +130,11 @@ the combo spanning two spec types. `e9d4069` landed the preset, `f9a1c32`
 corrected its header, and it was deployed on 2026-11-18. Spark X2.6 4B serves at
 `196608` with the default chain and no spec. **Inkling GSQ and both Bonsai GGUFs** joined
 `/v1/models` on 2026-12-02: the 9B serves `65536` with `--spec-type ngram-mod`, the 27B
-`32768` with no spec flags, and the Inkling `32768` with no `filters` and no spec, though it is
-listed and serves nothing (`hosts/llamaswap-lxc/MEMORY.md`). The 9B serves
+`32768` with no spec flags, and the Inkling `32768` with no `filters` and no spec. The
+Inkling loads and answers `/v1/chat/completions` (12.24 s on 2026-12-05), but its served
+`-ctk q8_0 -ctv q8_0` with `--cache-ram 512 --ctx-checkpoints 4` hangs a non-cached
+`/completion` with a real prompt until `/unload`; the entry's fix is open in `TASKS.md` item 13
+(`../llama-bench-runner/measurements/validation-2026-12-05.md`). The 9B serves
 the measured triple `24:16:48` (1.082x) and the 27B the measured `48:8:64` (4.235x) — both
 `ngram-mod`, both in `cmd`; the 27B's flags are newer than the last published commit. The
 Inkling keeps no speculative path because none pays on this build
