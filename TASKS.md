@@ -220,7 +220,7 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
      before it is present. The existing IQ2_XXS health check (`pp16=41.22`, `tg64=14.32`)
      passed but is not a substitute.
 
-**The bench API: written here, not deployed (2026-12-05).** The service belongs to
+**The bench API: deployed on `nixos-llamaswap-rocm` (2026-12-05).** The service belongs to
 `../llama-bench-runner` (`cmd/benchapi`; its `TASKS.md` carries the task order and its
 `DECISIONS.md` the 2026-12-05 decisions). This repo holds the deployment side:
 `hosts/llamaswap-lxc/packages/benchapi` builds it with `buildGoModule` from the `llamaBenchRunner`
@@ -235,10 +235,10 @@ its sibling `extraInputRules` is declared by the nftables backend and **silently
 one — a rule that evaluates and does not exist. Service and port are both gated on
 `isLlamacppRocm`: only the ROCm host serves, the Vulkan one is bench-only.
 
-Open before it runs: `/var/lib/benchapi/token` (0400, written by hand — the unit fails loudly
-without it and gives up after the start limit), the `nix build` (the pin is now `0e7962e`, which
-contains `cmd/benchapi` and the flock fix; the hash was verified against the NAR of that commit),
-the switch, `systemctl status benchapi` and `ss -ltnp | grep 8098`, one connection from another
-address refused, and **8098 in `INFRA.md`**. The flock conflict that blocked the first real run is
-fixed in `../llama-bench-runner` (`0e7962e`): the API hands its locked file over as fd 3 with
+Landed on 2026-12-05: `/var/lib/benchapi/token` (0400, written by hand), the `nix build` and the
+switch, `systemctl is-active benchapi`, `ss -ltnp` on 8098, and a connection from `192.168.18.100`
+timed out as it must. The pin is `9f52d02`, the first one whose `go test` passes: `*.log` was hiding
+the five verdict fixtures, so the package could not build from `0e7962e`. Open: the n8n workflows
+and the API documentation, both in `../llama-bench-runner`. The flock conflict that blocked the
+first real run is fixed there (`0e7962e`): the API hands its locked file over as fd 3 with
 `BENCH_LOCK_FD=3`, and `run-lock.sh` duplicates it instead of opening the file again.
