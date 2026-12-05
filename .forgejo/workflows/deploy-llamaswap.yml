@@ -87,7 +87,7 @@ jobs:
           busy=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
             -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             "$HOST_USER@$HOST" \
-            "pgrep -af '[b]ench_model\.sh|[s]pec-bench\.sh|[r]ss-ladder\.sh|[c]tx-ceiling\.sh|[l]lama-bench' || true")
+            "pgrep -af '[b]ench_model\.sh|[s]pec-bench\.sh|[r]ss-ladder\.sh|[c]tx-ceiling\.sh|[l]lama-bench([[:space:]]|$)' || true")
           if [ -n "$busy" ]; then
             echo "::error::A measurement is running on $HOST; a switch would kill it. Dispatch again when it ends."
             echo "$busy"
@@ -183,7 +183,7 @@ jobs:
           busy=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
             -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             "$HOST_USER@$HOST" \
-            "pgrep -af '[b]ench_model\.sh|[s]pec-bench\.sh|[r]ss-ladder\.sh|[c]tx-ceiling\.sh|[l]lama-bench' || true")
+            "pgrep -af '[b]ench_model\.sh|[s]pec-bench\.sh|[r]ss-ladder\.sh|[c]tx-ceiling\.sh|[l]lama-bench([[:space:]]|$)' || true")
           if [ -n "$busy" ]; then
             echo "::error::A measurement is running on $HOST; a switch would kill it. Dispatch again when it ends."
             echo "$busy"
