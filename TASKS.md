@@ -239,7 +239,7 @@ Open before it runs: `/var/lib/benchapi/token` (0400, written by hand — the un
 without it and gives up after the start limit), a `nix build` that needs `main` published with
 `cmd/benchapi` in it (the pin `139c6f1` predates the command; `update-llama-bench-runner` moves
 `rev`/`hash` on a push), the switch, `systemctl status benchapi` and `ss -ltnp | grep 8098`, one
-connection from another address refused, and **8098 in `INFRA.md`**. One thing to know before the
-first real run: the API holds `run.lock` for the life of a run and `scripts/run-lock.sh` opens the
-same file again, which `flock` refuses across two descriptions — `../llama-bench-runner`'s
-`MEMORY.md` carries the measurement and the fix.
+connection from another address refused, and **8098 in `INFRA.md`**. The flock conflict that
+blocked the first real run is fixed in `../llama-bench-runner` (`0e7962e`): the API hands its
+locked file over as fd 3 with `BENCH_LOCK_FD=3`, and `run-lock.sh` duplicates it instead of
+opening the file again.
