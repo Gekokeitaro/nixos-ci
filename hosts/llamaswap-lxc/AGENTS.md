@@ -13,6 +13,21 @@ flake outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`.
 | Service | Port | Notes |
 |---|---|---|
 | llama-swap | 8080 | OpenAI-compatible API, `listenAddress = 0.0.0.0`; ROCm host address in [INFRA.md](../../INFRA.md) |
+| ctx-ceiling / rss-ladder | 8099 | the benchmark scripts, only while one of them runs; a swapped-in `llama-server` gets its own dynamic port and is named by `/running`'s `proxy` |
+
+### Reading llama-swap's state
+
+- **`/running` is the occupancy signal; `/health` is not.** `health` answers `OK` with every
+  model unloaded, and `/metrics` carries no per-model line. `{"running":[]}` is the only
+  cheap, verified "nothing is loaded".
+- **`ttl: 600` on each entry means loaded is not in use:** a model stays resident up to ten
+  minutes after its last request, so a job that needs the GPU to itself waits for `ttl` or
+  checks `/running` again, it does not read a non-empty list as a request in flight.
+- **`GET /unload` is a state change**, not a probe: it unloads every model and answers `OK`.
+  Never call it to ask whether something is loaded.
+- **`sudo` is `NOPASSWD: ALL`** for the host user. Anything that runs a command on this host
+  — a service, a webhook, an agent — executes it as root, so the command has to come from a
+  declared list and never from a string assembled at call time.
 
 ## Deployment
 

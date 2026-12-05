@@ -47,7 +47,7 @@ on 2026-12-04 between 20:37 and 21:39: the mount is now one directory per publis
 The model files were repointed on 2026-12-05 and all fifteen runtime paths resolve, and the deploy
 landed that day at 09:23 UTC: `/run/current-system` is `fih28wfqc2qadykb328rn5lbvbpkay1`, the config
 `llama-swap` runs cites the fifteen new directories with no flat path left, and `/v1/models` lists
-69 client ids. **The thirteen base loads passed** on 2026-12-05 09:36-09:39 UTC: one chat request per base id that
+64 client ids. **The thirteen base loads passed** on 2026-12-05 09:36-09:39 UTC: one chat request per base id that
 is not the Inkling, 13/13 `http 200` in 7-29 s, no error body (`~/smoke-loads-20261205T093608Z.log`, host
 and dev host). The Inkling's load is the open experiment in `TASKS.md`; `llama-swap` fails at load,
 not at start. The Inkling's IQ3_S is **complete**:

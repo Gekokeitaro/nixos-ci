@@ -5,7 +5,45 @@ State of this host and what is still open. Mechanics live in
 [`../../skills/model-files/SKILL.md`](../../skills/model-files/SKILL.md); what is
 deployed on the host, in [`../../MEMORY.md`](../../MEMORY.md).
 
-Last updated: 2026-12-04.
+Last updated: 2026-12-05.
+
+## llama-swap's own HTTP surface, read 2026-12-05
+
+Version **268** (`/api/version`: commit `2576af3`, build 2026-10-28T03:25:51Z), unit `llama-swap`
+as `User=llama-swap`, `--listen=0.0.0.0:8080
+--config=/nix/store/vy1mdx9…-llama-swap-validated-config.yaml`, started 09:23:15 UTC that day
+(`MainPID` 3471). Only **8080 and 22** listen; **8099 is free** — it is the benchmark scripts'
+port, never llama-swap's, and the server it starts gets its own dynamic port.
+
+| Path | What it answered | What it is for |
+|---|---|---|
+| `/health` | 200 `OK` | liveness only: it says `OK` with every model unloaded |
+| `/running` | `{"running":[]}` | **the occupancy signal** |
+| `/v1/models`, `/models` | per id `status.value` | occupancy per model, and the alias→base map in `meta.llamaswap` |
+| `/api/version` | 268, commit, build date | what is actually running |
+| `/logs` | `text/plain`, the tail of llama-swap's own log | audit, e.g. `Unloading model, TTL of 600s reached` |
+| `/logs/stream` | 200 `text/plain`, chunked, `X-Accel-Buffering: no` | live view; not SSE, and it replays a short buffer first |
+| `/metrics` | Prometheus, 38 lines | CPU/RAM/swap/load only — **no per-model state** |
+| `/ui/` | HTML, and `/` is a 302 to it | the UI |
+| `/unload` | **200 `OK` to a plain `GET`** | unloads everything: a state change behind a method that reads like a query |
+| `/api/models`, `/api/status`, `/props`, `/v1/props`, `/status`, `/version`, `/api/ttl`, `/api/config`, `/v1/running` | 404 | absent in 268 |
+
+`/running` entry, from one load of the 9B Bonsai and captured verbatim: `model`, `state`
+(`ready`), `cmd` (the full argv, newline-separated), `proxy` (`http://localhost:5805` — dynamic,
+this is where the `llama-server` of that entry lives, not 8099), `ttl` (600), `name`,
+`description`. One entry per **model**, not per alias.
+
+States seen: `unloaded` and `loaded` — and one load flips **three** ids to `loaded` (the base and
+its two aliases), so a model is loaded if any of its ids is. `loading` was never observed: the
+load finished before the first poll. `ttl: 600` is on every entry (14 of them: 14 base + 50
+aliases = the 64 ids `/v1/models` lists), which makes *loaded* mean "used in the last ten
+minutes", not "in use". The config carries no `groups:` and no `watch:`, so no coexistence
+between entries is declared and the served set only changes with a deploy. `GET /unload` with
+nothing loaded answered `OK` and left the state unchanged; after a real unload, `/running` was
+empty again within 4 s and the log read `process exited cleanly`.
+
+The host user is `nixos-llamaswap-rocm` (uid 1000, groups `users`, `wheel`, `video`, `render`)
+and `sudo -n -l` answers **`(ALL : ALL) SETENV: NOPASSWD: ALL`** — no password, no command list.
 
 ## Variants
 
