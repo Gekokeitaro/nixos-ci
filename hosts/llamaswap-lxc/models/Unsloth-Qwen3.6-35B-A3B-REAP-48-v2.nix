@@ -17,13 +17,15 @@
 # json. Flags live in `cmd` because `--spec-*` are startup flags, never request parameters, and
 # the window above is the one measured **without** the stack: rerun `ctx-ceiling.sh` with it
 # before quoting 163840 again.
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/unsloth-qwen3.6-35b-reap/Qwen3.6-35B-A3B-REAP-48-v2.gguf";
+in {
   "Unsloth Qwen3.6 35B A3B REAP 48 v2" = {
     name = "Unsloth Qwen3.6 35B A3B REAP 48 v2";
 
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Qwen3.6-35B-A3B-REAP-48-v2.gguf
+      --model ${model}
       ${modelLib.deviceArgs}
       -t 1
       ${modelLib.checkpointArgs}

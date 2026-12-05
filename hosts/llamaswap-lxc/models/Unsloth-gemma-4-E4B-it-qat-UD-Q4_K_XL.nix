@@ -1,16 +1,19 @@
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/unsloth-gemma-E4B/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf";
+  draft = "/models/unsloth-gemma-E4B/mtp-gemma-4-E4B-it-Q8_0.gguf";
+in {
   "Unsloth Gemma 4 E4B IT QAT UD Q4_K_XL" = {
     name = "Unsloth Gemma 4 E4B IT QAT UD Q4_K_XL";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf
+      --model ${model}
       # Spec 2026-11-24: the tuned draft alone, 1.847x at temp 1 (n-max 2, p-min 0.8). The
       # combination reads 1.684x, and ngram only helps the json class, where it copies the prompt.
       # llama-bench-runner/measurements/gemma-4-e4b-it-qat-ud-q4-k-xl.md.
       --spec-type draft-mtp
       --spec-draft-n-max 2 --spec-draft-p-min 0.8
       --spec-draft-sampling greedy
-      -md /models/mtp-gemma-4-E4B-it-Q8_0.gguf
+      -md ${draft}
       ${modelLib.deviceArgs}
       -b 256 -ub 128 -ctk f16 -ctv f16
       # Window 2026-11-24: the GGUF's training context is 131072, and llama.cpp caps anything above

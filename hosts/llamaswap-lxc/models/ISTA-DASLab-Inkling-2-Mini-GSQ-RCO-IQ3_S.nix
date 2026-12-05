@@ -13,12 +13,14 @@
 # 571 MiB less, `q8_0/q4_0` 8.02 (+37 %) with 727 MiB less; d0 cost 1.5-1.8 %. The entry
 # serves q8_0/q8_0 while the full ngram grid runs; q4_0 on V still owes CORE for quality
 # (spec.md; KV supplement in base.md).
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf";
+in {
   "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S" = {
     name = "ISTA-DASLab Inkling-2-Mini-GSQ-RCO-IQ3_S";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf
+      --model ${model}
       ${modelLib.deviceArgs}
       ${modelLib.checkpointArgs}
       -b 256 -ub 128 -ctk q8_0 -ctv q8_0

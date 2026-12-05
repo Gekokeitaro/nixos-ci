@@ -1,8 +1,11 @@
 {llama-server, modelLib}: let
+  model = "/models/unsloth-gemma-4-12b/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf";
+  draft = "/models/unsloth-gemma-4-12b/mtp-gemma-4-12B-it-Q8_0.gguf";
+
   # Both ids share every flag but the speculative ones, and both serve the card's sampling.
   commonCmd = ''
     ${llama-server} --port ''${PORT}
-    --model /models/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
+    --model ${model}
     ${modelLib.deviceArgs}
     ${modelLib.checkpointArgs}
     -b 256 -ub 128 -ctk f16 -ctv f16
@@ -54,7 +57,7 @@ in {
       --spec-type ngram-mod,draft-mtp
       --spec-draft-n-max 8 --spec-draft-p-min 0.4
       --spec-draft-sampling greedy
-      -md /models/mtp-gemma-4-12B-it-Q8_0.gguf
+      -md ${draft}
       --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 64
     '';
 

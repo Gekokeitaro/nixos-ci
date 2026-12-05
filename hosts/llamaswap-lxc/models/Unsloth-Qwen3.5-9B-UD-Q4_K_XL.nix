@@ -28,12 +28,14 @@
 # `modelLib.qwenTemplateArgs` instead of the GGUF's embedded template, with `--jinja`
 # kept and no `--reasoning-format` added. The measurement that moved it, and its
 # caveat, live in that fragment.
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/unsloth-qwen3.5-9b/Qwen3.5-9B-UD-Q4_K_XL.gguf";
+in {
   "Unsloth Qwen3.5 9B UD Q4_K_XL" = {
     name = "Unsloth Qwen3.5 9B UD Q4_K_XL";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Qwen3.5-9B-UD-Q4_K_XL.gguf
+      --model ${model}
       --spec-type draft-mtp,ngram-mod --spec-draft-n-max 1
       --spec-ngram-mod-n-match 24 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 64
       ${modelLib.deviceArgs}

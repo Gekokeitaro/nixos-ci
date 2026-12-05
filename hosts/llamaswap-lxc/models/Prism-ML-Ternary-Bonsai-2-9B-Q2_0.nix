@@ -1,12 +1,14 @@
 # 300926
 # 18GB VRAM: -ctk q4_0 -ctv q4_0 allows ~131K ctx
 # --reasoning-effort medium: 91 think tokens vs 106 xhigh, ~+8% throughput
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/prism-ml-ternary-bonsai-9b/Ternary-Bonsai-2-9B-Q2_0.gguf";
+in {
   "Prism ML Ternary Bonsai 2 9B Q2_0" = {
     name = "Prism ML Ternary Bonsai 2 9B Q2_0";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Ternary-Bonsai-2-9B-Q2_0.gguf
+      --model ${model}
       --spec-type ngram-mod --spec-ngram-mod-n-match 24 --spec-ngram-mod-n-min 16 --spec-ngram-mod-n-max 48
       ${modelLib.deviceArgs}
       -b 256 -ub 128 -ctk f16 -ctv f16

@@ -17,12 +17,14 @@
 # No reasoning budget on purpose: a 526 s `ERR_API` on 2026-11-19 looked like an unbounded
 # thinking block and was not. The same row on the same cmd answered in 122 s once the
 # gateway was healthy, so the server default (-1) stands until something measures a loop.
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/bartowski-spark-x2.6/Spark-X2.6-4B-Q8_0.gguf";
+in {
   "Bartowski Spark X2.6 4B Q8_0" = {
     name = "Bartowski Spark X2.6 4B Q8_0";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Spark-X2.6-4B-Q8_0.gguf
+      --model ${model}
       ${modelLib.deviceArgs}
       ${modelLib.checkpointArgs}
       -b 256 -ub 128 -ctk f16 -ctv f16

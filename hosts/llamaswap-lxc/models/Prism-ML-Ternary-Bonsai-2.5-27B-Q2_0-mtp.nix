@@ -15,12 +15,14 @@
 # 1.907x here, 55 % under ngram solo, and the stronger triple also takes back the prose
 # class MTP won at the shortcut's point. CORE -k 3 is owed.
 # Source: llama-bench-runner/measurements/ternary-bonsai-2.5-27b-q2_0-mtp/spec.md and window.md.
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/prism-ml-ternary-bonsai-27b/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf";
+in {
   "Prism ML Ternary Bonsai 2.5 27B Q2_0 MTP" = {
     name = "Prism ML Ternary Bonsai 2.5 27B Q2_0 MTP";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf
+      --model ${model}
       --spec-type ngram-mod --spec-ngram-mod-n-match 48 --spec-ngram-mod-n-min 8 --spec-ngram-mod-n-max 64
       ${modelLib.deviceArgs}
       ${modelLib.checkpointArgs}

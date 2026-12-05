@@ -3,12 +3,15 @@
 # LoRA 2026-11-23: /models/Qwen3.8-27B-pi-lora-F16.gguf (sha256 a64f9184…d7b67, 318 MB,
 # FFN-only, architecture qwen35) applied at scale 1.0. Scale 0 through POST /lora-adapters is the
 # adapter-free arm, no redeploy: skills/model-files/references/lora-adapters.md.
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/davidau-qwen3.8-27b-tbrill/Qwen3.8-27B-Turbo-Brilliance-50X-RI-GSQ-RCO-IQ3_XXS-mtp.gguf";
+  lora = "/models/_shared/adapters/Qwen3.8-27B-pi-lora-F16.gguf";
+in {
   "David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp" = {
     name = "David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Qwen3.8-27B-Turbo-Brilliance-50X-RI-GSQ-RCO-IQ3_XXS-mtp.gguf
+      --model ${model}
       # Spec 2026-11-24, measured with the pi LoRA at 1.0 at this sampling: n-max 2 reads 1.394x
       # (code 1.493, json 1.406, prose 1.045, acceptance 0.645); the vendor's n-max 8 read 1.303x
       # and p-min made it slower. Embedded MTP heads (`mtp=embedded`), no draft model.
@@ -27,7 +30,7 @@
       # session pass (rss-ladder at 65536) is owed before any wider window is claimed.
       # llama-bench-runner/measurements/qwen3.8-27b-turbo-brilliance-50x-ri-gsq-rco-iq3_xxs-mtp.md.
       --temp 0.7 --top-k 64 --min-p 0.05 --top-p 0.95 --repeat-penalty 1.05
-      --lora /models/Qwen3.8-27B-pi-lora-F16.gguf
+      --lora ${lora}
     '';
     # The six roles from the library, so the parity suites can run on this id; the bare id keeps
     # the DavidAU tester settings in `cmd` (temp .5-1, top_k 64, min_p .05, top_p .95) and the

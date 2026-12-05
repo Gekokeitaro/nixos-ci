@@ -4,12 +4,15 @@
 # LoRA 2026-11-23: /models/Qwen3.8-27B-pi-lora-F16.gguf (sha256 a64f9184…d7b67, 318 MB,
 # FFN-only, architecture qwen35) applied at scale 1.0. Scale 0 through POST /lora-adapters is the
 # adapter-free arm, no redeploy: skills/model-files/references/lora-adapters.md.
-{llama-server, modelLib}: {
+{llama-server, modelLib}: let
+  model = "/models/ukisai-swift-qwen3.8-27b/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_XXS-mtp.gguf";
+  lora = "/models/_shared/adapters/Qwen3.8-27B-pi-lora-F16.gguf";
+in {
   "Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp" = {
     name = "Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp";
     cmd = ''
       ${llama-server} --port ''${PORT}
-      --model /models/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_XXS-mtp.gguf
+      --model ${model}
       ${modelLib.deviceArgs}
       --cache-ram 0 --ctx-checkpoints 4
       -b 256 -ub 128 -ctk f16 -ctv f16
@@ -22,7 +25,7 @@
       --reasoning-preserve
       --reasoning-format deepseek
       --reasoning-effort medium
-      --lora /models/Qwen3.8-27B-pi-lora-F16.gguf
+      --lora ${lora}
       # Spec 2026-11-24, measured with the LoRA at temp 1.0: ngram-mod 12:32:64 reads 1.487x
       # (code 1.870, json 1.582, prose 1.040, acceptance 0.416, +263 MiB). The embedded MTP point
       # (n-max 3, p-min 0.8) read 1.445x and the combination 1.383x, so no draft is served.
