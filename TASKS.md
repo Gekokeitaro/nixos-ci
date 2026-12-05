@@ -237,8 +237,12 @@ one — a rule that evaluates and does not exist. Service and port are both gate
 
 Landed on 2026-12-05: `/var/lib/benchapi/token` (0400, written by hand), the `nix build` and the
 switch, `systemctl is-active benchapi`, `ss -ltnp` on 8098, and a connection from `192.168.18.100`
-timed out as it must. The pin is `9f52d02`, the first one whose `go test` passes: `*.log` was hiding
-the five verdict fixtures, so the package could not build from `0e7962e`. Open: the n8n workflows
-and the API documentation, both in `../llama-bench-runner`. The flock conflict that blocked the
-first real run is fixed there (`0e7962e`): the API hands its locked file over as fd 3 with
-`BENCH_LOCK_FD=3`, and `run-lock.sh` duplicates it instead of opening the file again.
+timed out as it must. The pin first reached `9f52d02`, the first one whose `go test` passes: `*.log`
+was hiding the five verdict fixtures, so the package could not build from `0e7962e`. Two bugs
+surfaced only against the live service and are fixed in the pin `540f23a`: `runningBusy` read
+llama-swap's `{"running":[]}` as a busy host, so every `POST /runs` was a 409, and `run_lock`'s
+`exec 9<&3 2>/dev/null` made that redirect permanent, so a failing instrument logged nothing. Open:
+the n8n credential and the five workflows, in `../llama-bench-runner` (`TASKS.md` 9-10). The flock
+conflict that blocked the first real run is fixed there (`0e7962e`): the API hands its locked file
+over as fd 3 with `BENCH_LOCK_FD=3`, and `run-lock.sh` duplicates it instead of opening the file
+again.
