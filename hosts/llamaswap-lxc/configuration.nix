@@ -142,7 +142,8 @@ in {
     after = [ "llama-swap.service" ];
     wants = [ "llama-swap.service" ];
     # A unit gets a PATH of its own, so the tools the scripts call are named here instead of
-    # inherited: the argv a run execs must not depend on which profile the login shell had.
+    # inherited: the argv a run execs must not depend on which profile the login shell had. `path`
+    # is a service option, not a systemd setting, so it lives next to serviceConfig.
     path =
       [ llamaBenchRunnerScripts ]
       ++ (with pkgs; [
@@ -166,11 +167,7 @@ in {
       ExecStart = lib.concatStringsSep " " [
         "${benchapi}/bin/benchapi"
         "-addr 0.0.0.0:8098"
-        "-runs /var/lib/benchapi/runs"
         "-bin ${llamaBenchRunnerScripts}/bin"
-        "-lock /run/llama-bench/run.lock"
-        "-running-url http://127.0.0.1:8080/running"
-        "-port 8099"
       ];
       # Copied to $CREDENTIALS_DIRECTORY/benchapi-token, 0400, for the life of the unit: the token
       # is never an argument (which `ps` shows) nor a line in this file.

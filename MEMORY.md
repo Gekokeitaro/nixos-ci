@@ -82,9 +82,8 @@ deliberate inventory for later trials, not garbage, and it is not tracked as a t
 `nixos-ci` runs the `ci` (`host:host`) runner. Its desired config no longer
 
 **benchapi on `nixos-llamaswap-rocm`** (written, not deployed): unit `benchapi`, user
-`nixos-llamaswap-rocm` / group `users`, `ExecStart` `benchapi -addr 0.0.0.0:8098 -runs
-/var/lib/benchapi/runs -bin /nix/store/…-llama-bench-runner-scripts/bin -lock
-/run/llama-bench/run.lock -running-url http://127.0.0.1:8080/running -port 8099`,
+`nixos-llamaswap-rocm` / group `users`, `ExecStart` `benchapi -addr 0.0.0.0:8098 -bin /nix/store/…-llama-bench-runner-scripts/bin`
+(the rest come from the binary's defaults, which the unit test pins),
 `LoadCredential` from `/var/lib/benchapi/token` (0400, written by hand), `Restart=on-failure`,
 tmpfiles for `/var/lib/benchapi{,/runs}`, firewall `iptables -A nixos-fw -p tcp -s
 192.168.18.22 --dport 8098 -j nixos-fw-accept`. Built from the `llamaBenchRunner` pin via
