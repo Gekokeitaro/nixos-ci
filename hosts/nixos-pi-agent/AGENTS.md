@@ -186,20 +186,31 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
 ```bash
 sudo pi-run --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" -t t07 -k 1
 sudo pi-run --model "<client id>" -t planner --guard 0
+sudo pi-run --model "<client id>" -t t28 --timeout 7200
 ```
 
-Everything that is not `--run-id` or `--guard` goes to `battery/run.sh` unchanged. `pi-run`
+Everything that is not `--guard` or `--timeout` goes to `battery/run.sh` unchanged. `pi-run`
 
 1. refuses outside `pi-runner.slice` unless it is root, and re-execs itself inside it when it is
    (`systemd-run --slice=pi-runner --uid=pi-runner --pipe --wait --collect`, so the exit code comes
    back and the console stays attached);
-2. sets `PATH` and `HOME` itself, with `pi`, `node`, `flock` and `bwrap` named in the module;
+2. sets `PATH` and `HOME` itself, with `pi`, `node`, `flock`, `bwrap`, `jq`, `ripgrep` and `fd`
+   named in the module, and the two `PI_*` variables the login user's wrapper sets
+   (`PI_TELEMETRY=0`, `PI_SKIP_VERSION_CHECK=1`), because the run gets the raw package: telemetry
+   would reach for an address the fence denies, and a version check that cannot connect is a delay
+   before the first token that reads as a slow model;
 3. checks the seeded harness — `-f` on the files `run.sh` sources, `-x` on `bin/pi-guard`, because
    git records that file `100644` and the store serves it `0444`;
-4. takes `/run/pi-agent/run.lock` on **fd 9** and leaves it open for the whole battery, so a second
+4. refuses a `--model` the catalog under `~/.pi/agent/models.json` does not list, naming the ids it
+   has: a typo there otherwise takes the lock and shows up as `ERR_API` on the first row, minutes
+   later, which reads as a gateway fault;
+5. takes `/run/pi-agent/run.lock` on **fd 9** and leaves it open for the whole battery, so a second
    run is refused with exit 2 instead of breaking `run.sh`'s own `flock`;
-5. writes `meta/<stamp>/meta.json` (`running` first, then `finished`/`died` with the exit code) and
-   tees the console to `meta/<stamp>/console.log`, then passes `GUARD` down to the battery.
+6. writes `meta/<stamp>/meta.json` (`running` first, then `finished`/`died` with the exit code) and
+   tees the console to `meta/<stamp>/console.log`, then passes `GUARD` down to the battery. With
+   `--timeout` it wraps the battery in `timeout(1)` and sets the unit's `RuntimeMaxSec` a minute
+   above it, so the inner kill normally wins and the row still closes; `meta.json` records
+   `timeout` and `timeout_hit`, the latter from exit 124.
 
 The rows land wherever `run.sh` decides (`runs/<model>…`), not beside the meta: naming a run's folder
 needs a harness that can be told where to write, and that run id is decided with the pin bump, not

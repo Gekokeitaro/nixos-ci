@@ -44,6 +44,10 @@
       pi-coding-agent # `pi`, which the guard looks up from PATH when GUARD_PI is unset
       nodejs # run.sh exits 2 with "cannot find node" without it
       bubblewrap # GUARD=1 is bwrap
+      # What the login user's wrapper adds to `pi`s PATH for its search tool. The run gets the raw
+      # package, so the same two binaries are named here instead of assumed.
+      ripgrep
+      fd
     ]
   );
 
@@ -66,11 +70,24 @@
         "usage: sudo pi-run --model <client id> [run.sh flags…]" \
         "       sudo pi-run --model <id> -t t07 -k 1 --guard 0" \
         "" \
-        "  --guard 0|1   GUARD=1 runs the battery inside bwrap (default: 1)" \
+        "  --guard 0|1     GUARD=1 runs the battery inside bwrap (default: 1)" \
+        "  --timeout <sec> stop the run after that many seconds (default: no cap)" \
         "  anything else is passed to battery/run.sh unchanged (bash run.sh -h)" \
         "" \
         "  The run has to happen inside pi-runner.slice: the fence is the slice, not the uid."
     }
+
+    # Read by both roles: the launcher turns it into the unit's hard limit, the run strips it before
+    # the battery sees argv — `run.sh` has no `--timeout` and would reject the whole run.
+    scan_timeout() {
+      prev=
+      for a in "$@"; do
+        case "$a" in --timeout=*) printf '%s' "''${a#--timeout=}"; return 0;; esac
+        case "$prev" in --timeout) printf '%s' "$a"; return 0;; esac
+        prev=$a
+      done
+    }
+    valid_timeout() { case "$1" in ''|0|*[!0-9]*) return 1;; esac; }
 
     # ---- launcher role ------------------------------------------------------
     # Outside the slice this file re-execs itself inside it. `--pipe` keeps the console attached to
@@ -80,8 +97,18 @@
       case "''${1:-}" in -h|--help) usage; exit 0;; esac
       in_slice || {
         [ "$(id -u)" = 0 ] || die "not inside pi-runner.slice and not root: run it with sudo"
+        # The run gets its own `timeout` inside; this is the backstop for a process that ignores
+        # TERM — a minute above it, so the inner kill normally wins and the row still closes.
+        props=()
+        cap=$(scan_timeout "$@")
+        # A malformed value is left alone here: the run refuses it with a message that names the
+        # flag, and arithmetic on it would exit with bash's own complaint instead.
+        if [ -n "$cap" ] && valid_timeout "$cap"; then
+          props+=("--property=RuntimeMaxSec=$(($cap + 60))")
+        fi
         exec ${pkgs.systemd}/bin/systemd-run \
           --slice=pi-runner --uid=pi-runner --pipe --wait --collect \
+          "''${props[@]}" \
           --unit="pi-run-$(date -u +%Y%m%dT%H%M%S)-$$" \
           "$0" --inside "$@"
       }
@@ -97,6 +124,10 @@
     # Explicit, not inherited: see runPath above.
     export PATH=${runPath}
     export HOME=$root
+    # The login user's `pi` is a wrapper that sets these two; the run gets the raw package, so they
+    # are set here. Telemetry would reach for an address the slice denies, and a version check that
+    # cannot connect is a delay before the first token, which reads as a slow model.
+    export PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1
 
     guard=1
     args=()
@@ -104,12 +135,18 @@
       case "$1" in
         -h|--help) usage; exit 0;;
         --guard) guard="''${2:-}"; shift 2;;
+        --timeout) timeout_s="''${2:-}"; shift 2;;
+        --timeout=*) timeout_s="''${1#--timeout=}"; shift;;
         *) args+=("$1"); shift;;
       esac
     done
     case "$guard" in 0|1) ;; *) die "--guard must be 0 or 1, got '$guard'";; esac
+    if [ -n "''${timeout_s:-}" ] && ! valid_timeout "$timeout_s"; then
+      die "--timeout must be a positive number of seconds, got '$timeout_s'"
+    fi
 
     # A run without a model has no folder name and no row to explain: refuse before the lock.
+    timeout_s=''${timeout_s:-}
     model=
     for i in "''${!args[@]}"; do
       case "''${args[$i]}" in
@@ -118,6 +155,15 @@
       esac
     done
     [ -n "$model" ] || die "no --model given; bash $harness/battery/run.sh -h lists the rest"
+
+    # The typo that costs most: an id that is not in the catalog still takes the lock and fails as
+    # ERR_API on the first row, minutes later, which reads as a gateway fault. Refused here, with
+    # the ids the catalog does answer.
+    catalog=$root/.pi/agent/models.json
+    if [ -r "$catalog" ]; then
+      jq -e --arg m "$model" '[.providers[]?.models[]?.id] | any(. == $m)' "$catalog" >/dev/null ||
+        die "no '$model' in $catalog; ids: $(jq -r '[.providers[]?.models[]?.id] | join(" | ")' "$catalog")"
+    fi
 
     # The pre-check owed by this unit instead of by the slice: a missing harness must fail this run
     # loudly. `run.sh` is invoked through bash, so it needs no executable bit — `pi-guard` does.
@@ -162,6 +208,7 @@
         --arg code "''${2:-}" \
         --arg meta_dir "$meta_dir" \
         --arg console "$console" \
+        --arg timeout "$timeout_s" \
         --argjson argv "$(printf '%s\n' "''${args[@]}" | jq -R . | jq -s .)" \
         '{
           state: $state,
@@ -171,6 +218,8 @@
           started_at: $started,
           ended_at: $ended,
           exit_code: (if $code == "" then null else ($code | tonumber) end),
+          timeout: (if $timeout == "" then null else ($timeout | tonumber) end),
+          timeout_hit: ($code == "124"),
           meta_dir: $meta_dir,
           console: $console,
           argv: $argv
@@ -185,7 +234,14 @@
     set +e
     # `GUARD` is run.sh's own switch. The harness it came from is in `meta.json` above and in
     # `battery/REVISION` beside `run.sh`, because the seeded tree has no `.git` to ask.
-    GUARD=$guard bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
+    # `timeout` sends TERM to run.sh and lets it close its row; 124 is how this file tells a cap from
+    # a failure, and it is recorded in meta.json so a later reader does not have to guess.
+    if [ -n "$timeout_s" ]; then
+      timeout --kill-after=30 "$timeout_s" env GUARD=$guard \
+        bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
+    else
+      GUARD=$guard bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
+    fi
     rc=''${PIPESTATUS[0]}
     set -e
 
