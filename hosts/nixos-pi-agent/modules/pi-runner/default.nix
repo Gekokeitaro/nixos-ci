@@ -72,28 +72,25 @@ in {
       '';
     };
 
-    # The network half of the sandbox, as a property of the unit that runs a battery. `IPAddressDeny`
-    # is a cgroup filter the kernel applies to every process in the unit, `bwrap` included: there is
-    # nothing to install, no chain to order and no verifier that can disagree with it. The iptables
-    # chain this replaces needed all three, and cost three bugs in two reviews and a half-applied
-    # deploy (`../../AGENTS.md`).
-    #
-    # Started on demand: the caller writes `/run/pi-agent/run-<label>.sh` (root, 0755, label free of
-    # spaces) and runs `systemctl start --no-block pi-battery@<label>`. The caller owns the argv on
-    # purpose — this unit exists before `pi-run` decides what it is, so gate B1 measures a real unit
-    # and not a promise.
-    systemd.services."pi-battery@" = {
-      description = "Battery run %i as pi-runner, closed to everything but ${gateway}";
-      serviceConfig = {
-        Type = "oneshot";
-        User = "pi-runner";
-        Group = "pi-runner";
-        WorkingDirectory = harness;
+    # The network half of the sandbox, as a property of a slice. `IPAddressDeny` is a cgroup filter
+    # the kernel applies to every process below that cgroup, `bwrap` included: nothing to install, no
+    # chain to order, no verifier that can disagree. systemd documents this exact pattern — deny on a
+    # higher slice, allow per service — so the fence is one unit and invents nothing: a run is
+    # whatever starts with `Slice=pi-runner`, and until `pi-run` exists that is
+    # `systemd-run --slice=pi-runner …`. The iptables chain this replaces cost three bugs in two
+    # reviews and a half-applied deploy (`../../AGENTS.md`).
+    systemd.slices."pi-runner" = {
+      description = "Where a battery runs, closed to everything but ${gateway}";
+      # The harness has to exist before anything lands here, and a failed seed takes the slice with
+      # it: a run without its harness is not a run.
+      requires = ["pi-harness-seed.service"];
+      after = ["pi-harness-seed.service"];
+      sliceConfig = {
         IPAddressDeny = "any";
-        # Loopback stays open: `pi` and node open local sockets even when every model id is an
-        # address, and a closed loopback fails in ways that read as a model fault.
-        IPAddressAllow = ["127.0.0.0/8" "::1/128" gateway];
-        ExecStart = "/run/pi-agent/run-%i.sh";
+        # `localhost` is the symbolic name for 127.0.0.0/8 and ::1/128. Loopback stays open because
+        # `pi` and node open local sockets even when every model id is an address, and a closed
+        # loopback fails in ways that read as a model fault.
+        IPAddressAllow = ["localhost" gateway];
       };
     };
   };

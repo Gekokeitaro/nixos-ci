@@ -22,7 +22,7 @@ argv exists.
 The agent connects outbound to OmniRoute at the endpoint listed in
 [INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid may reach
 that one address and loopback, nothing else; the
-policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-battery@` unit, not the input firewall.
+policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the input firewall.
 
 ## Dependencies
 
@@ -116,7 +116,7 @@ rotate the key, which is in this repository's history.
   `/var/lib/pi-agent/{runs,harness}`, `/run/pi-agent/run.lock`, the harness
   seed from the pinned checkout (`battery/runs` is a symlink to `../runs`, because
   a store path is read-only and `run.sh` writes beside itself), and the network
-  policy the `pi-battery@` unit carries.
+  policy the `pi-runner` slice carries.
 - `nix.settings.trusted-users = ["nixos-pi-agent"]` and experimental features
   (`nix-command`, `flakes`).
 
@@ -128,25 +128,30 @@ rotate the key, which is in this repository's history.
 - The agent depends on OmniRoute at `192.168.18.28:20128` in [INFRA.md](../../INFRA.md); if it moves, update
   `config/models.json`.
 - The API key is plaintext in `models.json`; the sops path is prepared and off.
-- **The `pi-battery@` contract is provisional.** The unit runs
-  `/run/pi-agent/run-<label>.sh` as `pi-runner`; the caller writes that script and owns
-  the argv. `pi-run` will start the same unit with `systemctl start --no-block`, so the
-  network policy does not move when the wrapper lands.
+- **A run inherits the slice, so there is no interface here to inherit.** Nothing in this
+  repository fixes how a run is launched: it is fenced when it starts inside `pi-runner.slice`
+  (`systemd-run --slice=pi-runner …` until `pi-run` exists, `Slice=pi-runner` afterwards). The
+  lock at `/run/pi-agent/run.lock` is the wrapper's too: `run.sh` only takes an `flock` on fd 9 if
+  the caller opened it, so two runs in parallel are the caller's bug, not the slice's.
 - **The network fence is a cgroup filter in the unit that runs the battery**, not a rule in
-  netfilter. `pi-battery@` carries `IPAddressDeny=any` and
-  `IPAddressAllow=127.0.0.0/8 ::1/128 192.168.18.28`; the kernel applies it to every
-  process in the unit, `bwrap` included, and there is nothing to install and no verifier
-  to run. Until 2026-12-06 this was an `iptables` chain plus a `pi-fence-check` verifier
-  plus an `ERR` trap, and that cost three bugs — two found in review, one that failed a
-  deploy — to enforce what one service property states.
+  netfilter. `pi-runner.slice` carries `IPAddressDeny=any` with `IPAddressAllow=localhost
+  192.168.18.28`, which is the pattern systemd documents (deny on a higher slice, allow where it
+  belongs); the kernel applies it to every process below the slice, `bwrap` included, and there is
+  nothing to install and no verifier to run. Until 2026-12-06 this was an `iptables` chain plus a
+  `pi-fence-check` verifier plus an `ERR` trap, and that cost three bugs — two found in review, one
+  that failed a deploy — to enforce what one unit property states. The slice also pulls
+  `pi-harness-seed.service` (`Requires=` and `After=`), so nothing lands in it before the harness
+  exists.
 - **What the filter does not cover, and gate B1 measures.** It covers the unit, not the
-  uid: a `sudo -u pi-runner` command started outside `pi-battery@` reaches the whole LAN.
+  uid: a `sudo -u pi-runner` command started outside the slice reaches the whole LAN.
   It matches addresses, not ports: the gateway is reachable on every port, where the
   chain allowed `tcp/20128` alone. And it exists only if this container lets systemd
   attach a BPF program — a unit that fails with `Failed to set up cgroup network filters`
   has no fence at all. The probe is in `../../PLAN.md` (gate B1).
-- Any new unit that runs a battery copies those two properties; nothing stops a unit that
-  forgets them, which is why a run has one entry point.
+- The slice is a boundary only if the run is started inside it: a `systemd-run` without
+  `--slice=pi-runner`, or a unit with no `Slice=`, runs unfenced and nothing warns. One command,
+  `systemd-run --slice=pi-runner`, is therefore the only way a run is launched, and `pi-run` is its
+  name once it exists.
 - The automatic deployment workflow only covers `nixos-llamaswap-rocm`; this
   host is applied manually.
 

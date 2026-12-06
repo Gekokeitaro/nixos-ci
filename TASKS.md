@@ -10,7 +10,7 @@ moves to the file that owns it.
 unit and its port, the network policy on the run unit and the `ai-tests` pin. What the tree is
 missing:
 `hosts/nixos-pi-agent/modules/` now holds `pi-coding-agent/` and `pi-runner/` — the uid,
-the directories, the harness copy and the `pi-battery@` unit that fences a run — while `pi-cage` and
+the directories, the harness copy and the `pi-runner` slice that fences a run — while `pi-cage` and
 `pi-run` are still only promised by `GUIDE.md`, `GLOSSARY.md` and the host's `AGENTS.md`: gate A2
 picks the rung before their argv exists. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
 defects found while reading
@@ -22,11 +22,15 @@ runners have no token from either side until both are fixed. Both OCI images are
 two different hosts, while n8n requires the runner image to match the main one.
 
 **Gate B1 is unmeasured, and the sandbox now rests on it (2026-12-06).** The network policy is
-`IPAddressDeny=any` plus three allows on the `pi-battery@` unit; the `iptables` chain, the
+`IPAddressDeny=any` on `pi-runner.slice`; the `iptables` chain, the
 `pi-fence-check` verifier and the `ERR` trap are gone, after three bugs — two in review and one
 that stopped a deploy. Unproven until the probe runs on the host: that this LXC lets systemd attach
-the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the unit
-still reaches the LAN and that the gateway is open on every port rather than 20128 alone. The
+the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the slice
+still reaches the LAN and that the gateway is open on every port rather than 20128 alone. Two bugs
+of the next step, found in the 2026-12-06 review, are still open: `pi-runner` has no `~/.pi/agent`,
+so `pi` starts with no catalog, and `ai-tests/battery/bin/pi-guard` looks for `$HOME/.local/bin/pi`
+and an overlay of `$HOME/.pi/agent`, both of which do not exist under that user (`GUARD_PI` plus a
+seeded agent directory before any guarded run). The
 procedure and the lines that decide it are in `../PLAN.md` (gate B1). One migration step sits in
 front of it: the host's kernel still holds the chain and the jump the deleted unit installed, and
 removing a unit removes neither, so the jump and the chain are deleted once, by hand, before the
