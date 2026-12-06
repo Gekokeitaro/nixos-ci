@@ -70,24 +70,27 @@
         "usage: sudo pi-run --model <client id> [run.sh flags…]" \
         "       sudo pi-run --model <id> -t t07 -k 1 --guard 0" \
         "" \
-        "  --guard 0|1     GUARD=1 runs the battery inside bwrap (default: 1)" \
-        "  --timeout <sec> stop the run after that many seconds (default: no cap)" \
-        "  anything else is passed to battery/run.sh unchanged (bash run.sh -h)" \
+        "  --guard 0|1          GUARD=1 runs the battery inside bwrap (default: 1)" \
+        "  --max-runtime <sec>  stop the whole run after that many seconds (default: no cap)" \
+        "  anything else goes to battery/run.sh unchanged, after the model, which run.sh" \
+        "                       takes positionally; its own `--timeout` is a per-test ceiling" \
         "" \
         "  The run has to happen inside pi-runner.slice: the fence is the slice, not the uid."
     }
 
     # Read by both roles: the launcher turns it into the unit's hard limit, the run strips it before
-    # the battery sees argv — `run.sh` has no `--timeout` and would reject the whole run.
-    scan_timeout() {
+    # the battery sees argv. It is not called `--timeout` on purpose — that flag is `run.sh`'s
+    # per-test ceiling, and consuming it here would have silently replaced a 900 s test limit with a
+    # whole-run one.
+    scan_max_runtime() {
       prev=
       for a in "$@"; do
-        case "$a" in --timeout=*) printf '%s' "''${a#--timeout=}"; return 0;; esac
-        case "$prev" in --timeout) printf '%s' "$a"; return 0;; esac
+        case "$a" in --max-runtime=*) printf '%s' "''${a#--max-runtime=}"; return 0;; esac
+        case "$prev" in --max-runtime) printf '%s' "$a"; return 0;; esac
         prev=$a
       done
     }
-    valid_timeout() { case "$1" in ''|0|*[!0-9]*) return 1;; esac; }
+    valid_seconds() { case "$1" in ''|0|*[!0-9]*) return 1;; esac; }
 
     # ---- launcher role ------------------------------------------------------
     # Outside the slice this file re-execs itself inside it. `--pipe` keeps the console attached to
@@ -103,10 +106,10 @@
         # The run gets its own `timeout` inside; this is the backstop for a process that ignores
         # TERM — a minute above it, so the inner kill normally wins and the row still closes.
         props=()
-        cap=$(scan_timeout "$@")
+        cap=$(scan_max_runtime "$@")
         # A malformed value is left alone here: the run refuses it with a message that names the
         # flag, and arithmetic on it would exit with bash's own complaint instead.
-        if [ -n "$cap" ] && valid_timeout "$cap"; then
+        if [ -n "$cap" ] && valid_seconds "$cap"; then
           props+=("--property=RuntimeMaxSec=$(($cap + 60))")
         fi
         exec ${pkgs.systemd}/bin/systemd-run \
@@ -141,30 +144,26 @@
     [ -n "$unit" ] || unit=$(basename "$cgroup")
 
     guard=1
+    model=
+    max_runtime=
     args=()
     while [ $# -gt 0 ]; do
       case "$1" in
         -h|--help) usage; exit 0;;
         --guard) guard="''${2:-}"; shift 2;;
-        --timeout) timeout_s="''${2:-}"; shift 2;;
-        --timeout=*) timeout_s="''${1#--timeout=}"; shift;;
+        --max-runtime) max_runtime="''${2:-}"; shift 2;;
+        --max-runtime=*) max_runtime="''${1#--max-runtime=}"; shift;;
+        --model) model="''${2:-}"; shift 2;;
+        --model=*) model="''${1#--model=}"; shift;;
         *) args+=("$1"); shift;;
       esac
     done
     case "$guard" in 0|1) ;; *) die "--guard must be 0 or 1, got '$guard'";; esac
-    if [ -n "''${timeout_s:-}" ] && ! valid_timeout "$timeout_s"; then
-      die "--timeout must be a positive number of seconds, got '$timeout_s'"
+    if [ -n "$max_runtime" ] && ! valid_seconds "$max_runtime"; then
+      die "--max-runtime must be a positive number of seconds, got '$max_runtime'"
     fi
 
     # A run without a model has no folder name and no row to explain: refuse before the lock.
-    timeout_s=''${timeout_s:-}
-    model=
-    for i in "''${!args[@]}"; do
-      case "''${args[$i]}" in
-        --model) model="''${args[$((i + 1))]:-}"; break;;
-        --model=*) model="''${args[$i]#--model=}"; break;;
-      esac
-    done
     [ -n "$model" ] || die "no --model given; bash $harness/battery/run.sh -h lists the rest"
 
     # The typo that costs most: an id that is not in the catalog still takes the lock and fails as
@@ -221,7 +220,7 @@
         --arg code "''${2:-}" \
         --arg meta_dir "$meta_dir" \
         --arg console "$console" \
-        --arg timeout "$timeout_s" \
+        --arg max_runtime "$max_runtime" \
         --arg unit "$unit" \
         --arg cgroup "$cgroup" \
         --argjson argv "$(printf '%s\n' "''${args[@]}" | jq -R . | jq -s .)" \
@@ -233,10 +232,10 @@
           started_at: $started,
           ended_at: $ended,
           exit_code: (if $code == "" then null else ($code | tonumber) end),
-          timeout: (if $timeout == "" then null else ($timeout | tonumber) end),
+          max_runtime: (if $max_runtime == "" then null else ($max_runtime | tonumber) end),
           unit: (if $unit == "" then null else $unit end),
           cgroup: (if $cgroup == "" then null else $cgroup end),
-          timeout_hit: ($code == "124"),
+          max_runtime_hit: ($code == "124"),
           meta_dir: $meta_dir,
           console: $console,
           argv: $argv
@@ -253,11 +252,13 @@
     # `battery/REVISION` beside `run.sh`, because the seeded tree has no `.git` to ask.
     # `timeout` sends TERM to run.sh and lets it close its row; 124 is how this file tells a cap from
     # a failure, and it is recorded in meta.json so a later reader does not have to guess.
-    if [ -n "$timeout_s" ]; then
-      timeout --kill-after=30 "$timeout_s" env GUARD=$guard \
-        bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
+    # The model goes first, positionally: `run.sh` reads it as `$1` and rejects anything that starts
+    # with a dash, so passing `--model <id>` through would have failed on every run.
+    if [ -n "$max_runtime" ]; then
+      timeout --kill-after=30 "$max_runtime" env GUARD=$guard \
+        bash "$harness/battery/run.sh" "$model" "''${args[@]}" 2>&1 | tee -a "$console"
     else
-      GUARD=$guard bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
+      GUARD=$guard bash "$harness/battery/run.sh" "$model" "''${args[@]}" 2>&1 | tee -a "$console"
     fi
     rc=''${PIPESTATUS[0]}
     set -e

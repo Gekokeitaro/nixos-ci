@@ -186,10 +186,13 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
 ```bash
 sudo pi-run --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" -t t07 -k 1
 sudo pi-run --model "<client id>" -t planner --guard 0
-sudo pi-run --model "<client id>" -t t28 --timeout 7200
+sudo pi-run --model "<client id>" -t t28 --max-runtime 7200
 ```
 
-Everything that is not `--guard` or `--timeout` goes to `battery/run.sh` unchanged. `pi-run`
+`--model` is `pi-run`'s own flag and it is passed on **positionally**, because `run.sh` reads the
+model as `$1` and rejects anything starting with a dash. Everything that is not `--guard` or
+`--max-runtime` goes to `battery/run.sh` unchanged — including its own `--timeout`, which is the
+per-test ceiling (900 s by default) and not this. `pi-run`
 
 1. refuses outside `pi-runner.slice` unless it is root, and re-execs itself inside it when it is
    (`systemd-run --slice=pi-runner --uid=pi-runner --pipe --wait --collect`, so the exit code comes
@@ -209,9 +212,9 @@ Everything that is not `--guard` or `--timeout` goes to `battery/run.sh` unchang
    run is refused with exit 2 instead of breaking `run.sh`'s own `flock`;
 6. writes `meta/<stamp>/meta.json` (`running` first, then `finished`/`died` with the exit code) and
    tees the console to `meta/<stamp>/console.log`, then passes `GUARD` down to the battery. With
-   `--timeout` it wraps the battery in `timeout(1)` and sets the unit's `RuntimeMaxSec` a minute
+   `--max-runtime` it wraps the battery in `timeout(1)` and sets the unit's `RuntimeMaxSec` a minute
    above it, so the inner kill normally wins and the row still closes; `meta.json` records
-   `timeout` and `timeout_hit`, the latter from exit 124. It also records `unit` and `cgroup`, so a
+   `max_runtime` and `max_runtime_hit`, the latter from exit 124. It also records `unit` and `cgroup`, so a
    run started without a cap can be stopped from its own record — `systemctl stop <unit in meta.json>`
    — instead of hunting the name in `systemctl list-units`.
 
