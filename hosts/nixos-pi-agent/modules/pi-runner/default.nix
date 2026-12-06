@@ -198,12 +198,13 @@ in {
       '';
     };
 
-    # The pin as a value, not as a guess: the seed writes it to `harness/REVISION` and `pi-run`
-    # exports it, because the seeded tree has no `.git` and `git rev-parse` would answer `unknown` —
-    # a `meta.json` that cannot name the harness it ran explains nothing later.
+    # The pin as a value, not as a guess: the seed writes it to `battery/REVISION` beside `run.sh`,
+    # where that script looks, and `pi-run` records it in `meta.json`, because the seeded tree has no
+    # `.git` and `git rev-parse` would answer `unknown` — a meta that cannot name the harness it ran
+    # explains nothing later.
     harnessRev = lib.mkOption {
       type = lib.types.str;
-      description = "The ai-tests revision this host pins; written to harness/REVISION and recorded in every run's meta.json.";
+      description = "The ai-tests revision this host pins; written to battery/REVISION and recorded in every run's meta.json.";
     };
 
     # No defaults on purpose: the files live in the host's `./config/`, not next to this module.
@@ -275,7 +276,9 @@ in {
         # executable bit `GUARD=1` needs on `bin/pi-guard`. Set here, once, instead of in every
         # caller that has to remember it.
         chmod +x ${harness}/battery/bin/*
-        printf '%s\n' ${cfg.harnessRev} >${harness}/REVISION
+        # Beside run.sh, because that is where it looks: `ROOT` is `battery/`, so a copy one level up
+        # would be read by nobody and every row would still say `unknown`.
+        printf '%s\n' ${cfg.harnessRev} >${harness}/battery/REVISION
         rm -rf ${harness}/battery/runs
         ln -s ${root}/runs ${harness}/battery/runs
         chown -R pi-runner:pi-runner ${harness}

@@ -126,8 +126,8 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   `../runs`, because a store path is read-only and `run.sh` writes beside itself) and copies
   the catalog and settings into the run user's own `~/.pi/agent`, and the network policy the
   `pi-runner` slice carries. `piRunner.harnessRev` is the pin as a value: the seed writes it to
-  `harness/REVISION` and `pi-run` records it in every `meta.json`, because the seeded tree has no
-  `.git`. `pi-run` itself is installed by this module (see *Run a battery*).
+  `battery/REVISION` beside `run.sh` — `ROOT` there is `battery/`, so the file has to sit inside it —
+  and `pi-run` records it in every `meta.json`, because the seeded tree has no `.git`. `pi-run` itself is installed by this module (see *Run a battery*).
 - `nix.settings.trusted-users = ["nixos-pi-agent"]` and experimental features
   (`nix-command`, `flakes`).
 
