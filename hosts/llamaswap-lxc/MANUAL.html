@@ -223,7 +223,8 @@ the wedge takes the ROCm host with it.</p>
   ▼
 llama-swap :8080
   │  picks the entry by client id, applies the entry's filters.setParamsByID
-  │  if another model is resident → stops it, waits for its ttl, starts this one
+  │  if another model is resident → unloads it, then starts this one (the 2 s
+  │  wrapper is what the new server waits for)
   ▼
 llama-server (dynamic port, -lv 4, 2 s after the swap)
   │  reads the GGUF from /models/, maps weights through VRAM then GTT
@@ -268,7 +269,7 @@ that reaches it, and a whole burst leaves zero <code>srv</code>/<code>slot</code
 journal. The only live view is the upstream stream, and it replays a short buffer before streaming —
 so start it <em>before</em> the event:</p>
 <pre><code>setsid nohup curl -Ns http://127.0.0.1:8080/logs/stream/upstream \
-  &gt; ~/llama-upstream-$(date -u +%Y%m%dT%H%M%SZ).log 2>&1 &</code></pre>
+  &gt; ~/llama-upstream-$(date -u +%Y%m%dT%H%M%SZ).log 2&gt;&amp;1 &amp;</code></pre>
 
 <h3>Check the GPU before trusting a number</h3>
 <pre><code>radeontop -d - -l 1          # utilisation and clocks
@@ -332,14 +333,10 @@ for work outside CI.</p>
     <td>activates now, <strong>a reboot reverts it</strong></td></tr>
     <tr><td>dispatch <code>target: vulkan</code> or <code>both</code></td><td>the same workflow</td>
     <td>Vulkan only, or ROCm first and Vulkan only if ROCm succeeded</td></tr>
-    <tr><td>nothing</td><td>—</td><td>The GitHub mirror syncs hourly, so <code>main</code> also
-    deploys about once an hour.</td></tr>
   </tbody>
 </table>
 
-<p>Dispatch from <strong>Forgejo</strong>, not the GitHub mirror: the runner lives on
-<code>nixos-ci</code>, so a dispatch on the mirror queues with nowhere to run. A dispatch refuses
-while a measurement is alive on its target host.</p>
+<p>A dispatch refuses while a measurement is alive on its target host; only a push can still cut one.</p>
 
 <div class="never">
   <p><strong>Never push while a measurement runs.</strong> The switch restarts llama-swap, which kills
@@ -368,11 +365,9 @@ while a measurement is alive on its target host.</p>
   <code>ROCm0</code> reports the GTT alone (16384 MiB); Vulkan's <code>Vulkan0</code> reports
   VRAM + GTT = 20480 MiB. The cgroup is 18 GiB, so a Vulkan configuration that fits its own budget
   can still be OOM-killed. Read the ceiling from the container.</li>
-  <li><strong>Context: 32k minimum, 256k maximum.</strong> Below 32k a model cannot hold the work;
-  past 256k it loses retrieval, so a wider window is a regression, not a target.</li>
-  <li><strong>16 GiB is the memory ceiling</strong> — soft, not the 20 GiB installed. 20 OOMs the
-  container and takes llama-swap with it.</li>
-  <li><strong>One GGUF at a time.</strong> Every number is per GGUF: rerun, never copy.</li>
+  <li><strong>Context and memory ceilings</strong> are workspace rules, not host ones: 32k of window
+  at minimum and 256k at most, 16 GiB of RAM, one GGUF at a time. They are in the workspace
+  <code>AGENTS.md</code>, which wins if this page and it ever disagree.</li>
 </ul>
 
 <h2 id="broken">8. When it breaks</h2>
@@ -417,12 +412,6 @@ while a measurement is alive on its target host.</p>
     </tr>
   </tbody>
 </table>
-
-<div class="never">
-  <p><strong><code>sudo</code> is <code>NOPASSWD: ALL</code> on this host.</strong> Anything that runs a
-  command here — a service, a webhook, an agent — runs it as root. The command must come from a
-  declared list, never from a string assembled at call time.</p>
-</div>
 
 <h2 id="files">9. Where each thing lives</h2>
 

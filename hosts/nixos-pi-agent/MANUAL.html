@@ -130,7 +130,7 @@
 </ul>
 
 <p>Nothing of its own listens. <code>sshd</code> answers on 22 — that is how n8n and the dev host get
-in. Outbound, the login user reaches the LAN and the run user does not.</p>
+in. Outbound, the login user reaches the LAN and a run does not, while it is inside the slice (§6).</p>
 
 <div class="note">
   <p><strong>Two users, one binary.</strong> The login user <code>nixos-pi-agent</code> and the system
@@ -242,12 +242,11 @@ pi --print -nc --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:implementer" "…
   <p><strong>The cap is below the served window on purpose.</strong> The catalog is what
   <code>pi</code> compacts against, so a wider window there defers compaction longer than any run
   needs, and a session that grows to fill it loses the early turns anyway. 65536 is the ceiling.</p>
-  <p><strong>And the first entry is the template for every variant.</strong> A variant is not a catalog
-  entry: <code>--model "…:implementer"</code> misses the exact lookup and <code>pi</code> falls back
-  to the provider's <em>first</em> entry, copying its window. That is why the reference 9B sits first
-  and stays at the cap — move it or widen it and every variant moves with it. The
-  <code>Model "…:implementer" not found … Using custom model id.</code> line on stderr is the mechanism
-  working, not a failure; the gateway resolves the suffix and its preset does the sampling.</p>
+  <p><strong>And the first entry is the template for every variant</strong>, so it stays first and
+  stays at the cap: <code>--model "…:implementer"</code> misses the exact lookup and <code>pi</code>
+  copies the window of the provider's <em>first</em> entry — move or widen that one and every variant
+  moves with it. The <code>… not found … Using custom model id.</code> warning on stderr is that
+  mechanism working, not a failure.</p>
 </div>
 
 <h3>Read the state</h3>
@@ -274,9 +273,6 @@ sudo -u pi-runner flock -n /run/pi-agent/run.lock true  # is a battery in flight
   catalog change; <code>pi-seed</code> runs on boot.</li>
   <li><strong>Rotating the key is <code>sops</code> on that one file.</strong> Changing the secret's
   content restarts both renderers, and both catalogs get the new value.</li>
-  <li><strong>sops is always on.</strong> No plaintext alternative exists to select, and the module
-  asserts at evaluation that the host has an age key — the switch fails rather than booting a host
-  whose <code>pi</code> has no key.</li>
   <li><strong>The first switch on a fresh host needs the age key in place</strong>
   (<code>/var/lib/sops/age/keys.txt</code>, 0400, root). Without it, activation stops there.</li>
 </ul>
@@ -376,20 +372,18 @@ the catalog.</p>
 <h2 id="limits">8. Limits and traps</h2>
 
 <ul>
-  <li><strong>The catalog cap is an invariant, not a preference.</strong> Every entry at 65536, the
-  first one first on purpose (see §4).</li>
   <li><strong>The seeded harness is a copy and its <code>runs/</code> is a symlink.</strong> A store
   path is read-only and <code>run.sh</code> writes beside itself, so
   <code>battery/runs → /var/lib/pi-agent/runs</code>. Copying the harness by hand under a live run is
   how a row loses its folder.</li>
-  <li><strong>Harness files arrive 0444 from the store</strong>, <code>bin/pi-guard</code> included,
-  because git records them <code>100644</code>. A pre-check that tests the executable bit fails on a
-  file that works; the bit that matters is <code>pi-guard</code>'s.</li>
+  <li><strong>The executable bit is the seed's job, not the caller's.</strong> Git records every
+  battery file <code>100644</code> and the store serves them <code>0444</code>, so the seed runs
+  <code>chmod +x</code> on <code>battery/bin/*</code>; <code>pi-run</code> then checks <code>-f</code>
+  on the files <code>run.sh</code> sources and <code>-x</code> on <code>pi-guard</code> alone.</li>
   <li><strong>The slice is a boundary only if the run starts in it.</strong> A
   <code>systemd-run</code> without <code>--slice=pi-runner</code>, or a unit without
-  <code>Slice=</code>, runs unfenced and nothing warns.</li>
-  <li><strong>No key, no catalog, no provider.</strong> The secret is the only copy; a host whose age
-  key is missing fails activation rather than starting a broken agent.</li>
+  <code>Slice=</code>, runs unfenced and nothing warns — which is why <code>pi-run</code> reads its
+  own cgroup instead of trusting the caller.</li>
   <li><strong>Manual deployment.</strong> The automatic workflow covers
   <code>nixos-llamaswap-rocm</code> only; this host is applied by hand.</li>
 </ul>
