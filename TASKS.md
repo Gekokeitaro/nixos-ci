@@ -7,11 +7,12 @@ moves to the file that owns it.
 
 **The pi run host and the n8n nodes (planned 2026-12-06).** The order is session 10 of
 `../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage` and `pi-run`, the `piapi`
-unit and its port, the network policy on the run unit and the `ai-tests` pin. What the tree is missing:
+unit and its port, the network policy on the run unit and the `ai-tests` pin. What the tree is
+missing:
 `hosts/nixos-pi-agent/modules/` now holds `pi-coding-agent/` and `pi-runner/` — the uid,
 the directories, the harness copy and the `pi-battery@` unit that fences a run — while `pi-cage` and
-`pi-run` are still only promised by `GUIDE.md`, `GLOSSARY.md` and the host's `AGENTS.md`: gate A2 picks the rung before
-their argv exists. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
+`pi-run` are still only promised by `GUIDE.md`, `GLOSSARY.md` and the host's `AGENTS.md`: gate A2
+picks the rung before their argv exists. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
 defects found while reading
 for it: `N8N_RUNNERS_TASK_BROKER_URI` still points at `5678` (item 2), and
 `hosts/nixos-n8n-runner/secrets/auth-env.yaml` decrypts to a YAML line
@@ -26,7 +27,10 @@ two different hosts, while n8n requires the runner image to match the main one.
 that stopped a deploy. Unproven until the probe runs on the host: that this LXC lets systemd attach
 the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the unit
 still reaches the LAN and that the gateway is open on every port rather than 20128 alone. The
-procedure and the lines that decide it are in `../PLAN.md` (gate B1).
+procedure and the lines that decide it are in `../PLAN.md` (gate B1). One migration step sits in
+front of it: the host's kernel still holds the chain and the jump the deleted unit installed, and
+removing a unit removes neither, so the jump and the chain are deleted once, by hand, before the
+probe reads anything (`-D` on `OUTPUT`, then `-F` and `-X` on the chain).
 
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
