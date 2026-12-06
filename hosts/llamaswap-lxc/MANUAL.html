@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llamaswap-lxc — manual</title>
+<style>
+  :root {
+    --bg: #14171a;
+    --panel: #1a1f24;
+    --panel-2: #20262d;
+    --line: #2c333b;
+    --ink: #e7e9ea;
+    --dim: #9aa4ae;
+    --accent: #8fc1e3;
+    --warm: #e0b080;
+    --bad: #e08c8c;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 62rem; margin: 0 auto; padding: 3rem 1.5rem 6rem; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 1.5rem; margin-bottom: 2rem; }
+  h1 { font-size: 2rem; margin: 0 0 .4rem; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: .95rem; font-weight: 400; color: var(--dim); letter-spacing: 0; margin-top: .5rem; }
+  h2 { font-size: 1.25rem; margin: 3rem 0 .75rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  h3 { font-size: 1rem; margin: 1.75rem 0 .5rem; color: var(--accent); }
+  p, li { max-width: 46rem; }
+  a { color: var(--accent); }
+  ul, ol { padding-left: 1.2rem; }
+  li { margin: .25rem 0; }
+  code {
+    font-family: var(--mono);
+    font-size: .875em;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: .08em .35em;
+  }
+  pre {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: .9rem 1rem;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: .85rem;
+    line-height: 1.5;
+  }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92rem; }
+  th, td { border-bottom: 1px solid var(--line); padding: .5rem .6rem; text-align: left; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  td code { white-space: nowrap; }
+  nav {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0 0;
+  }
+  nav ol { margin: 0; padding-left: 1.2rem; columns: 2; column-gap: 2rem; }
+  nav a { text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  .note, .warn, .never {
+    border-left: 3px solid var(--accent);
+    background: var(--panel);
+    padding: .75rem 1rem;
+    margin: 1.25rem 0;
+    border-radius: 0 4px 4px 0;
+    font-size: .95rem;
+  }
+  .warn { border-color: var(--warm); }
+  .never { border-color: var(--bad); }
+  .note p, .warn p, .never p { margin: .3rem 0; }
+  .tag { font-family: var(--mono); font-size: .75rem; color: var(--dim); }
+  footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--dim); font-size: .85rem; }
+  @media (max-width: 640px) { nav ol { columns: 1; } }
+  @media print {
+    :root { --bg: #fff; --panel: #f6f6f6; --panel-2: #f0f0f0; --line: #ccc; --ink: #111; --dim: #555; --accent: #14507a; }
+    main { padding: 0; max-width: none; }
+    nav { break-inside: avoid; }
+    h2 { break-after: avoid; }
+    pre, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>llamaswap-lxc
+    <small>Manual: what the container is, what it runs, how to use it, and what breaks it.
+    Host <code>nixos-llamaswap-rocm</code> · <code>192.168.18.11</code> · ports 8080 and 8098.</small>
+  </h1>
+</header>
+
+<nav>
+  <ol>
+    <li><a href="#what">What it is</a></li>
+    <li><a href="#components">Components</a></li>
+    <li><a href="#flow">How a request flows</a></li>
+    <li><a href="#use">Using it</a></li>
+    <li><a href="#change">Changing things</a></li>
+    <li><a href="#deploy">Deploying</a></li>
+    <li><a href="#limits">Limits</a></li>
+    <li><a href="#broken">When it breaks</a></li>
+    <li><a href="#files">Where each thing lives</a></li>
+  </ol>
+</nav>
+
+<h2 id="what">1. What it is</h2>
+
+<p>One NixOS container that serves local GGUF models over an OpenAI-compatible API. A single
+<code>configuration.nix</code> produces both GPU backends through <code>specialArgs</code> in
+<code>flake.nix</code>:</p>
+
+<table>
+  <thead><tr><th>Flake output</th><th>Backend</th><th>Role</th></tr></thead>
+  <tbody>
+    <tr><td><code>nixos-llamaswap-rocm</code></td><td>ROCm</td><td>the serving host; deploys from <code>main</code></td></tr>
+    <tr><td><code>nixos-llamaswap-vulkan</code></td><td>Vulkan (RADV)</td><td>bench only; never serves</td></tr>
+  </tbody>
+</table>
+
+<p>The ROCm host is where <code>pi</code> sends work, through OmniRoute
+(<code>192.168.18.28:20128</code>), and where the batteries run. The Vulkan host exists to compare
+backends and is not a serving fallback: it loses the device under every configuration tried, and
+the wedge takes the ROCm host with it.</p>
+
+<div class="note">
+  <p><strong>Two layers, never confused.</strong> A <strong>GGUF</strong> is a file on
+  <code>/models/</code>; a <strong>model</strong> is one Nix file under <code>models/</code> that
+  turns that GGUF into a llama-swap entry; a <strong>variant</strong> is a second attribute in that
+  file (a speculative preset, or a filter that changes sampling); a <strong>client id</strong> is
+  what a client sends — the model id plus its suffixes.</p>
+</div>
+
+<h2 id="components">2. Components</h2>
+
+<table>
+  <thead><tr><th>Piece</th><th>Port</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>llama-swap</code></td>
+      <td>8080</td>
+      <td>The only thing a client talks to. Holds the model list, swaps the resident
+      <code>llama-server</code> on demand, and proxies the request. <code>listenAddress =
+      0.0.0.0</code>, firewall open.</td>
+    </tr>
+    <tr>
+      <td><code>llama-server</code> (delayed)</td>
+      <td>dynamic</td>
+      <td>The process that actually owns the GPU. Started by llama-swap through a wrapper that
+      sleeps 2 s first, because a swap too soon after the previous one hits
+      <code>DeviceLost</code>. Its port is dynamic; <code>/running</code> names it under
+      <code>proxy</code>.</td>
+    </tr>
+    <tr>
+      <td>llama.cpp build</td>
+      <td>—</td>
+      <td>Parameterised override in <code>packages/llama-cpp/</code>, pinned to <code>gfx1035</code>
+      (AMD 680M). Every mutable value lives in <code>versions.nix</code>, written only by
+      <code>nix run .#update-llama-cpp</code>.</td>
+    </tr>
+    <tr>
+      <td><code>benchapi</code></td>
+      <td>8098</td>
+      <td>HTTP surface that starts benchmark instruments one at a time. Reachable only from
+      <code>192.168.18.22</code> (n8n) by an <code>iptables</code> rule. Token in
+      <code>/var/lib/benchapi/token</code> (0400, by hand), loaded as a systemd credential —
+      never an argument. Runs on the ROCm host only.</td>
+    </tr>
+    <tr>
+      <td>benchmark scripts</td>
+      <td>8099</td>
+      <td>The <code>llama-bench-runner</code> instruments (<code>ctx-ceiling</code>,
+      <code>rss-ladder</code>), packaged from the pinned repo as <code>bin/</code>. Port open only
+      while one of them runs; a swapped-in <code>llama-server</code> then takes its own.</td>
+    </tr>
+    <tr>
+      <td><code>/models/</code></td>
+      <td>—</td>
+      <td>GGUFs, bind-mounted from the Proxmox host. <strong>Read-only from inside</strong>: owned
+      <code>nobody:nogroup</code>, no user of the LXC can write it.</td>
+    </tr>
+    <tr>
+      <td><code>/run/llama-bench/run.lock</code></td>
+      <td>—</td>
+      <td>One run at a time. Every instrument takes this <code>flock</code> before touching the GPU,
+      and <code>benchapi</code> holds the same one — a lock closes the window a process scan
+      leaves between check and <code>exec</code>.</td>
+    </tr>
+    <tr>
+      <td>NixOS + flake</td>
+      <td>—</td>
+      <td>Built as an LXC image with <code>nixos-rebuild build-image --image-variant lxc</code>.
+      One login user, named after the host, in <code>wheel</code>, <code>render</code> and
+      <code>video</code>.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>What is outside the container</h3>
+<ul>
+  <li><strong>The GPU</strong>, passed through from Proxmox as <code>/dev/dri/renderD128</code>,
+  <code>card0</code> and (ROCm) <code>/dev/kfd</code>, with
+  <code>lxc.cgroup2.devices.allow</code>.</li>
+  <li><strong>The RAM budget</strong>, set on the Proxmox host: the cgroup is 18 GiB.</li>
+  <li><strong>The firmware</strong>: the 4 GiB VRAM carve-out is a BIOS limit, not a Nix setting.</li>
+</ul>
+
+<h2 id="flow">3. How a request flows</h2>
+
+<pre><code>client (pi · OmniRoute · curl)
+  │  POST /v1/chat/completions   model: "&lt;client id&gt;"
+  ▼
+llama-swap :8080
+  │  picks the entry by client id, applies the entry's filters.setParamsByID
+  │  if another model is resident → stops it, waits for its ttl, starts this one
+  ▼
+llama-server (dynamic port, -lv 4, 2 s after the swap)
+  │  reads the GGUF from /models/, maps weights through VRAM then GTT
+  ▼
+amdgpu (gfx1035, 4 GiB VRAM carve-out, rest via GTT)</code></pre>
+
+<p>Each entry carries <code>ttl: 600</code>: a model stays resident for up to ten minutes after its
+last request. Resident is not busy — a non-empty <code>/running</code> list does not mean a request
+is in flight.</p>
+
+<h2 id="use">4. Using it</h2>
+
+<p>Everything below runs inside the container as its login user.</p>
+
+<h3>Ask the API directly</h3>
+<pre><code>curl -s http://127.0.0.1:8080/v1/models | jq -r '.data[].id'
+curl -s http://127.0.0.1:8080/v1/chat/completions \
+  -H 'content-type: application/json' \
+  -d '{"model":"&lt;client id&gt;","messages":[{"role":"user","content":"say ok"}]}' | jq -r '.choices[0].message.content'</code></pre>
+
+<h3>Read the state</h3>
+<table>
+  <thead><tr><th>Call</th><th>Answers</th><th>Use it for</th></tr></thead>
+  <tbody>
+    <tr><td><code>GET /running</code></td><td><code>{"running":[]}</code> and the resident model</td>
+    <td><strong>The occupancy signal.</strong> The only cheap, verified "nothing is loaded".</td></tr>
+    <tr><td><code>GET /health</code></td><td><code>OK</code></td>
+    <td>A liveness probe, nothing more: it says <code>OK</code> with every model unloaded.</td></tr>
+    <tr><td><code>GET /props</code></td><td><code>build_info</code>, context, flags</td>
+    <td>Confirming the running build. Must read <code>&lt;buildNumber&gt;-&lt;7 of rev&gt;</code> —
+    <code>b12774-1715275</code> for v1.1.0.</td></tr>
+    <tr><td><code>GET /unload</code></td><td><code>OK</code></td>
+    <td><strong>A state change</strong>: unloads every model. Never a probe.</td></tr>
+    <tr><td><code>GET /metrics</code></td><td>counters</td>
+    <td>Nothing per model. Do not use it to ask what is loaded.</td></tr>
+  </tbody>
+</table>
+
+<h3>Watch the child</h3>
+<p>llama-swap swallows <code>llama-server</code>'s stdout: no per-model log file, no log-level flag
+that reaches it, and a whole burst leaves zero <code>srv</code>/<code>slot</code> lines in the
+journal. The only live view is the upstream stream, and it replays a short buffer before streaming —
+so start it <em>before</em> the event:</p>
+<pre><code>setsid nohup curl -Ns http://127.0.0.1:8080/logs/stream/upstream \
+  &gt; ~/llama-upstream-$(date -u +%Y%m%dT%H%M%SZ).log 2>&1 &</code></pre>
+
+<h3>Check the GPU before trusting a number</h3>
+<pre><code>radeontop -d - -l 1          # utilisation and clocks
+cat /proc/$(pgrep -n llama-server)/status | grep -E 'VmRSS|VmHWM'   # memory, from the process
+curl -s localhost:8080/running</code></pre>
+<p>Run a <code>tg64</code> baseline, do the step, re-measure. Below <code>0.7 × baseline</code> the
+GPU is in slow mode: save <code>dmesg -T</code> and shut the host down with the power unplugged.</p>
+
+<h2 id="change">5. Changing things</h2>
+
+<h3>Add, rename or archive a model</h3>
+<ol>
+  <li>One file per model in <code>models/</code>, opening with
+  <code>{llama-server, modelLib}:</code>. A fragment two models would repeat goes in
+  <code>models/lib/default.nix</code>, never copied into both.</li>
+  <li>A model id is unique across <code>models/</code>: a duplicate aborts evaluation.</li>
+  <li><code>git add</code> the file — a flake cannot see an untracked one.</li>
+  <li>The full checklist, the signature and where each flag goes:
+  <code>skills/model-files/SKILL.md</code>.</li>
+</ol>
+
+<h3>Where a flag goes</h3>
+<table>
+  <thead><tr><th>Layer</th><th>Holds</th><th>Applies</th></tr></thead>
+  <tbody>
+    <tr><td><code>cmd</code> in the model file</td>
+    <td>server flags: <code>--temp</code>, <code>--top-k</code>, <code>--samplers</code>,
+    <code>-b</code>/<code>-ub</code>, <code>--spec-*</code></td>
+    <td>every request that model serves</td></tr>
+    <tr><td><code>filters.setParamsByID</code></td>
+    <td>request parameters for one variant: <code>dry_multiplier</code>,
+    <code>reasoning_budget</code></td>
+    <td>only when the client id carries that suffix</td></tr>
+  </tbody>
+</table>
+<p>They are not interchangeable, and neither can be tuned by measuring speed: <code>llama-bench</code>
+has no sampler flags, so a battery sees t/s and memory only. A sampling change is a question about
+output quality, judged off this host.</p>
+
+<h3>Bump llama.cpp</h3>
+<pre><code>nix run .#update-llama-cpp     # needs a machine with nix: it evaluates pkg.npmDeps</code></pre>
+<p>It rewrites <code>packages/llama-cpp/versions.nix</code> whole and restores the previous copy if a
+step fails. A major bump can move the UI path, which the <code>pathExists</code> assert catches before
+the build. After deploying, compare <code>/props</code>'s <code>build_info</code> with the pin.</p>
+
+<h3>Bump the benchmark scripts</h3>
+<pre><code>nix run .#update-llama-bench-runner</code></pre>
+<p>Reads <code>refs/heads/main</code> of <code>llama-bench-runner</code>, prefetches the hash, rewrites
+<code>rev</code> and <code>hash</code> in <code>configuration.nix</code>. Idempotent; a network failure
+leaves the committed pin alone. The deploy workflow runs it on every push, so a manual bump is only
+for work outside CI.</p>
+
+<h2 id="deploy">6. Deploying</h2>
+
+<table>
+  <thead><tr><th>You do</th><th>What runs</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td>push to <code>main</code></td><td><code>nixos-rebuild switch</code> on ROCm</td>
+    <td>takes effect and survives a reboot</td></tr>
+    <tr><td>push to branch <code>llamaswap-rocm</code></td><td><code>nixos-rebuild test</code></td>
+    <td>activates now, <strong>a reboot reverts it</strong></td></tr>
+    <tr><td>dispatch <code>target: vulkan</code> or <code>both</code></td><td>the same workflow</td>
+    <td>Vulkan only, or ROCm first and Vulkan only if ROCm succeeded</td></tr>
+    <tr><td>nothing</td><td>—</td><td>The GitHub mirror syncs hourly, so <code>main</code> also
+    deploys about once an hour.</td></tr>
+  </tbody>
+</table>
+
+<p>Dispatch from <strong>Forgejo</strong>, not the GitHub mirror: the runner lives on
+<code>nixos-ci</code>, so a dispatch on the mirror queues with nowhere to run. A dispatch refuses
+while a measurement is alive on its target host.</p>
+
+<div class="never">
+  <p><strong>Never push while a measurement runs.</strong> The switch restarts llama-swap, which kills
+  the run. Only a push can still cut one — a dispatch already waits.</p>
+</div>
+
+<p>By hand, for the bootstrap the deploy key needs:</p>
+<pre><code>nixos-rebuild switch --flake .#nixos-llamaswap-rocm --target-host &lt;user&gt;@192.168.18.11 --elevate=sudo</code></pre>
+
+<h2 id="limits">7. Limits</h2>
+
+<div class="warn">
+  <p><strong>4 GiB of VRAM, and the BIOS cannot raise it.</strong> The firmware has a 16 GB carve-out
+  set by hand and the kernel still reports <code>VRAM: 4096M</code>, because the option is decorative
+  without <code>Above 4G Decoding</code> / <code>Re-Size BAR</code> — neither exists in that BIOS.
+  Everything above 4 GiB maps through the <strong>GTT</strong>: 13.9 GiB at 27 GiB of RAM.</p>
+</div>
+
+<ul>
+  <li><strong>The GTT is the real ceiling.</strong> 27B sessions peak at 15.5–16.8 GiB, over it, and
+  <code>dmesg</code> answers with <code>[gfxhub] page fault … UTCL2</code> from
+  <code>llama-server</code>, which is killed with <code>signal: aborted</code> and cuts the stream —
+  recorded by the harness as <code>ERR_API</code>. Raise it on the Proxmox kernel with
+  <code>amdgpu.gttsize=16384 ttm.pages_limit=4194304</code>, or keep the model inside 13.9 GiB.</li>
+  <li><strong>Each backend reports a different total, and neither is the container.</strong> ROCm's
+  <code>ROCm0</code> reports the GTT alone (16384 MiB); Vulkan's <code>Vulkan0</code> reports
+  VRAM + GTT = 20480 MiB. The cgroup is 18 GiB, so a Vulkan configuration that fits its own budget
+  can still be OOM-killed. Read the ceiling from the container.</li>
+  <li><strong>Context: 32k minimum, 256k maximum.</strong> Below 32k a model cannot hold the work;
+  past 256k it loses retrieval, so a wider window is a regression, not a target.</li>
+  <li><strong>16 GiB is the memory ceiling</strong> — soft, not the 20 GiB installed. 20 OOMs the
+  container and takes llama-swap with it.</li>
+  <li><strong>One GGUF at a time.</strong> Every number is per GGUF: rerun, never copy.</li>
+</ul>
+
+<h2 id="broken">8. When it breaks</h2>
+
+<table>
+  <thead><tr><th>Symptom</th><th>Read it as</th><th>Do</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>dmesg</code>: <code>[gfxhub] page fault … UTCL2 … RW: 0x1</code></td>
+      <td>The model exceeded the GTT; the process was aborted mid-stream.</td>
+      <td>Check the peak <code>VmHWM</code> against 13.9 GiB. Shrink the model or raise the GTT on
+      Proxmox.</td>
+    </tr>
+    <tr>
+      <td><code>W srv stop: cancel task</code> + <code>slot release</code></td>
+      <td><strong>A cancel is not a server failure.</strong> llama-swap cancelled the upstream after
+      its client went away.</td>
+      <td>Look one layer up: OmniRoute, or the <code>pi</code>↔OmniRoute leg.</td>
+    </tr>
+    <tr>
+      <td><code>DeviceLost</code> on a swap</td>
+      <td>The GPU had no time to clear state.</td>
+      <td>The 2 s wrapper exists for this. If it regresses, raise <code>lockup_timeout</code>
+      (<code>options amdgpu lockup_timeout=30000</code> on Proxmox, then
+      <code>update-initramfs -u -k all</code> and reboot).</td>
+    </tr>
+    <tr>
+      <td><code>ERR_API</code> in a battery row</td>
+      <td>The stream ended without a valid answer — most often the GTT fault above, sometimes the
+      gateway.</td>
+      <td>Correlate with <code>dmesg -T</code> and the upstream log, in that order.</td>
+    </tr>
+    <tr>
+      <td>A job gets less than <code>0.7 ×</code> its baseline</td>
+      <td>The GPU is in slow mode.</td>
+      <td>Stop. Save <code>dmesg -T</code>, shut the host down with the power unplugged.</td>
+    </tr>
+    <tr>
+      <td><code>/running</code> is not empty when you expected it to be</td>
+      <td>Normal for up to <code>ttl: 600</code> after the last request.</td>
+      <td>Wait the ttl, or check again — do not call <code>/unload</code> to find out.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="never">
+  <p><strong><code>sudo</code> is <code>NOPASSWD: ALL</code> on this host.</strong> Anything that runs a
+  command here — a service, a webhook, an agent — runs it as root. The command must come from a
+  declared list, never from a string assembled at call time.</p>
+</div>
+
+<h2 id="files">9. Where each thing lives</h2>
+
+<table>
+  <thead><tr><th>Path</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>hosts/llamaswap-lxc/configuration.nix</code></td>
+    <td>The whole host, parameterised: <code>isLlamacppRocm</code> and <code>hostName</code> come from
+    <code>flake.nix</code>.</td></tr>
+    <tr><td><code>hosts/llamaswap-lxc/models/*.nix</code></td>
+    <td>One file per model, plus <code>lib/</code> for the shared fragments and
+    <code>default.nix</code> which unions them and rejects a duplicate id.</td></tr>
+    <tr><td><code>packages/llama-cpp/</code></td>
+    <td>The build override; <code>versions.nix</code> is the only mutable file and the updater its only
+    writer.</td></tr>
+    <tr><td><code>packages/benchapi/</code></td>
+    <td>The HTTP surface on 8098, from the same pin as the scripts it starts.</td></tr>
+    <tr><td><code>hosts/llamaswap-lxc/AGENTS.md</code></td>
+    <td>The host's rules: services, reading llama-swap's state, constraints, sampling.</td></tr>
+    <tr><td><code>hosts/llamaswap-lxc/MEMORY.md</code></td>
+    <td>What is still open on this host.</td></tr>
+    <tr><td><code>INFRA.md</code></td><td>Addresses and ports of every host.</td></tr>
+    <tr><td><code>DECISIONS.md</code>, <code>docs/adr/</code></td>
+    <td>Why the host is built this way; <code>0006</code> is why Vulkan never serves.</td></tr>
+    <tr><td><code>skills/model-files/</code>, <code>skills/sampling/</code></td>
+    <td>The procedures: adding a model, and the sampler chain with its filters.</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  This page is a reading aid, not the source of truth. The rules live in
+  <code>hosts/llamaswap-lxc/AGENTS.md</code>, the live state in its <code>MEMORY.md</code>, the
+  addresses in <code>INFRA.md</code> — when they disagree with this page, they win.
+</footer>
+
+</main>
+</body>
+</html>

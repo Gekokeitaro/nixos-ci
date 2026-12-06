@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nixos-pi-agent — manual</title>
+<style>
+  :root {
+    --bg: #14171a;
+    --panel: #1a1f24;
+    --panel-2: #20262d;
+    --line: #2c333b;
+    --ink: #e7e9ea;
+    --dim: #9aa4ae;
+    --accent: #8fc1e3;
+    --warm: #e0b080;
+    --bad: #e08c8c;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 62rem; margin: 0 auto; padding: 3rem 1.5rem 6rem; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 1.5rem; margin-bottom: 2rem; }
+  h1 { font-size: 2rem; margin: 0 0 .4rem; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: .95rem; font-weight: 400; color: var(--dim); letter-spacing: 0; margin-top: .5rem; }
+  h2 { font-size: 1.25rem; margin: 3rem 0 .75rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  h3 { font-size: 1rem; margin: 1.75rem 0 .5rem; color: var(--accent); }
+  p, li { max-width: 46rem; }
+  a { color: var(--accent); }
+  ul, ol { padding-left: 1.2rem; }
+  li { margin: .25rem 0; }
+  code {
+    font-family: var(--mono);
+    font-size: .875em;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: .08em .35em;
+  }
+  pre {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: .9rem 1rem;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: .85rem;
+    line-height: 1.5;
+  }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92rem; }
+  th, td { border-bottom: 1px solid var(--line); padding: .5rem .6rem; text-align: left; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  td code { white-space: nowrap; }
+  nav {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0 0;
+  }
+  nav ol { margin: 0; padding-left: 1.2rem; columns: 2; column-gap: 2rem; }
+  nav a { text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  .note, .warn, .never {
+    border-left: 3px solid var(--accent);
+    background: var(--panel);
+    padding: .75rem 1rem;
+    margin: 1.25rem 0;
+    border-radius: 0 4px 4px 0;
+    font-size: .95rem;
+  }
+  .warn { border-color: var(--warm); }
+  .never { border-color: var(--bad); }
+  .note p, .warn p, .never p { margin: .3rem 0; }
+  footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--dim); font-size: .85rem; }
+  @media (max-width: 640px) { nav ol { columns: 1; } }
+  @media print {
+    :root { --bg: #fff; --panel: #f6f6f6; --panel-2: #f0f0f0; --line: #ccc; --ink: #111; --dim: #555; --accent: #14507a; }
+    main { padding: 0; max-width: none; }
+    nav { break-inside: avoid; }
+    h2 { break-after: avoid; }
+    pre, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>nixos-pi-agent
+    <small>Manual: what the container is, what it runs, how to use it, and what breaks it.
+    Host <code>nixos-pi-agent</code> · <code>192.168.18.24</code> · no service of its own listens;
+    it connects out to OmniRoute.</small>
+  </h1>
+</header>
+
+<nav>
+  <ol>
+    <li><a href="#what">What it is</a></li>
+    <li><a href="#components">Components</a></li>
+    <li><a href="#homes">Two homes</a></li>
+    <li><a href="#use">Using it</a></li>
+    <li><a href="#secret">The key path</a></li>
+    <li><a href="#run">A run</a></li>
+    <li><a href="#change">Changing things</a></li>
+    <li><a href="#limits">Limits and traps</a></li>
+    <li><a href="#broken">When it breaks</a></li>
+    <li><a href="#files">Where each thing lives</a></li>
+    <li><a href="#todo">Not built yet</a></li>
+  </ol>
+</nav>
+
+<h2 id="what">1. What it is</h2>
+
+<p>An unprivileged LXC with two jobs that share one inference backend:</p>
+
+<ul>
+  <li><strong>A coding-agent session host.</strong> <code>pi</code> runs here with
+  <code>llama-swap</code>'s models behind it, through OmniRoute. n8n can SSH in and start sessions.</li>
+  <li><strong>The closed run host.</strong> The evaluation battery (<code>ai-tests</code>) runs here as
+  <code>pi-runner</code>, over a copy of <code>battery/</code> seeded from a pinned revision, in a
+  network slice that reaches OmniRoute and loopback only.</li>
+</ul>
+
+<p>Nothing of its own listens. <code>sshd</code> answers on 22 — that is how n8n and the dev host get
+in. Outbound, the login user reaches the LAN and the run user does not.</p>
+
+<div class="note">
+  <p><strong>Two users, one binary.</strong> The login user <code>nixos-pi-agent</code> and the system
+  account <code>pi-runner</code> both run <code>pi</code>, with different homes, different catalogs and
+  different network reach. Every question about this host starts with “which of the two?”.</p>
+</div>
+
+<h2 id="components">2. Components</h2>
+
+<table>
+  <thead><tr><th>Piece</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>pi-coding-agent</code></td>
+      <td>The agent. Installed as a wrapped binary: <code>nodejs</code>, <code>ripgrep</code> and
+      <code>fd</code> on its <code>PATH</code>, plus <code>NPM_CONFIG_PREFIX=~/.pi/agent/npm/</code>,
+      <code>PI_SKIP_VERSION_CHECK=1</code>, <code>PI_TELEMETRY=0</code>.</td>
+    </tr>
+    <tr>
+      <td><code>config/models.json</code></td>
+      <td>The catalog. One provider, <code>llama-swap</code>, <code>openai-completions</code>,
+      pointed at OmniRoute. <strong>No key</strong>: <code>apiKey</code> is <code>""</code>.</td>
+    </tr>
+    <tr>
+      <td><code>config/settings.json</code></td>
+      <td>Defaults: theme, default provider and model, thinking level, npm <code>packages</code>.</td>
+    </tr>
+    <tr>
+      <td><code>secrets/pi-agent.yaml</code></td>
+      <td>The one secret, <code>pi-api-key</code>, encrypted with sops. The age key that unlocks it is
+      at <code>/var/lib/sops/age/keys.txt</code>.</td>
+    </tr>
+    <tr>
+      <td><code>pi-catalog.service</code></td>
+      <td>Renders the login user's <code>~/.pi/agent/models.json</code> 0400 at boot: the public
+      catalog plus the key from sops. Restarts when the catalog changes.</td>
+    </tr>
+    <tr>
+      <td><code>pi-agent-sync.service</code></td>
+      <td>Copies <code>config/settings.json</code> into the login user's home on boot.</td>
+    </tr>
+    <tr>
+      <td><code>pi-seed.service</code></td>
+      <td>Fills the run root: the harness from the pinned checkout, <code>pi-runner</code>'s settings
+      and its rendered catalog. The slice orders after it.</td>
+    </tr>
+    <tr>
+      <td><code>pi-runner.slice</code></td>
+      <td>The fence: <code>IPAddressDeny=any</code> with <code>IPAddressAllow=localhost</code> and the
+      gateway. A cgroup filter — no chain to install, no verifier that can disagree.</td>
+    </tr>
+    <tr>
+      <td><code>/run/pi-agent/run.lock</code></td>
+      <td>One battery at a time, 0644 so whoever runs one can take it. <code>run.sh</code> only takes
+      the <code>flock</code> if the caller opened fd 9.</td>
+    </tr>
+    <tr>
+      <td><code>aiTests</code> pin</td>
+      <td><code>pkgs.fetchgit</code> with a revision and an SRI. That revision is what a run's
+      <code>meta.json</code> quotes, so a battery stays reproducible.</td>
+    </tr>
+    <tr>
+      <td><code>nodejs</code> · <code>util-linux</code> · <code>bubblewrap</code></td>
+      <td>Not decoration: <code>run.sh</code> exits 2 without <code>node</code>, the lock disappears
+      in silence without <code>flock</code>, and <code>GUARD=1</code> is <code>bwrap</code>.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="homes">3. Two homes</h2>
+
+<table>
+  <thead><tr><th></th><th>Login user <code>nixos-pi-agent</code></th><th>Run user <code>pi-runner</code></th></tr></thead>
+  <tbody>
+    <tr><td>Home</td><td><code>/home/nixos-pi-agent</code></td><td><code>/var/lib/pi-agent</code></td></tr>
+    <tr><td>Shell</td><td>interactive, <code>wheel</code>, four SSH keys</td><td><code>nologin</code>, no key, no password</td></tr>
+    <tr><td><code>models.json</code></td><td>written by <code>pi-catalog</code>, 0400</td><td>written by <code>pi-seed</code>, 0400</td></tr>
+    <tr><td><code>settings.json</code></td><td>written by <code>pi-agent-sync</code></td><td>written by <code>pi-seed</code></td></tr>
+    <tr><td>Harness</td><td>—</td><td><code>/var/lib/pi-agent/harness/battery</code>, a copy</td></tr>
+    <tr><td>Runs</td><td>—</td><td><code>/var/lib/pi-agent/runs</code></td></tr>
+    <tr><td>Network</td><td>the LAN</td><td>OmniRoute and loopback, once inside the slice</td></tr>
+  </tbody>
+</table>
+
+<p>Both catalogs are rendered by the same script,
+<code>pi-render-catalog SOURCE SETTINGS OWNER GROUP DEST</code>, so the checks live in one place: the
+secret is not empty, the catalog has <code>llama-swap</code>, and what landed parses, carries the
+provider <code>settings.json</code> names, and has an <code>apiKey</code> with a length.</p>
+
+<h2 id="use">4. Using it</h2>
+
+<pre><code>ssh nixos-pi-agent@192.168.18.24
+pi                                  # interactive session
+pi --print -nc --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" "say ok"
+pi --print -nc --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:implementer" "…"</code></pre>
+
+<h3>The four ids, and the 64k cap</h3>
+<table>
+  <thead><tr><th>Catalog id</th><th><code>contextWindow</code></th><th>Server serves</th></tr></thead>
+  <tbody>
+    <tr><td><code>llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL</code></td><td>65536</td><td>163840</td></tr>
+    <tr><td><code>llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL</code></td><td>65536</td><td>262144</td></tr>
+    <tr><td><code>llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp</code></td><td>65536</td><td>65536</td></tr>
+    <tr><td><code>llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp</code></td><td>65536</td><td>65536</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <p><strong>The cap is below the served window on purpose.</strong> The catalog is what
+  <code>pi</code> compacts against, so a wider window there defers compaction longer than any run
+  needs, and a session that grows to fill it loses the early turns anyway. 65536 is the ceiling.</p>
+  <p><strong>And the first entry is the template for every variant.</strong> A variant is not a catalog
+  entry: <code>--model "…:implementer"</code> misses the exact lookup and <code>pi</code> falls back
+  to the provider's <em>first</em> entry, copying its window. That is why the reference 9B sits first
+  and stays at the cap — move it or widen it and every variant moves with it. The
+  <code>Model "…:implementer" not found … Using custom model id.</code> line on stderr is the mechanism
+  working, not a failure; the gateway resolves the suffix and its preset does the sampling.</p>
+</div>
+
+<h3>Read the state</h3>
+<pre><code>jq -r '.providers["llama-swap"] | "key=\(.apiKey|length) models=\(.models|length)"' ~/.pi/agent/models.json
+sudo ls -l /var/lib/pi-agent/.pi/agent/models.json      # 0400, owned by pi-runner
+systemctl status pi-catalog pi-seed pi-agent-sync
+sudo -u pi-runner flock -n /run/pi-agent/run.lock true  # is a battery in flight?</code></pre>
+
+<h2 id="secret">5. The key path</h2>
+
+<pre><code>secrets/pi-agent.yaml            sops, value: pi-api-key (flat)
+  │  sops-nix decrypts at activation
+  ▼
+/run/secrets/pi-api-key          0400 root, restartTriggers the two renderers
+  │
+  ├── pi-catalog  → pi-render-catalog → ~/.pi/agent/models.json         (login user)
+  └── pi-seed     → pi-render-catalog → /var/lib/pi-agent/.pi/agent/models.json  (run user)</code></pre>
+
+<p>Consequences worth knowing before touching it:</p>
+
+<ul>
+  <li><strong>Adding a model is editing <code>config/models.json</code> and switching.</strong> The file
+  is public and carries no key, so there is no sops round-trip. <code>pi-catalog</code> restarts on a
+  catalog change; <code>pi-seed</code> runs on boot.</li>
+  <li><strong>Rotating the key is <code>sops</code> on that one file.</strong> Changing the secret's
+  content restarts both renderers, and both catalogs get the new value.</li>
+  <li><strong>sops is always on.</strong> No plaintext alternative exists to select, and the module
+  asserts at evaluation that the host has an age key — the switch fails rather than booting a host
+  whose <code>pi</code> has no key.</li>
+  <li><strong>The first switch on a fresh host needs the age key in place</strong>
+  (<code>/var/lib/sops/age/keys.txt</code>, 0400, root). Without it, activation stops there.</li>
+</ul>
+
+<div class="never">
+  <p><strong>Never copy the key into documentation, logs, a commit or the catalog.</strong> It exists in
+  the encrypted file and in the two rendered <code>models.json</code>, and nowhere else. If a key was
+  ever printed or committed, rotating it is the fix — the history keeps what was written.</p>
+</div>
+
+<h2 id="run">6. A run</h2>
+
+<p>A battery is whatever starts <strong>inside <code>pi-runner.slice</code></strong>, and
+<code>pi-run</code> is the only supported way to start one. It re-execs itself into the slice, takes
+the lock, writes the meta and then runs the battery:</p>
+
+<pre><code>sudo pi-run --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" -t t07 -k 1
+#   → /var/lib/pi-agent/runs/&lt;run_id&gt;/meta.json
+#   → /var/lib/pi-agent/runs/&lt;run_id&gt;/console.log
+#   exit 2 = did not start; the verdict lives in res.tsv</code></pre>
+
+<p><code>--run-id</code> names the folder (default: a UTC timestamp) and <code>--guard 0|1</code>
+chooses guarded (default) or not; everything else goes to <code>run.sh</code> unchanged.</p>
+
+<p>What the slice gives, and what it does not:</p>
+
+<table>
+  <thead><tr><th>Covers</th><th>Does not cover</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Every process below the slice, <code>bwrap</code> included: the kernel applies the filter to
+      the cgroup.</td>
+      <td><strong>The uid.</strong> <code>sudo -u pi-runner</code> outside the slice reaches the whole
+      LAN.</td>
+    </tr>
+    <tr>
+      <td>Addresses: OmniRoute and loopback.</td>
+      <td><strong>Ports.</strong> The gateway is reachable on every port, not just 20128.</td>
+    </tr>
+    <tr>
+      <td>Nothing to install: one unit property.</td>
+      <td><strong>Existence.</strong> If this container refuses the BPF program, the unit fails with
+      <code>Failed to set up cgroup network filters</code> — a run with no fence at all.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>What the run needs on its <code>PATH</code></h3>
+<ul>
+  <li><code>pi</code> — <code>GUARD=1</code> resolves <code>GUARD_PI</code> → <code>pi</code> on
+  <code>PATH</code> → <code>$HOME/.local/bin/pi</code>, and <code>pi-runner</code> has no
+  <code>.local/bin</code>.</li>
+  <li><code>node</code> — <code>run.sh</code> exits 2 with “cannot find node” unless
+  <code>NODE</code>, <code>NODE_BIN</code> or the <code>PATH</code> provides one.</li>
+  <li><code>flock</code> — without it the one-run-at-a-time lock is skipped <em>silently</em>.</li>
+  <li><code>bwrap</code> — for <code>GUARD=1</code>.</li>
+</ul>
+<p>A systemd unit gets <code>defaultPath</code>, which has none of them:
+<code>/run/current-system/sw/bin</code> is where they all are.</p>
+
+<h3>Guarded and unguarded are different folders</h3>
+<p><code>GUARD=1</code> runs <code>battery/bin/pi-guard</code> (<code>bwrap</code>) and writes a
+<code>__G</code> folder; <code>GUARD=0</code> writes <code>__U</code>, which is a debug artefact and
+never a baseline. A run needs the lock on fd 9 or <code>run.sh</code> refuses with a message about
+another batch already running.</p>
+
+<h2 id="change">7. Changing things</h2>
+
+<h3>Add or change a model</h3>
+<ol>
+  <li>Edit <code>config/models.json</code>: id, <code>contextWindow</code> (never above 65536 for the
+  first entry), and <code>apiKey: ""</code>.</li>
+  <li>Switch. <code>pi-catalog</code> re-renders and restarts on the file's content.</li>
+  <li>For the run user, the next <code>pi-seed</code> — a boot, or
+  <code>sudo systemctl restart pi-seed</code>.</li>
+</ol>
+
+<h3>Change defaults or packages</h3>
+<p>Edit <code>config/settings.json</code>: <code>defaultModel</code>,
+<code>defaultThinkingLevel</code>, <code>theme</code>, <code>packages</code>. <code>pi</code> installs
+those packages under <code>~/.pi/agent/npm/</code>, which the wrapper's
+<code>NPM_CONFIG_PREFIX</code> points at.</p>
+
+<h3>Move the harness pin</h3>
+<pre><code>nix run nixpkgs#nix-prefetch-git -- \
+  --url https://gitlab.com/Gekokeitaro/ai-tasks-tests.git \
+  --rev &lt;40 hex chars&gt; --quiet | jq -r .hash</code></pre>
+<p>Paste <code>rev</code> and <code>hash</code> together, never one of them, and keep
+<code>fetchSubmodules = false</code> — the hash was taken over it. A new revision is a new pair, never
+a branch: the revision is what a run's <code>meta.json</code> quotes.</p>
+
+<h3>Change the endpoint</h3>
+<p>OmniRoute's address lives in <code>config/models.json</code> and in
+<code>piRunner.gateway</code> — the slice allows that one address. Move it in both or the fence blocks
+the catalog.</p>
+
+<h2 id="limits">8. Limits and traps</h2>
+
+<ul>
+  <li><strong>The catalog cap is an invariant, not a preference.</strong> Every entry at 65536, the
+  first one first on purpose (see §4).</li>
+  <li><strong>The seeded harness is a copy and its <code>runs/</code> is a symlink.</strong> A store
+  path is read-only and <code>run.sh</code> writes beside itself, so
+  <code>battery/runs → /var/lib/pi-agent/runs</code>. Copying the harness by hand under a live run is
+  how a row loses its folder.</li>
+  <li><strong>Harness files arrive 0444 from the store</strong>, <code>bin/pi-guard</code> included,
+  because git records them <code>100644</code>. A pre-check that tests the executable bit fails on a
+  file that works; the bit that matters is <code>pi-guard</code>'s.</li>
+  <li><strong>The slice is a boundary only if the run starts in it.</strong> A
+  <code>systemd-run</code> without <code>--slice=pi-runner</code>, or a unit without
+  <code>Slice=</code>, runs unfenced and nothing warns.</li>
+  <li><strong>No key, no catalog, no provider.</strong> The secret is the only copy; a host whose age
+  key is missing fails activation rather than starting a broken agent.</li>
+  <li><strong>Manual deployment.</strong> The automatic workflow covers
+  <code>nixos-llamaswap-rocm</code> only; this host is applied by hand.</li>
+</ul>
+
+<h2 id="broken">9. When it breaks</h2>
+
+<table>
+  <thead><tr><th>Symptom</th><th>Read it as</th><th>Do</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>pi</code> starts with no provider or no model</td>
+      <td>The rendered catalog is missing: <code>pi-catalog</code> or <code>pi-seed</code> failed.</td>
+      <td><code>systemctl status pi-catalog pi-seed</code>; check the secret exists and the renderer's
+      own error.</td>
+    </tr>
+    <tr>
+      <td>The switch stops while decrypting</td>
+      <td>The age key is not at <code>/var/lib/sops/age/keys.txt</code>, or not readable by root.</td>
+      <td>Put it back, 0400. Do not add a plaintext fallback.</td>
+    </tr>
+    <tr>
+      <td>A guarded run dies before the first prompt</td>
+      <td><code>pi-guard</code> could not find the real binary.</td>
+      <td>Export <code>GUARD_PI=/run/current-system/sw/bin/pi</code> or put that directory on the
+      unit's <code>PATH</code>.</td>
+    </tr>
+    <tr>
+      <td>“cannot find node” and exit 2</td>
+      <td><code>run.sh</code> found no node; <code>pi-runner</code> has no
+      <code>~/.local/share/pi-node</code> fallback.</td>
+      <td>Put <code>nodejs</code> on the unit's <code>PATH</code> or set <code>NODE_BIN</code>.</td>
+    </tr>
+    <tr>
+      <td>Two batteries ran at once</td>
+      <td>The lock was skipped: <code>flock</code> was not on <code>PATH</code>, or fd 9 was never
+      opened.</td>
+      <td>Both are the caller's bug. The lock is not the slice's job.</td>
+    </tr>
+    <tr>
+      <td><code>Failed to set up cgroup network filters</code></td>
+      <td>This container does not let systemd attach a BPF program: the run has no fence.</td>
+      <td>Stop. That is gate B1, not a configuration detail.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="files">10. Where each thing lives</h2>
+
+<table>
+  <thead><tr><th>Path</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>hosts/nixos-pi-agent/configuration.nix</code></td>
+    <td>The host: hostname, user and keys, sops age key, the two modules, the pin, the gateway.</td></tr>
+    <tr><td><code>modules/pi-coding-agent/</code></td>
+    <td>The wrapped binary, the login user's directories and settings, the secret,
+    <code>pi-catalog</code>.</td></tr>
+    <tr><td><code>modules/pi-runner/</code></td>
+    <td>The <code>pi-runner</code> account, its directories, <code>pi-seed</code>, and the slice's
+    network policy.</td></tr>
+    <tr><td><code>modules/catalog/</code></td>
+    <td><code>pi-render-catalog</code>: the one script both services call, with its five checks.</td></tr>
+    <tr><td><code>config/models.json</code>, <code>config/settings.json</code></td>
+    <td>The public catalog, and the defaults plus the npm packages.</td></tr>
+    <tr><td><code>config/settings.run.json</code></td>
+    <td>The run user's settings: <code>packages: []</code>, because the fence allows no npm.</td></tr>
+    <tr><td><code>secrets/pi-agent.yaml</code></td><td>The encrypted key. Recipients in
+    <code>.sops.yaml</code>.</td></tr>
+    <tr><td><code>hosts/nixos-pi-agent/AGENTS.md</code></td>
+    <td>The host's rules: the catalog invariant, the fence, the pin, the secret.</td></tr>
+    <tr><td><code>hosts/nixos-pi-agent/MEMORY.md</code>, <code>TASKS.md</code></td>
+    <td>Live state and what is open. <code>PLAN.md</code> session 10 owns the launch decision.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="todo">11. Not built yet</h2>
+
+<table>
+  <thead><tr><th>Piece</th><th>State</th></tr></thead>
+  <tbody>
+    <tr><td><code>pi-run</code></td>
+    <td>Landed: launcher plus run in one file, fd-9 lock, <code>meta.json</code> with the pinned
+    revision, explicit <code>PATH</code>, harness pre-check. What it still lacks is a transport —
+    today a human runs it with <code>sudo</code>.</td></tr>
+    <tr><td><code>piapi</code></td>
+    <td>Planned on 8094 (<code>POST /runs</code>, polled <code>GET</code>), with <code>pi-run</code>
+    as its only executor. Not written: gate A2 picks how a run is transported first.</td></tr>
+    <tr><td>The <code>pi-cage</code> name</td>
+    <td>Refers to guard + slice. There is no second sandbox binary, and adding one would be a
+    <code>bwrap</code> inside the guard's <code>bwrap</code>.</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  This page is a reading aid, not the source of truth. The rules live in
+  <code>hosts/nixos-pi-agent/AGENTS.md</code>, the live state in its <code>MEMORY.md</code>, the
+  addresses in <code>INFRA.md</code>, the open work in <code>TASKS.md</code> and
+  <code>PLAN.md</code> — when they disagree with this page, they win.
+</footer>
+
+</main>
+</body>
+</html>
