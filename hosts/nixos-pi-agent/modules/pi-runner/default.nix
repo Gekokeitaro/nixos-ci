@@ -176,7 +176,7 @@
     write_meta running ""
     set +e
     # `GUARD` is run.sh's own switch. The harness it came from is in `meta.json` above and in
-    # `harness/REVISION` beside it, because the seeded tree has no `.git` to ask.
+    # `battery/REVISION` beside `run.sh`, because the seeded tree has no `.git` to ask.
     GUARD=$guard bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
     rc=''${PIPESTATUS[0]}
     set -e
