@@ -1,0 +1,90 @@
+name: deploy-n8n-runner
+
+# `nixos-n8n-runner` hosts the ephemeral task runners that execute n8n Code
+# nodes. The switch restarts the runner container, which kills any Code task
+# in flight — tasks are seconds-to-minutes, unlike a battery, but a dispatch
+# still interrupts one, so this workflow has no push trigger: run it when the
+# host should move. The file name is part of the n8n dispatch API contract, as
+# with `deploy-llamaswap.yml` (ADR 0005).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-n8n-runner
+  cancel-in-progress: false
+
+env:
+  # The LXC's address is not in INFRA.md yet — fill it (and the table) before
+  # the first dispatch; the SSH check fails fast on a wrong one.
+  HOST: 192.168.18.0
+  HOST_USER: nixos-n8n-runner
+  DEPLOY_KEY: /run/credentials/forgejo-runner-ci.service/deploykey
+
+jobs:
+  deploy:
+    name: deploy nixos-n8n-runner
+    runs-on: host
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check over SSH that the LXC is up
+        run: |
+          if ! timeout 5 bash -c "echo > /dev/tcp/$HOST/22"; then
+            echo "::error::SSH not available on $HOST: the runner LXC is powered off, or INFRA.md holds a stale address. Nothing was deployed."
+            exit 1
+          fi
+
+      # The deploy key is authorised in `hosts/nixos-n8n-runner/configuration.nix`.
+      # It works only after that file has been applied on the host once by hand,
+      # because a key cannot authorise itself — the first deployment is manual.
+      - name: Check that the deploy key is authorized
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          if ! ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              "$HOST_USER@$HOST" true; then
+            echo "::error::The deploy key is not authorized on $HOST yet: apply hosts/nixos-n8n-runner/configuration.nix there by hand once. A key cannot deploy itself."
+            exit 1
+          fi
+
+      - name: Deploy
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          export NIX_SSHOPTS="-i $DEPLOY_KEY \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+
+          nixos-rebuild switch --flake ".#$HOST_USER" \
+            --target-host "$HOST_USER@$HOST" --elevate=sudo
+
+      # A switch that exits 0 can still leave the container talking to the wrong
+      # port: the bug this host was fixed for was exactly an env var. The env is
+      # read back from the container, not from the flake, so the check proves
+      # what the runner will actually use.
+      - name: Verify the runner points at the task broker
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$HOST_USER@$HOST" 'bash -s' <<'REMOTE'
+          set -eu
+
+          uri=$(sudo podman inspect n8n-task-runners \
+            --format '{{range .Config.Env}}{{println .}}{{end}}' \
+            | sed -n 's/^N8N_RUNNERS_TASK_BROKER_URI=//p')
+          case "$uri" in
+            *:5679) echo "broker uri: $uri" ;;
+            *) echo "broker uri is '$uri': Code nodes will keep timing out."; exit 1 ;;
+          esac
+          REMOTE
