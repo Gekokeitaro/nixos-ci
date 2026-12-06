@@ -82,6 +82,26 @@ finds that this container does not let systemd attach the filter.
    that fails when `models[0].contextWindow` widens past 65536 — the one option that stops being
    silent.
 
+**What stands between `pi-run` and a first real run (2026-12-06), in order.** Each one invalidates the
+next if taken out of order.
+
+1. **The pin.** `ai-tests` holds `bec574f` locally; its `PI_OUT` and `REVISION` lines are opt-in and
+   inert until `aiTests.rev` and its SRI move together, and prefetching needs a machine with `nix`.
+   The run id — meta beside the rows — lands in that same commit, because it needs a `run.sh` that
+   can be told where to write.
+2. **Gate B1**, with the leftover `PI-RUNNER-OUT` jump deleted first: while it exists, a closed
+   `pi-runner` reads as the cgroup filter failing.
+3. **The cgroup check, which can refuse every run.** `pi-run` trusts
+   `grep -q 'pi-runner\.slice'` on `/proc/self/cgroup`; if this systemd writes the hyphen escaped
+   (`pi-runner\x2dslice`), the gate rejects every launch and the pattern has to accept both. One line
+   of the B1 probe answers it — nobody has read that file on this host yet.
+4. **A seed failure waiting in a future pin.** `chmod +x battery/bin/*` runs under `set -eu`, so a
+   pin whose `bin/` is empty fails the seed at boot: loud, and it takes the run root with it.
+
+The probe sequence written on 2026-12-06 — cleanup, slice properties, the cgroup seen from inside,
+three network directions, `flock` on a closed fd, `systemd-run --wait` returning the run's code — is
+not in the tree yet; it belongs in `../PLAN.md` beside the A2 runbook.
+
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
 token outside the cage, and the human merges behind `pi:approved` while any agent may raise
