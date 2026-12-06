@@ -71,6 +71,10 @@ in {
         owner = "pi-runner";
         group = "pi-runner";
         mode = "0400";
+        # A rotation replaces the file under a running system, so the check that it parses and still
+        # has `llama-swap` has to run again now and not at the next boot. Restarting the seed is safe
+        # here: the slice only `wants` it, so a run in flight is left alone.
+        restartUnits = ["pi-seed.service"];
       };
     };
 
