@@ -76,7 +76,7 @@ deliberate inventory for later trials, not garbage, and it is not tracked as a t
 | `nixos-ci` | builds LXC images and runs the Forgejo host runner | `system-30` (old config; removal pending apply) | **Partially activated**: the old `docker` runner was unregistered and its unit failed, so the last switch ended `status 4`; the `host:host` runner works |
 | `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) + **benchapi** (unit, port 8098, `.22` only) | `system-158` (`f0sbzj`), switched 2026-11-29 22:21 UTC by the workflow (push from the mirror sync); `/props` answers `b12774-1715275` | serving GGUFs; benchapi deployed 2026-12-05 by hand (`kbdgf8px`), active on 8098 from pin `540f23a` |
 | `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), bench only | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275` | **not a serving fallback** (`docs/adr/0006`): loses the device under every configuration tried, and the wedge takes the ROCm host with it; **wedged since 2026-11-29 20:04 UTC until the Proxmox host is power-cycled** |
-| `nixos-pi-agent` | `pi` sessions against OmniRoute | configuration on `main` | manual deployment; `models.json` needs normalising (see `TASKS.md`) |
+| `nixos-pi-agent` | `pi` sessions against OmniRoute | configuration on `main` | manual deployment; catalog public with the key in sops, rendered per home by `pi-catalog` and `pi-seed`; the encrypted file still holds the old catalog blob (see `TASKS.md`) |
 
 `nixos-forgejo` hosts Forgejo with Actions active and registration closed;
 `nixos-ci` runs the `ci` (`host:host`) runner. Its desired config no longer
