@@ -113,6 +113,9 @@ in {
       "d ${root} 0750 pi-runner pi-runner -"
       "d ${root}/runs 0750 pi-runner pi-runner -"
       "d ${root}/harness 0750 pi-runner pi-runner -"
+      # Same layout the login user has, because `pi` installs the four `settings.json` packages under
+      # the npm prefix and looks for them there: a run must read its own copy, not another home's.
+      "d ${agentDir}/npm 0755 pi-runner pi-runner -"
       # /run, so a reboot drops a stale holder with everything else. `f` writes it 0644: the lock
       # has to be openable by whoever takes it, and the file carries no state of its own.
       "d /run/pi-agent 0755 root root -"

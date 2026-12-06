@@ -59,7 +59,7 @@ in {
         postBuild = ''
           wrapProgram $out/bin/pi \
             --prefix PATH : ${lib.makeBinPath [pkgs.nodejs pkgs.ripgrep pkgs.fd]} \
-            --set NPM_CONFIG_PREFIX ${agentDir}/npm/ \
+            --set-default NPM_CONFIG_PREFIX ${agentDir}/npm/ \
             --set-default PI_SKIP_VERSION_CHECK 1 \
             --set-default PI_TELEMETRY 0
         '';
