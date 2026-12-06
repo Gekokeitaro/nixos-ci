@@ -89,17 +89,18 @@ repo.
 
 Two findings of the 2026-12-06 review that are open, neither of them blocking gate A:
 
-- **sops: the secret may land before its directory exists.** With `useSops` on,
-  `modules/pi-coding-agent` renders the catalog at `~/.pi/agent/models.json`, whose parent is
-  created by `systemd.tmpfiles.rules` — a service — while `sops-install-secrets` runs during
-  activation, earlier. On the first switch after the flip the write can fail on a missing
-  parent. Fix: create `~/.pi/agent` in `system.activationScripts`, or render the secret under
-  `/run/secrets` (owner `nixos-pi-agent`, mode 0400) and point the existing `L+` rule at it.
-  Unmeasurable until the age key exists, so it is a note for the day sops is finished, not a
-  defect to chase now. **And there are two copies to move, not one:** `pi-seed` writes the plaintext
-  catalog into `pi-runner`'s home, so the flip has to cover that path too — `pi-runner`'s module
-  refuses to evaluate while `useSops` and `piRunner.catalogFromSops` disagree, which is the
-  reminder that no other step would give.
+- **sops: the secret lands before its directory exists? No.** With `useSops` on, the catalog is
+  rendered at `~/.pi/agent/models.json`, whose parent is created by `systemd.tmpfiles.rules` — a
+  service — while `sops-install-secrets` runs during activation, earlier. But it creates the parent
+  itself before symlinking (`symlinkSecretsAndTemplates` calls `MkdirAll` on `filepath.Dir(path)`,
+  read at the pinned rev `7c637af`), so the ordering is nobody's problem and the note that used to
+  sit here was wrong. What is left is the age key and the encrypted file.
+  **And there are two copies to move, not one:** `pi-seed` writes the plaintext catalog into
+  `pi-runner`'s home, so that path is a second home with the key. `piRunner.catalogFromSops` turns
+  the seed write off and makes the module declare the run user's secret from the same
+  `pi-agent/models.json` key — so the flip is two flags, not a hand-written entry. The assertion in
+  the same module keeps `useSops` and `catalogFromSops` equal, because either one alone leaves one
+  home plaintext or one home with no catalog at all.
 - **The seeded harness loses its revision.** The copy at `/var/lib/pi-agent/harness/battery`
   has no `.git`, and `run.sh` takes `HARNESS=$(git -C "$ROOT" rev-parse --short HEAD)` from
   it, so a run from the run host records `unknown` and nothing ties its rows back to the

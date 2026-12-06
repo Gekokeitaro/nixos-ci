@@ -52,9 +52,18 @@ in {
       type = lib.types.bool;
       default = false;
       description = ''
-        When true, the host declares a sops secret for =pi-runner='s `models.json` and `pi-seed`
+        When true, this module declares a sops secret for =pi-runner='s `models.json` and `pi-seed`
         does not copy the plaintext catalog.
       '';
+    };
+
+    sopsFile = lib.mkOption {
+      type = lib.types.path;
+      # One file for both homes, the way `piCodingAgent` defaults to it: the run user's catalog is the
+      # same value as the login user's, so the flip encrypts one key and both copies follow. Relative
+      # to this module, which sits one level below the host.
+      default = ../../secrets/pi-agent.yaml;
+      description = "The sops file whose `pi-agent/models.json` value is the run user's catalog.";
     };
   };
 
@@ -67,14 +76,28 @@ in {
         message = ''
           pi-runner's catalog and sops disagree: ${
             if cfg.catalogFromSops
-            then "piRunner.catalogFromSops is on while useSops is off, so nothing writes ~pi-runner/.pi/agent/models.json"
+            then "piRunner.catalogFromSops is on while useSops is off, so the run user's catalog would come from the sops file and the login user's stay plaintext"
             else "useSops is on while pi-seed would copy config/models.json into pi-runner's home, a second plaintext copy of the key"
           }.
-          Turn both on together — declaring a sops secret for ~pi-runner/.pi/agent/models.json — or
+          Turn both on together — the run user's secret is declared here, from the same key — or
           both off.
         '';
       }
     ];
+
+    # Declared here rather than left to the host, because the assertion above only proves the two
+    # flags agree: a flip that forgot the entry would pass it and hand `pi` a catalog nobody writes.
+    # Same key as the login user's copy, with its own path and owner, so one rotation covers both.
+    sops = lib.mkIf cfg.catalogFromSops {
+      secrets.pi-runner-models = {
+        key = "pi-agent/models.json";
+        sopsFile = cfg.sopsFile;
+        path = "${agentDir}/models.json";
+        owner = "pi-runner";
+        group = "pi-runner";
+        mode = "0400";
+      };
+    };
 
     # No shell, no key, no password, no home of its own beyond the run root: the account is a uid
     # and an owner, and work reaches it through `sudo -u pi-runner`, never through a login.
