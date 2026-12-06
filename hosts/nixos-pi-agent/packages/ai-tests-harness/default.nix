@@ -31,7 +31,7 @@ in pkgs.stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
     fetcherVersion = 3;
-    hash = lib.fakeHash;
+    hash = "sha256-6islqdYLwN2Pg7YCSRQ+VwXflvy4wwQM1CQ1hKo61fo=";
   };
 
   installPhase = ''
