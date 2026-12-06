@@ -118,10 +118,13 @@
         if [ -n "$cap" ] && valid_seconds "$cap"; then
           props+=("--property=RuntimeMaxSec=$(($cap + 60))")
         fi
+        # A transient unit does not inherit the caller's PATH, and the run half's first
+        # checks (`in_slice`, `id`) need grep/coreutils before it exports runPath itself.
         exec ${pkgs.systemd}/bin/systemd-run \
           --slice=pi-runner --uid=pi-runner --pipe --wait --collect \
           "''${props[@]}" \
           --setenv=PI_UNIT="$unit" \
+          --setenv=PATH=${runPath} \
           --unit="$unit" \
           "$0" --inside "$@"
       }
