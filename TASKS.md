@@ -10,9 +10,12 @@ moves to the file that owns it.
 unit and its port, the network policy on the run unit and the `ai-tests` pin. What the tree is
 missing:
 `hosts/nixos-pi-agent/modules/` now holds `pi-coding-agent/` and `pi-runner/` — the uid,
-the directories, the harness copy and the `pi-runner` slice that fences a run — while `pi-cage` and
-`pi-run` are still only promised by `GUIDE.md`, `GLOSSARY.md` and the host's `AGENTS.md`: gate A2
-picks the rung before their argv exists. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
+the directories, the harness copy, the `pi-runner` slice that fences a run, and **`pi-run`**: the
+launcher that re-execs itself into the slice, takes the fd-9 lock, writes `meta.json` with the
+pinned revision, sets `PATH` and checks the seeded harness. What is still missing is `piapi`, the
+transport that gate A2 picks, and a pin bump that carries `PI_OUT`/`PI_HARNESS_REV` into the seeded
+`run.sh` — without it a run's rows land in `runs/<slug>` while its `meta.json` sits in
+`runs/<run_id>`. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
 defects found while reading
 for it: `N8N_RUNNERS_TASK_BROKER_URI` still points at `5678` (item 2), and
 `hosts/nixos-n8n-runner/secrets/auth-env.yaml` decrypts to a YAML line
@@ -30,8 +33,8 @@ still reaches the LAN and that the gateway is open on every port rather than 201
 Two findings of the next step, from the same review: `pi-runner` had no `~/.pi/agent`, so `pi`
 started with no catalog — `pi-seed` now copies `models.json` and `settings.json` from the host's own
 config at boot — and `ai-tests/battery/bin/pi-guard` read `$HOME/.local/bin/pi`, which since 2026-12-06 is
-`GUARD_PI` → `pi` on `PATH` → that default, so what is left is `pi-run` giving the unit a `PATH`
-that reaches `pi` (or exporting `GUARD_PI=/run/current-system/sw/bin/pi`). **The guard fix is `ai-tests`
+`GUARD_PI` → `pi` on `PATH` → that default. `pi-run` now exports a `PATH` that reaches both `pi`
+and `node`, so that half is closed. **The guard fix is `ai-tests`
 `c7caf0d`, while this host pins `96e435f`**, so the seed still copies the old guard: advancing
 `aiTests.rev` — and its SRI, on a machine with `nix` — comes before the first guarded run, or that
 run fails exactly as it did yesterday. The

@@ -1,19 +1,18 @@
-# The closed run host's contract: who a run is, where its writes go, and what it may reach.
+# The closed run host's contract: who a run is, where its writes go, what it may reach, and the one
+# command that starts one.
 #
-# `pi-run` (the wrapper that starts a battery as `pi-runner`) and the cage it runs in are not here
-# yet: gate A2 of session 10 decides how a run is launched before its argv is written. What is here
-# does not depend on that choice — the uid, the directories, the harness and catalog copies, and the
-# network policy the slice carries.
+# `pi-run` is the only supported entry point, because the fence is a property of the slice a run
+# starts in and not of the uid that owns it: a `sudo -u pi-runner bash run.sh` outside the slice
+# reaches the whole LAN. The script therefore has two roles in one file — launcher when it is outside
+# the slice, the run itself when it is inside — so the privileged part is one line in one place
+# instead of a second binary somebody has to remember to use.
 #
-# That unit owes two binaries on its `path`, and neither arrives by default: `pi`, which the guard
-# looks up from `PATH` when `GUARD_PI` is unset, and `nodejs`, because `run.sh` exits 2 with "cannot
-# find node" unless `NODE`, `NODE_BIN` or node on `PATH` gives it one. A unit gets systemd's
-# `defaultPath` — coreutils, findutils, grep, sed, systemd — and `evaluate.sh`'s fallback is the login
-# user's `~/.local/share/pi-node`, which `pi-runner` does not have. `NODE_BIN=` in the unit is the
-# alternative to putting node on `path`; either way `pi` still has to be reachable.
+# What it does not do is decide how a run is *transported*: gate A2 of session 10 picks that (SSH,
+# an HTTP surface), and `pi-run` is what any of those call. `piapi` is still unwritten.
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   cfg = config.piRunner;
@@ -23,7 +22,175 @@
   # files `pi` starts with no provider and no model: a battery would die before it opens a socket.
   agentDir = "${root}/.pi/agent";
 
+  # What a run may have on its PATH, named here and never inherited: a unit gets systemd's
+  # `defaultPath` (coreutils, findutils, grep, sed, systemd), which has no `pi`, no `node`, no
+  # `flock` and no `bwrap`. Without those four a run fails in three different ways that read as
+  # model faults, and the fourth (no `flock`) does not fail at all — it skips the lock in silence.
+  runPath = lib.makeBinPath (
+    with pkgs; [
+      bash
+      coreutils
+      util-linux # flock: the one-run-at-a-time lock is ''${flock -n 9} in run.sh
+      systemd
+      jq
+      gnugrep
+      gnused
+      gawk
+      findutils
+      procps
+      pi-coding-agent # `pi`, which the guard looks up from PATH when GUARD_PI is unset
+      nodejs # run.sh exits 2 with "cannot find node" without it
+      bubblewrap # GUARD=1 is bwrap
+    ]
+  );
 
+  piRun = pkgs.writeShellScriptBin "pi-run" ''
+    set -euo pipefail
+
+    root=${root}
+    harness=$root/harness
+    lock=/run/pi-agent/run.lock
+
+    die() { printf 'pi-run: %s\n' "$*" >&2; exit 2; }
+
+    usage() {
+      printf '%s\n' \
+        "usage: sudo pi-run --model <client id> [run.sh flags…]" \
+        "       sudo pi-run --model <id> -t t07 -k 1 --guard 1 --run-id 2026-12-06T20-00-00" \
+        "" \
+        "  --run-id ID   the folder under $root/runs (default: a UTC timestamp)" \
+        "  --guard 0|1   GUARD=1 runs the battery inside bwrap (default: 1)" \
+        "  anything else is passed to battery/run.sh unchanged (bash run.sh -h)" \
+        "" \
+        "  The run has to happen inside pi-runner.slice: the fence is the slice, not the uid."
+    }
+
+    # ---- launcher role ------------------------------------------------------
+    # Outside the slice this file re-execs itself inside it. `--pipe` keeps the console attached to
+    # whoever called it (a battery that prints nowhere is not a run you can watch), and `--wait`
+    # returns the battery's own exit code so the caller can tell "did not start" from "failed".
+    if [ "''${1:-}" != "--inside" ]; then
+      case "''${1:-}" in -h|--help) usage; exit 0;; esac
+      grep -q 'pi-runner\.slice' /proc/self/cgroup || {
+        [ "$(id -u)" = 0 ] || die "not inside pi-runner.slice and not root: run it with sudo"
+        exec ${pkgs.systemd}/bin/systemd-run \
+          --slice=pi-runner --uid=pi-runner --pipe --wait --collect \
+          --unit="pi-run-$(date -u +%Y%m%dT%H%M%S)-$$" \
+          "$0" --inside "$@"
+      }
+    else
+      shift
+    fi
+
+    # ---- the run itself -----------------------------------------------------
+    grep -q 'pi-runner\.slice' /proc/self/cgroup ||
+      die "refusing to run outside pi-runner.slice: that run would reach the whole LAN"
+    [ "$(id -un)" = pi-runner ] || die "expected to run as pi-runner, got $(id -un)"
+
+    # Explicit, not inherited: see runPath above.
+    export PATH=${runPath}
+    export HOME=$root
+
+    run_id=
+    guard=1
+    args=()
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -h|--help) usage; exit 0;;
+        --run-id) run_id="''${2:-}"; shift 2;;
+        --guard) guard="''${2:-}"; shift 2;;
+        *) args+=("$1"); shift;;
+      esac
+    done
+    case "$guard" in 0|1) ;; *) die "--guard must be 0 or 1, got '$guard'";; esac
+
+    # A run without a model has no folder name and no row to explain: refuse before the lock.
+    model=
+    for i in "''${!args[@]}"; do
+      case "''${args[$i]}" in
+        --model) model="''${args[$((i + 1))]:-}"; break;;
+        --model=*) model="''${args[$i]#--model=}"; break;;
+      esac
+    done
+    [ -n "$model" ] || die "no --model given; bash $harness/battery/run.sh -h lists the rest"
+
+    # The pre-check owed by this unit instead of by the slice: a missing harness must fail this run
+    # loudly. `run.sh` is invoked through bash, so it needs no executable bit — `pi-guard` does.
+    for f in run.sh evaluate.sh score.sh answers.sh answers.tsv bin/pi-guard; do
+      [ -f "$harness/battery/$f" ] ||
+        die "the seeded harness has no battery/$f: sudo systemctl restart pi-seed"
+    done
+    [ -x "$harness/battery/bin/pi-guard" ] ||
+      die "battery/bin/pi-guard is not executable: sudo systemctl restart pi-seed"
+
+    # The lock is fd 9 and never closed: `exec` keeps it across the battery, and `run.sh` only
+    # takes its own `flock` when the caller opened that descriptor. Taken before anything is
+    # written, so a refused run leaves no folder behind.
+    exec 9>"$lock" || die "cannot open $lock"
+    flock -n 9 || die "another battery holds $lock"
+
+    if [ -z "$run_id" ]; then
+      base=$(date -u +%Y%m%dT%H%M%SZ)
+      run_id=$base
+      n=1
+      while [ -e "$root/runs/$run_id" ]; do
+        n=$((n + 1))
+        run_id="$base-$n"
+      done
+    fi
+    out=$root/runs/$run_id
+    mkdir -p "$out"
+    console=$out/console.log
+    started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+    # Written twice, atomically: `running` before the battery starts, so a run killed by a reboot is
+    # still identifiable, and the final state after it. A reader never sees half a file.
+    write_meta() {
+      jq -n \
+        --arg run_id "$run_id" \
+        --arg state "$1" \
+        --arg model "$model" \
+        --arg guard "$guard" \
+        --arg rev ${cfg.harnessRev} \
+        --arg started "$started" \
+        --arg ended "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        --arg code "''${2:-}" \
+        --arg out "$out" \
+        --arg console "$console" \
+        --argjson argv "$(printf '%s\n' "''${args[@]}" | jq -R . | jq -s .)" \
+        '{
+          run_id: $run_id,
+          state: $state,
+          model: $model,
+          guard: ($guard | tonumber),
+          harness_rev: $rev,
+          started_at: $started,
+          ended_at: $ended,
+          exit_code: (if $code == "" then null else ($code | tonumber) end),
+          out: $out,
+          console: $console,
+          argv: $argv
+        }' >"$out/.meta.json"
+      mv "$out/.meta.json" "$out/meta.json"
+    }
+
+    export PI_OUT=$out
+    export PI_RUN_ID=$run_id
+    printf 'pi-run: %s\n  out     %s\n  model   %s\n  guard   %s\n  harness %s\n' \
+      "$run_id" "$out" "$model" "$guard" ${cfg.harnessRev} | tee "$console"
+
+    write_meta running ""
+    set +e
+    # `GUARD` is run.sh's own switch; `PI_OUT` is where it must write, so the rows land beside the
+    # meta that explains them. `PI_HARNESS_REV` is what it records instead of a `git` it cannot see.
+    GUARD=$guard bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
+    rc=''${PIPESTATUS[0]}
+    set -e
+
+    write_meta "$([ "$rc" -eq 0 ] && printf finished || printf died)" "$rc"
+    printf 'pi-run: exit %s (%s)\n' "$rc" "$out" | tee -a "$console"
+    exit "$rc"
+  '';
 in {
   options.piRunner = {
     enable = lib.mkEnableOption "the pi runner account, its directories and its network policy";
@@ -35,6 +202,14 @@ in {
         A store path is read-only and `run.sh` writes `runs/` beside itself, so the working tree is
         a copy and `battery/runs` is a symlink to the writable root.
       '';
+    };
+
+    # The pin as a value, not as a guess: the seed writes it to `harness/REVISION` and `pi-run`
+    # exports it, because the seeded tree has no `.git` and `git rev-parse` would answer `unknown` —
+    # a `meta.json` that cannot name the harness it ran explains nothing later.
+    harnessRev = lib.mkOption {
+      type = lib.types.str;
+      description = "The ai-tests revision this host pins; written to harness/REVISION and recorded in every run's meta.json.";
     };
 
     # No defaults on purpose: the files live in the host's `./config/`, not next to this module.
@@ -69,6 +244,10 @@ in {
       shell = "/run/current-system/sw/bin/nologin";
     };
 
+    # Installed for root: `pi-run` is run with `sudo`, and the launcher half re-execs inside the
+    # slice from there. Never setuid — the privilege stays in the `systemd-run` line.
+    environment.systemPackages = [piRun];
+
     systemd.tmpfiles.rules = [
       "d ${root} 0750 pi-runner pi-runner -"
       "d ${root}/runs 0750 pi-runner pi-runner -"
@@ -96,6 +275,11 @@ in {
         rm -rf ${harness}/battery
         cp -r ${cfg.harnessSource}/battery ${harness}/battery
         chmod -R u+w ${harness}/battery
+        # git records these 100644 and the store serves them 0444, so the copy arrives without the
+        # executable bit `GUARD=1` needs on `bin/pi-guard`. Set here, once, instead of in every
+        # caller that has to remember it.
+        chmod +x ${harness}/battery/bin/*
+        printf '%s\n' ${cfg.harnessRev} >${harness}/REVISION
         rm -rf ${harness}/battery/runs
         ln -s ${root}/runs ${harness}/battery/runs
         chown -R pi-runner:pi-runner ${harness}
@@ -119,9 +303,9 @@ in {
     # the kernel applies to every process below that cgroup, `bwrap` included: nothing to install, no
     # chain to order, no verifier that can disagree. systemd documents this exact pattern — deny on a
     # higher slice, allow per service — so the fence is one unit and invents nothing: a run is
-    # whatever starts with `Slice=pi-runner`, and until `pi-run` exists that is
-    # `systemd-run --slice=pi-runner …`. The iptables chain this replaces cost three bugs in two
-    # reviews and a half-applied deploy (`../../AGENTS.md`).
+    # whatever starts with `Slice=pi-runner`, and `pi-run` is the only command that starts one. The
+    # iptables chain this replaces cost three bugs in two reviews and a half-applied deploy
+    # (`../../AGENTS.md`).
     systemd.slices."pi-runner" = {
       description = "Where a battery runs, closed to everything but ${cfg.gateway}";
       # `wants`, not `requires`: `Requires=` propagates the stop, so restarting the seed — which every
@@ -130,10 +314,11 @@ in {
       # so the first boot still finds both trees in place.
       wants = ["pi-seed.service"];
       after = ["pi-seed.service"];
-      # What replaces the missing guarantee is the unit that starts a run, not this one: `pi-run` owes
-      # `ExecStartPre=test -x ${harness}/battery/run.sh`, which fails that run loudly instead of the
-      # slice silently accepting a run without a harness. A failed seed is still visible elsewhere —
-      # `systemctl is-failed pi-seed`, which gate B1 reads.
+      # What replaces the missing guarantee is the unit that starts a run, not this one: `pi-run`
+      # checks the seeded tree before it starts anything (`-f` on the files the battery sources and
+      # `-x` on `bin/pi-guard`) and refuses the run instead of the slice silently accepting one
+      # without a harness. A failed seed is still visible elsewhere — `systemctl is-failed pi-seed`,
+      # which gate B1 reads.
       sliceConfig = {
         IPAddressDeny = "any";
         # `localhost` is the symbolic name for 127.0.0.0/8 and ::1/128. Loopback stays open because

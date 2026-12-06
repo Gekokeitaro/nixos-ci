@@ -39,10 +39,10 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   `ai-tests/battery/bin/pi-guard` takes the real binary from `GUARD_PI` and defaults to
   `$HOME/.local/bin/pi`; `pi-runner`'s `$HOME` is `/var/lib/pi-agent`, which has no `.local/bin`,
   so a guarded run without it died before the first prompt. Since 2026-12-06 it resolves
-  `GUARD_PI` → `pi` on `PATH` → that default, so the requirement is now that the unit's `PATH`
-  reaches `pi` (or that `GUARD_PI` is exported): a systemd unit gets `defaultPath`, which has no
-  `pi` in it. The same guard mounts `$HOME/.pi/agent` as an overlay, which is the directory
-  `pi-seed` fills.
+  `GUARD_PI` → `pi` on `PATH` → that default, so the requirement is that the process `PATH`
+  reaches `pi`: a systemd unit gets `defaultPath`, which has no `pi` in it. `pi-run` exports that
+  `PATH` itself, so nothing has to be set per call. The same guard mounts `$HOME/.pi/agent` as an
+  overlay, which is the directory `pi-seed` fills.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`):
   `battery/` from that checkout is the harness the runs execute, and the revision a
   run used is what its `meta.json` quotes.
@@ -125,7 +125,9 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   unit that copies the harness from the pinned checkout (`battery/runs` is a symlink to
   `../runs`, because a store path is read-only and `run.sh` writes beside itself) and copies
   the catalog and settings into the run user's own `~/.pi/agent`, and the network policy the
-  `pi-runner` slice carries.
+  `pi-runner` slice carries. `piRunner.harnessRev` is the pin as a value: the seed writes it to
+  `harness/REVISION` and `pi-run` records it in every `meta.json`, because the seeded tree has no
+  `.git`. `pi-run` itself is installed by this module (see *Run a battery*).
 - `nix.settings.trusted-users = ["nixos-pi-agent"]` and experimental features
   (`nix-command`, `flakes`).
 
@@ -146,11 +148,12 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   `modules/catalog`'s `pi-render-catalog SOURCE SETTINGS OWNER GROUP DEST`, which keeps the checks in
   one place: the secret is not empty, the catalog has `llama-swap`, and what landed parses, has the
   provider `settings.json` names and an `apiKey` with a length. A rotation restarts both.
-- **A run inherits the slice, so there is no interface here to inherit.** Nothing in this
-  repository fixes how a run is launched: it is fenced when it starts inside `pi-runner.slice`
-  (`systemd-run --slice=pi-runner …` until `pi-run` exists, `Slice=pi-runner` afterwards). The
-  lock at `/run/pi-agent/run.lock` is the wrapper's too: `run.sh` only takes an `flock` on fd 9 if
-  the caller opened it, so two runs in parallel are the caller's bug, not the slice's.
+- **A run inherits the slice, and `pi-run` is the only thing that puts it there.** It re-execs
+  itself with `systemd-run --slice=pi-runner --uid=pi-runner --pipe --wait --collect`, so the
+  privileged part is one line and the rejecting half is the script: outside the slice and not
+  root, it refuses; inside the slice as anything but `pi-runner`, it refuses. The lock at
+  `/run/pi-agent/run.lock` is its too: `run.sh` only takes an `flock` on fd 9 if the caller opened
+  it, so two runs in parallel are the caller's bug, not the slice's.
 - **The network fence is a cgroup filter in the unit that runs the battery**, not a rule in
   netfilter. `pi-runner.slice` carries `IPAddressDeny=any` with `IPAddressAllow=localhost
   192.168.18.28`, which is the pattern systemd documents (deny on a higher slice, allow where it
@@ -167,13 +170,36 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   attach a BPF program — a unit that fails with `Failed to set up cgroup network filters`
   has no fence at all. The probe is in `../../PLAN.md` (gate B1).
 - The slice is a boundary only if the run is started inside it: a `systemd-run` without
-  `--slice=pi-runner`, or a unit with no `Slice=`, runs unfenced and nothing warns. One command,
-  `systemd-run --slice=pi-runner`, is therefore the only way a run is launched, and `pi-run` is its
-  name once it exists.
+  `--slice=pi-runner`, or a unit with no `Slice=`, runs unfenced and nothing warns. `pi-run` is
+  therefore the only supported way in, and it checks its own cgroup instead of trusting the caller.
 - The automatic deployment workflow only covers `nixos-llamaswap-rocm`; this
   host is applied manually.
 
 ## Modification guide
+
+### Run a battery
+
+```bash
+sudo pi-run --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" -t t07 -k 1
+sudo pi-run --model "<client id>" -t planner --guard 0 --run-id 2026-12-06-baseline
+```
+
+Everything that is not `--run-id` or `--guard` goes to `battery/run.sh` unchanged. `pi-run`
+
+1. refuses outside `pi-runner.slice` unless it is root, and re-execs itself inside it when it is
+   (`systemd-run --slice=pi-runner --uid=pi-runner --pipe --wait --collect`, so the exit code comes
+   back and the console stays attached);
+2. sets `PATH` and `HOME` itself, with `pi`, `node`, `flock` and `bwrap` named in the module;
+3. checks the seeded harness — `-f` on the files `run.sh` sources, `-x` on `bin/pi-guard`, because
+   git records that file `100644` and the store serves it `0444`;
+4. takes `/run/pi-agent/run.lock` on **fd 9** and leaves it open for the whole battery, so a second
+   run is refused with exit 2 instead of breaking `run.sh`'s own `flock`;
+5. writes `runs/<run_id>/meta.json` (`running` first, then `finished`/`died` with the exit code) and
+   tees the console to `runs/<run_id>/console.log`, and passes `PI_OUT`, `PI_HARNESS_REV` and
+   `GUARD` down to the battery.
+
+Exit 2 means it did not start (lock held, no model, harness missing); the verdict of a run that did
+start is in its `res.tsv`, never in the exit code.
 
 ### Change the endpoint or models
 

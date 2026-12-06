@@ -7,9 +7,12 @@
   # on a rebuild and two machines that build it get one store path. A revision rather than a branch,
   # because a run's `meta.json` quotes the harness it ran, and a branch would make two runs of one
   # battery incomparable.
+  # Named once: `fetchgit` needs it, and so does `pi-run`, which records it in a run's `meta.json`
+  # — the seeded tree has no `.git`, so `git rev-parse` there would answer `unknown`.
+  aiTestsRev = "96e435f72b3c5b7e760d173e0962fb4009faca7f";
   aiTests = pkgs.fetchgit {
     url = "https://gitlab.com/Gekokeitaro/ai-tasks-tests.git";
-    rev = "96e435f72b3c5b7e760d173e0962fb4009faca7f";
+    rev = aiTestsRev;
     # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
     fetchSubmodules = false;
     # Not known from here: computing it needs `nix`. `fakeHash` makes the build fail with the real
@@ -45,6 +48,7 @@ in {
   piRunner = {
     enable = true;
     harnessSource = aiTests;
+    harnessRev = aiTestsRev;
     # The same catalog, and its own settings: a run has no use for the interactive extensions, and
     # the `packages` list would send `pi` to npm from inside a fence that only allows the gateway.
     # The catalog's key is spliced in by the seed, so a run does not depend on another home either.
