@@ -1,5 +1,4 @@
-# Normalize line endings to LF for all source files.
-# Prevents CRLF↔LF churn when editing on Windows.
+* text=auto
 *.nix text eol=lf
 *.md  text eol=lf
 *.sh  text eol=lf
@@ -7,3 +6,4 @@
 *.json text eol=lf
 *.yml  text eol=lf
 *.gitignore text eol=lf
+*.html text eol=lf
