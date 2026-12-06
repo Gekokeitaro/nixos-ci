@@ -21,7 +21,7 @@
     rev = aiTestsRev;
     # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
     fetchSubmodules = false;
-    hash = pkgs.lib.fakeHash;
+    hash = "sha256-Q/fZU+KepARlq29rnHcSsiQ4TBTHdUznXz728WhdLig=";
   };
 
   # The runnable harness: `battery/` plus the `node_modules` (jsdom, pi-ai) `run.sh` resolves
