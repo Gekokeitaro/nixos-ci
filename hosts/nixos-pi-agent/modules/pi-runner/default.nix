@@ -2,8 +2,8 @@
 #
 # `pi-run` (the wrapper that starts a battery as `pi-runner`) and the cage it runs in are not here
 # yet: gate A2 of session 10 decides how a run is launched before its argv is written. What is here
-# does not depend on that choice — the uid, the directories, the harness copy, and the network
-# policy the run unit carries.
+# does not depend on that choice — the uid, the directories, the harness and catalog copies, and the
+# network policy the slice carries.
 {
   config,
   lib,
@@ -12,6 +12,9 @@
   cfg = config.piRunner;
   root = "/var/lib/pi-agent";
   harness = "${root}/harness";
+  # `pi-runner`'s own `~/.pi/agent`. The run user is not the login user, and without these two
+  # files `pi` starts with no provider and no model: a battery would die before it opens a socket.
+  agentDir = "${root}/.pi/agent";
 
   # The one destination a run may open. The gateway answers on 20128, but the filter below matches
   # addresses and never ports, so every port on it is reachable from a run.
@@ -27,6 +30,17 @@ in {
         A store path is read-only and `run.sh` writes `runs/` beside itself, so the working tree is
         a copy and `battery/runs` is a symlink to the writable root.
       '';
+    };
+
+    # No defaults on purpose: the files live in the host's `./config/`, not next to this module.
+    modelsPath = lib.mkOption {
+      type = lib.types.path;
+      description = "Catalog copied to =pi-runner='s ~/.pi/agent/models.json at boot.";
+    };
+
+    settingsPath = lib.mkOption {
+      type = lib.types.path;
+      description = "Settings copied to =pi-runner='s ~/.pi/agent/settings.json at boot.";
     };
   };
 
@@ -51,8 +65,10 @@ in {
       "f /run/pi-agent/run.lock 0644 pi-runner pi-runner -"
     ];
 
-    systemd.services.pi-harness-seed = {
-      description = "Seed /var/lib/pi-agent/harness from the ai-tests pin";
+    # Everything the run root needs on disk: the harness, and the catalog its `pi` reads. The slice
+    # requires this unit, so nothing runs before both are there.
+    systemd.services.pi-seed = {
+      description = "Seed the run root: the ai-tests harness and pi-runner's catalog";
       wantedBy = ["multi-user.target"];
       after = ["systemd-tmpfiles-setup.service"];
       serviceConfig = {
@@ -69,6 +85,12 @@ in {
         rm -rf ${harness}/battery/runs
         ln -s ${root}/runs ${harness}/battery/runs
         chown -R pi-runner:pi-runner ${harness}
+
+        # Copied, not linked: `pi` rewrites parts of `settings.json` and a store symlink would fail
+        # that write. Same two files the login user reads, from the host's own config.
+        install -d -o pi-runner -g pi-runner -m 0755 ${agentDir}
+        install -o pi-runner -g pi-runner -m 0644 ${cfg.modelsPath} ${agentDir}/models.json
+        install -o pi-runner -g pi-runner -m 0644 ${cfg.settingsPath} ${agentDir}/settings.json
       '';
     };
 
@@ -81,10 +103,10 @@ in {
     # reviews and a half-applied deploy (`../../AGENTS.md`).
     systemd.slices."pi-runner" = {
       description = "Where a battery runs, closed to everything but ${gateway}";
-      # The harness has to exist before anything lands here, and a failed seed takes the slice with
-      # it: a run without its harness is not a run.
-      requires = ["pi-harness-seed.service"];
-      after = ["pi-harness-seed.service"];
+      # The harness and the catalog have to exist before anything lands here, and a failed seed takes
+      # the slice with it: a run without its harness, or without a provider, is not a run.
+      requires = ["pi-seed.service"];
+      after = ["pi-seed.service"];
       sliceConfig = {
         IPAddressDeny = "any";
         # `localhost` is the symbolic name for 127.0.0.0/8 and ::1/128. Loopback stays open because

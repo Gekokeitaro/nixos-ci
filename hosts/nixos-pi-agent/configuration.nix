@@ -40,6 +40,10 @@ in {
   piRunner = {
     enable = true;
     harnessSource = aiTests;
+    # The same catalog and settings the login user reads: `pi-runner` gets its own copy at boot,
+    # because a run must not depend on another user's home to find a provider.
+    modelsPath = ./config/models.json;
+    settingsPath = ./config/settings.json;
   };
 
   users.users.nixos-pi-agent = {

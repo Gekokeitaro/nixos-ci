@@ -35,6 +35,12 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   real; without it on `PATH` the lock is skipped in silence.
 - `bubblewrap` — `bwrap`, which is what `GUARD=1` runs. Without it a run can only be
   `GUARD=0`, and a `__U` folder is a debug artefact, never a baseline.
+- **`GUARD=1` needs `GUARD_PI=/run/current-system/sw/bin/pi`.**
+  `ai-tests/battery/bin/pi-guard` takes the real binary from `GUARD_PI` and defaults to
+  `$HOME/.local/bin/pi`; `pi-runner`'s `$HOME` is `/var/lib/pi-agent`, which has no `.local/bin`,
+  so a guarded run without it dies before the first prompt. `pi-run` exports it and a hand-run
+  `run.sh` sets it too. The same guard mounts `$HOME/.pi/agent` as an overlay, which is the
+  directory `pi-seed` fills.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`):
   `battery/` from that checkout is the harness the runs execute, and the revision a
   run used is what its `meta.json` quotes.
@@ -113,10 +119,11 @@ rotate the key, which is in this repository's history.
   (PopOS OCT 2024, NixOS-CI MAY 2026, nixos-n8n SEP 2026, and the dev host's
   `pablo.bugarin.camara@gmail.com`).
 - `piRunner.enable = true`: the `pi-runner` system account (no shell, no key),
-  `/var/lib/pi-agent/{runs,harness}`, `/run/pi-agent/run.lock`, the harness
-  seed from the pinned checkout (`battery/runs` is a symlink to `../runs`, because
-  a store path is read-only and `run.sh` writes beside itself), and the network
-  policy the `pi-runner` slice carries.
+  `/var/lib/pi-agent/{runs,harness,.pi/agent}`, `/run/pi-agent/run.lock`, the `pi-seed`
+  unit that copies the harness from the pinned checkout (`battery/runs` is a symlink to
+  `../runs`, because a store path is read-only and `run.sh` writes beside itself) and copies
+  the catalog and settings into the run user's own `~/.pi/agent`, and the network policy the
+  `pi-runner` slice carries.
 - `nix.settings.trusted-users = ["nixos-pi-agent"]` and experimental features
   (`nix-command`, `flakes`).
 
@@ -140,8 +147,8 @@ rotate the key, which is in this repository's history.
   nothing to install and no verifier to run. Until 2026-12-06 this was an `iptables` chain plus a
   `pi-fence-check` verifier plus an `ERR` trap, and that cost three bugs — two found in review, one
   that failed a deploy — to enforce what one unit property states. The slice also pulls
-  `pi-harness-seed.service` (`Requires=` and `After=`), so nothing lands in it before the harness
-  exists.
+  `pi-seed.service` (`Requires=` and `After=`), so nothing lands in it before the harness and the
+  catalog exist.
 - **What the filter does not cover, and gate B1 measures.** It covers the unit, not the
   uid: a `sudo -u pi-runner` command started outside the slice reaches the whole LAN.
   It matches addresses, not ports: the gateway is reachable on every port, where the

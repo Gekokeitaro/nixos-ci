@@ -26,11 +26,10 @@ two different hosts, while n8n requires the runner image to match the main one.
 `pi-fence-check` verifier and the `ERR` trap are gone, after three bugs — two in review and one
 that stopped a deploy. Unproven until the probe runs on the host: that this LXC lets systemd attach
 the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the slice
-still reaches the LAN and that the gateway is open on every port rather than 20128 alone. Two bugs
-of the next step, found in the 2026-12-06 review, are still open: `pi-runner` has no `~/.pi/agent`,
-so `pi` starts with no catalog, and `ai-tests/battery/bin/pi-guard` looks for `$HOME/.local/bin/pi`
-and an overlay of `$HOME/.pi/agent`, both of which do not exist under that user (`GUARD_PI` plus a
-seeded agent directory before any guarded run). The
+still reaches the LAN and that the gateway is open on every port rather than 20128 alone. Two findings of the next step, from the same review: `pi-runner` had no `~/.pi/agent`, so `pi`
+started with no catalog — `pi-seed` now copies `models.json` and `settings.json` from the host's own
+config at boot — and `ai-tests/battery/bin/pi-guard` still reads `$HOME/.local/bin/pi`, so `pi-run`
+must export `GUARD_PI=/run/current-system/sw/bin/pi` (`hosts/nixos-pi-agent/AGENTS.md`). The
 procedure and the lines that decide it are in `../PLAN.md` (gate B1). One migration step sits in
 front of it: the host's kernel still holds the chain and the jump the deleted unit installed, and
 removing a unit removes neither, so the jump and the chain are deleted once, by hand, before the
