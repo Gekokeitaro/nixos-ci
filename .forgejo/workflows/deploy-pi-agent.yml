@@ -116,7 +116,8 @@ jobs:
 
           deny=$(systemctl show pi-runner.slice -p IPAddressDeny --value)
           allow=$(systemctl show pi-runner.slice -p IPAddressAllow --value)
-          if [ "$deny" != "any" ]; then
+          # systemd may report `any` or its normalized form `::/0 0.0.0.0/0`; both deny everything.
+          if [ "$deny" != "any" ] && ! { echo "$deny" | grep -q '0\.0\.0\.0/0' && echo "$deny" | grep -q '::/0'; }; then
             echo "pi-runner.slice has IPAddressDeny='$deny': a run would reach the LAN unfenced."
             exit 1
           fi
