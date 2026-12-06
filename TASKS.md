@@ -89,17 +89,18 @@ repo.
 
 Two findings of the 2026-12-06 review that are open, neither of them blocking gate A:
 
-- **sops: the secret lands before its directory exists? No.** With `useSops` on, the catalog is
-  rendered at `~/.pi/agent/models.json`, whose parent is created by `systemd.tmpfiles.rules` — a
-  service — while `sops-install-secrets` runs during activation, earlier. But it creates the parent
-  itself before symlinking (`symlinkSecretsAndTemplates` calls `MkdirAll` on `filepath.Dir(path)`,
-  read at the pinned rev `7c637af`), so the ordering is nobody's problem and the note that used to
-  sit here was wrong. What is left is the age key and the encrypted file.
-  **And there are two copies to move, not one:** `pi-seed` writes the plaintext catalog into
-  `pi-runner`'s home, so that path is a second home with the key. `piCodingAgent.useSops` is the only
-  switch: it turns the seed write off and makes `modules/pi-runner` declare the run user's secret from
-  the same `pi-agent/models.json` key and the same `sopsFile`, so the flip is one flag and there is no
-  state where one home is encrypted and the other is not.
+- **sops holds the key now, and the encrypted file still holds the old catalog.** The design landed
+  on 2026-12-06: `config/models.json` is public with `"apiKey": ""`, `secrets/pi-agent.yaml` is meant
+  to carry one flat value under `pi-api-key`, and `pi-catalog` (login user) plus `pi-seed` (run user)
+  render each home's `models.json` with the key spliced in. What is left is one edit and one rotation:
+  re-encrypt that file so it holds only `pi-api-key` — today it still carries the whole catalog under
+  `pi-agent/models.json`, which nothing reads any more — and rotate the OmniRoute key, because the old
+  one is in this repository's history and was printed to a terminal while the flip was being built.
+- **`pi-seed` replaces the harness under a live run.** It does `rm -rf`/`cp -r` over
+  `harness/battery`, which nothing noticed while the slice `requires`d the seed, because restarting
+  the seed killed the run first. Now the slice only `wants` it, so a harness-pin change during a
+  battery swaps the tree mid-run. Fix when it bites: seed into `battery.new` and rename, or run from
+  the store path and keep `harness/battery` as a reference copy.
 - **The seeded harness loses its revision.** The copy at `/var/lib/pi-agent/harness/battery`
   has no `.git`, and `run.sh` takes `HARNESS=$(git -C "$ROOT" rev-parse --short HEAD)` from
   it, so a run from the run host records `unknown` and nothing ties its rows back to the

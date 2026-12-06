@@ -16,7 +16,10 @@ in {
     # here would resolve next to the module and be wrong. Every host sets both.
     modelsPath = lib.mkOption {
       type = lib.types.path;
-      description = "Path to models.json copied to ~/.pi/agent/models.json";
+      description = ''
+        The catalog: providers and models, and no API key. `pi-catalog` renders it into
+        ~/.pi/agent/models.json at boot, splicing in the key it reads from sops.
+      '';
     };
 
     settingsPath = lib.mkOption {
@@ -30,22 +33,15 @@ in {
       description = "Extension files symlinked to ~/.pi/agent/extensions/";
     };
 
-    useSops = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Render `models.json` from a sops secret instead of symlinking the plaintext catalog. Off
-        while the host runs on the key written in `config/models.json`; turning it on is the last
-        step of moving that key out of Git, and it needs the age key and the encrypted file first.
-      '';
-    };
-
+    # The only secret this host has. It is not the catalog: a model list is edited whenever a model
+    # is added, and encrypting it would mean a sops round-trip for an edit that has nothing to do
+    # with the key. `pi-catalog` splices the two together at boot.
     sopsFile = lib.mkOption {
       type = lib.types.path;
       # Relative to this module, which sits one level below the host: the file belongs to the host,
       # not to the module's own directory.
       default = ../../secrets/pi-agent.yaml;
-      description = "The sops file whose `pi-agent/models.json` value is the catalog.";
+      description = "The sops file holding the `pi-api-key` value.";
     };
 
   };
@@ -75,24 +71,55 @@ in {
 
         "C+ ${agentDir}/settings.json 0644 ${user} users - ${cfg.settingsPath}"
       ]
-      # A symlink into the store, because the catalog is a build input rather than state. With
-      # `useSops` on, sops-nix writes the same path and this rule would fight it for ownership.
-      ++ lib.optionals (!cfg.useSops) [
-        "L+ ${agentDir}/models.json - - - - ${cfg.modelsPath}"
-      ]
       ++ lib.map (ext: "L+ ${agentDir}/extensions/${lib.baseNameOf ext} - - - - ${ext}") cfg.extensions;
 
-    # One secret, the whole file: `models.json` is a single JSON document, so splitting the key out
-    # would need a template per field and a second copy of the catalog to drift. sops writes it
-    # 0400 into the agent's directory, which is the only difference from the symlink above.
-    sops = lib.mkIf cfg.useSops {
-      secrets."pi-agent/models.json" = {
-        sopsFile = cfg.sopsFile;
-        path = "${agentDir}/models.json";
-        owner = user;
-        group = "users";
-        mode = "0400";
+    # There is no plaintext path for the key and no switch to turn one on: the catalog in this
+    # repository carries an empty `apiKey`, and this secret is the only copy that ever holds it.
+    sops.secrets.pi-api-key = {
+      key = "pi-api-key";
+      sopsFile = cfg.sopsFile;
+      path = "/run/secrets/pi-api-key";
+      mode = "0400";
+      # A rotation has to reach both homes: this one, and the run user's copy.
+      restartUnits = ["pi-catalog.service" "pi-seed.service"];
+    };
+
+    # Fails at evaluation rather than in activation: a host set up without the age key would
+    # otherwise abort a switch halfway, on a machine with no console and a half-written /etc.
+    assertions = [
+      {
+        assertion = config.sops.age.keyFile != null || config.sops.age.sshKeyPaths != [];
+        message = "piCodingAgent needs config.sops.age.keyFile or sshKeyPaths to read ${cfg.sopsFile}.";
+      }
+    ];
+
+    # Root renders it because root is who can read the secret, and the file it hands back is 0400 for
+    # the user who runs `pi`. Runs again when the catalog changes or the key is rotated.
+    systemd.services.pi-catalog = {
+      description = "Render ${agentDir}/models.json from the catalog and the sops key";
+      wantedBy = ["multi-user.target"];
+      after = ["systemd-tmpfiles-setup.service"];
+      restartTriggers = [cfg.modelsPath];
+      path = [pkgs.jq];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        # The rendered file carries the key; it is 0400 before it lands, not after.
+        UMask = "0077";
       };
+      script = ''
+        set -eu
+        key=${config.sops.secrets.pi-api-key.path}
+        [ -s "$key" ] || { echo "pi-catalog: $key is empty" >&2; exit 1; }
+        # Checked in the source and by name: assigning into a missing provider would create it and
+        # hide exactly the mistake that makes `pi` start with no provider.
+        jq -e '.providers["llama-swap"]' ${cfg.modelsPath} >/dev/null ||
+          { echo "pi-catalog: ${cfg.modelsPath} has no llama-swap provider" >&2; exit 1; }
+        jq --arg k "$(cat "$key")" '.providers["llama-swap"].apiKey = $k' ${cfg.modelsPath} \
+          > ${agentDir}/models.json.new
+        install -o ${user} -g users -m 0400 ${agentDir}/models.json.new ${agentDir}/models.json
+        rm -f ${agentDir}/models.json.new
+      '';
     };
 
     systemd.services.pi-agent-sync = {
