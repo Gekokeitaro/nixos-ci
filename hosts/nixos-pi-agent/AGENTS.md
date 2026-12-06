@@ -181,7 +181,7 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
 
 ```bash
 sudo pi-run --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" -t t07 -k 1
-sudo pi-run --model "<client id>" -t planner --guard 0 --run-id 2026-12-06-baseline
+sudo pi-run --model "<client id>" -t planner --guard 0
 ```
 
 Everything that is not `--run-id` or `--guard` goes to `battery/run.sh` unchanged. `pi-run`
@@ -194,9 +194,13 @@ Everything that is not `--run-id` or `--guard` goes to `battery/run.sh` unchange
    git records that file `100644` and the store serves it `0444`;
 4. takes `/run/pi-agent/run.lock` on **fd 9** and leaves it open for the whole battery, so a second
    run is refused with exit 2 instead of breaking `run.sh`'s own `flock`;
-5. writes `runs/<run_id>/meta.json` (`running` first, then `finished`/`died` with the exit code) and
-   tees the console to `runs/<run_id>/console.log`, and passes `PI_OUT`, `PI_HARNESS_REV` and
-   `GUARD` down to the battery.
+5. writes `meta/<stamp>/meta.json` (`running` first, then `finished`/`died` with the exit code) and
+   tees the console to `meta/<stamp>/console.log`, then passes `GUARD` down to the battery.
+
+The rows land wherever `run.sh` decides (`runs/<model>…`), not beside the meta: naming a run's folder
+needs a harness that can be told where to write, and that run id is decided with the pin bump, not
+before it. `meta.json` therefore records no `out`; its `harness_rev` and the console are how a run
+is identified today.
 
 Exit 2 means it did not start (lock held, no model, harness missing); the verdict of a run that did
 start is in its `res.tsv`, never in the exit code.

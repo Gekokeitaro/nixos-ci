@@ -56,9 +56,8 @@
     usage() {
       printf '%s\n' \
         "usage: sudo pi-run --model <client id> [run.sh flags…]" \
-        "       sudo pi-run --model <id> -t t07 -k 1 --guard 1 --run-id 2026-12-06T20-00-00" \
+        "       sudo pi-run --model <id> -t t07 -k 1 --guard 0" \
         "" \
-        "  --run-id ID   the folder under $root/runs (default: a UTC timestamp)" \
         "  --guard 0|1   GUARD=1 runs the battery inside bwrap (default: 1)" \
         "  anything else is passed to battery/run.sh unchanged (bash run.sh -h)" \
         "" \
@@ -91,13 +90,11 @@
     export PATH=${runPath}
     export HOME=$root
 
-    run_id=
     guard=1
     args=()
     while [ $# -gt 0 ]; do
       case "$1" in
         -h|--help) usage; exit 0;;
-        --run-id) run_id="''${2:-}"; shift 2;;
         --guard) guard="''${2:-}"; shift 2;;
         *) args+=("$1"); shift;;
       esac
@@ -129,25 +126,25 @@
     exec 9>"$lock" || die "cannot open $lock"
     flock -n 9 || die "another battery holds $lock"
 
-    if [ -z "$run_id" ]; then
-      base=$(date -u +%Y%m%dT%H%M%SZ)
-      run_id=$base
-      n=1
-      while [ -e "$root/runs/$run_id" ]; do
-        n=$((n + 1))
-        run_id="$base-$n"
-      done
-    fi
-    out=$root/runs/$run_id
-    mkdir -p "$out"
-    console=$out/console.log
+    # Where this wrapper's own record goes. The rows land in the folder `run.sh` computes for itself
+    # (`runs/<model>…`), and putting the meta beside them needs a `run.sh` that can be told where to
+    # write — that is the run id, decided with the harness pin, not here. Until then the record is
+    # keyed by the instant the run started and claims no `out`.
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    meta_dir=$root/meta/$stamp
+    n=1
+    while [ -e "$meta_dir" ]; do
+      n=$((n + 1))
+      meta_dir=$root/meta/$stamp-$n
+    done
+    mkdir -p "$meta_dir"
+    console=$meta_dir/console.log
     started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
     # Written twice, atomically: `running` before the battery starts, so a run killed by a reboot is
     # still identifiable, and the final state after it. A reader never sees half a file.
     write_meta() {
       jq -n \
-        --arg run_id "$run_id" \
         --arg state "$1" \
         --arg model "$model" \
         --arg guard "$guard" \
@@ -155,11 +152,10 @@
         --arg started "$started" \
         --arg ended "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         --arg code "''${2:-}" \
-        --arg out "$out" \
+        --arg meta_dir "$meta_dir" \
         --arg console "$console" \
         --argjson argv "$(printf '%s\n' "''${args[@]}" | jq -R . | jq -s .)" \
         '{
-          run_id: $run_id,
           state: $state,
           model: $model,
           guard: ($guard | tonumber),
@@ -167,28 +163,26 @@
           started_at: $started,
           ended_at: $ended,
           exit_code: (if $code == "" then null else ($code | tonumber) end),
-          out: $out,
+          meta_dir: $meta_dir,
           console: $console,
           argv: $argv
-        }' >"$out/.meta.json"
-      mv "$out/.meta.json" "$out/meta.json"
+        }' >"$meta_dir/.meta.json"
+      mv "$meta_dir/.meta.json" "$meta_dir/meta.json"
     }
 
-    export PI_OUT=$out
-    export PI_RUN_ID=$run_id
-    printf 'pi-run: %s\n  out     %s\n  model   %s\n  guard   %s\n  harness %s\n' \
-      "$run_id" "$out" "$model" "$guard" ${cfg.harnessRev} | tee "$console"
+    printf 'pi-run: %s\n  meta    %s\n  model   %s\n  guard   %s\n  harness %s\n' \
+      "$stamp" "$meta_dir" "$model" "$guard" ${cfg.harnessRev} | tee "$console"
 
     write_meta running ""
     set +e
-    # `GUARD` is run.sh's own switch; `PI_OUT` is where it must write, so the rows land beside the
-    # meta that explains them. `PI_HARNESS_REV` is what it records instead of a `git` it cannot see.
+    # `GUARD` is run.sh's own switch. The harness it came from is in `meta.json` above and in
+    # `harness/REVISION` beside it, because the seeded tree has no `.git` to ask.
     GUARD=$guard bash "$harness/battery/run.sh" "''${args[@]}" 2>&1 | tee -a "$console"
     rc=''${PIPESTATUS[0]}
     set -e
 
     write_meta "$([ "$rc" -eq 0 ] && printf finished || printf died)" "$rc"
-    printf 'pi-run: exit %s (%s)\n' "$rc" "$out" | tee -a "$console"
+    printf 'pi-run: exit %s (%s)\n' "$rc" "$meta_dir" | tee -a "$console"
     exit "$rc"
   '';
 in {
@@ -251,6 +245,8 @@ in {
     systemd.tmpfiles.rules = [
       "d ${root} 0750 pi-runner pi-runner -"
       "d ${root}/runs 0750 pi-runner pi-runner -"
+      # `pi-run`'s own record of each run: one folder per start, holding `meta.json` and the console.
+      "d ${root}/meta 0750 pi-runner pi-runner -"
       "d ${root}/harness 0750 pi-runner pi-runner -"
       # /run, so a reboot drops a stale holder with everything else. `f` writes it 0644: the lock
       # has to be openable by whoever takes it, and the file carries no state of its own.

@@ -290,12 +290,14 @@ sudo -u pi-runner flock -n /run/pi-agent/run.lock true  # is a battery in flight
 the lock, writes the meta and then runs the battery:</p>
 
 <pre><code>sudo pi-run --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" -t t07 -k 1
-#   → /var/lib/pi-agent/runs/&lt;run_id&gt;/meta.json
-#   → /var/lib/pi-agent/runs/&lt;run_id&gt;/console.log
+#   → /var/lib/pi-agent/meta/&lt;stamp&gt;/meta.json
+#   → /var/lib/pi-agent/meta/&lt;stamp&gt;/console.log
+#   the rows go where run.sh puts them: /var/lib/pi-agent/runs/&lt;model&gt;…
 #   exit 2 = did not start; the verdict lives in res.tsv</code></pre>
 
-<p><code>--run-id</code> names the folder (default: a UTC timestamp) and <code>--guard 0|1</code>
-chooses guarded (default) or not; everything else goes to <code>run.sh</code> unchanged.</p>
+<p><code>--guard 0|1</code> chooses guarded (default) or not; everything else goes to
+<code>run.sh</code> unchanged. The meta sits apart from the rows until the run id lands with the
+harness pin — naming a run's folder needs a harness that can be told where to write.</p>
 
 <p>What the slice gives, and what it does not:</p>
 
@@ -466,8 +468,8 @@ the catalog.</p>
   <tbody>
     <tr><td><code>pi-run</code></td>
     <td>Landed: launcher plus run in one file, fd-9 lock, <code>meta.json</code> with the pinned
-    revision, explicit <code>PATH</code>, harness pre-check. What it still lacks is a transport —
-    today a human runs it with <code>sudo</code>.</td></tr>
+    revision, explicit <code>PATH</code>, harness pre-check. It still lacks a transport (a human runs
+    it today) and the run id that would put the meta beside the rows.</td></tr>
     <tr><td><code>piapi</code></td>
     <td>Planned on 8094 (<code>POST /runs</code>, polled <code>GET</code>), with <code>pi-run</code>
     as its only executor. Not written: gate A2 picks how a run is transported first.</td></tr>

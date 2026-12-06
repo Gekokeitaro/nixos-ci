@@ -14,8 +14,9 @@ the directories, the harness copy, the `pi-runner` slice that fences a run, and 
 launcher that re-execs itself into the slice, takes the fd-9 lock, writes `meta.json` with the
 pinned revision, sets `PATH` and checks the seeded harness. What is still missing is `piapi`, the
 transport that gate A2 picks, and a pin bump that carries `PI_OUT`/`PI_HARNESS_REV` into the seeded
-`run.sh` — without it a run's rows land in `runs/<slug>` while its `meta.json` sits in
-`runs/<run_id>`. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
+`run.sh`. The run id goes in that same commit, because putting the meta beside the rows needs a
+harness that can be told where to write; until then `pi-run` keeps its record under
+`meta/<stamp>/` and names no `out`. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
 defects found while reading
 for it: `N8N_RUNNERS_TASK_BROKER_URI` still points at `5678` (item 2), and
 `hosts/nixos-n8n-runner/secrets/auth-env.yaml` decrypts to a YAML line
