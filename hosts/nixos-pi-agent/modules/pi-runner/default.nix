@@ -4,6 +4,13 @@
 # yet: gate A2 of session 10 decides how a run is launched before its argv is written. What is here
 # does not depend on that choice — the uid, the directories, the harness and catalog copies, and the
 # network policy the slice carries.
+#
+# That unit owes two binaries on its `path`, and neither arrives by default: `pi`, which the guard
+# looks up from `PATH` when `GUARD_PI` is unset, and `nodejs`, because `run.sh` exits 2 with "cannot
+# find node" unless `NODE`, `NODE_BIN` or node on `PATH` gives it one. A unit gets systemd's
+# `defaultPath` — coreutils, findutils, grep, sed, systemd — and `evaluate.sh`'s fallback is the login
+# user's `~/.local/share/pi-node`, which `pi-runner` does not have. `NODE_BIN=` in the unit is the
+# alternative to putting node on `path`; either way `pi` still has to be reachable.
 {
   config,
   lib,
