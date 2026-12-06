@@ -208,7 +208,17 @@
     done
     mkdir -p "$meta_dir"
     console=$meta_dir/console.log
-    started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    started_epoch=$(date -u +%s)
+    started=$(date -u -d "@$started_epoch" +%Y-%m-%dT%H:%M:%SZ)
+    # Two ways this run can end against the cap, and only one of them can be recorded after the
+    # fact: `timeout(1)` returns 124 and is written below; the unit's own `RuntimeMaxSec` kills this
+    # shell with the rest of the cgroup, so nothing after the battery runs and the meta is left
+    # saying `running`. This deadline is what tells a reader which of the two happened — and an
+    # `exit_code` of 143 is never read as a cap, because a signal is a signal.
+    max_runtime_until=
+    if [ -n "$max_runtime" ]; then
+      max_runtime_until=$(date -u -d "@$((started_epoch + max_runtime))" +%Y-%m-%dT%H:%M:%SZ)
+    fi
 
     # Written twice, atomically: `running` before the battery starts, so a run killed by a reboot is
     # still identifiable, and the final state after it. A reader never sees half a file.
@@ -224,6 +234,8 @@
         --arg meta_dir "$meta_dir" \
         --arg console "$console" \
         --arg max_runtime "$max_runtime" \
+        --arg max_runtime_until "$max_runtime_until" \
+        --argjson elapsed "$(( $(date -u +%s) - started_epoch ))" \
         --arg unit "$unit" \
         --arg cgroup "$cgroup" \
         --argjson argv "$(printf '%s\n' "''${args[@]}" | jq -R . | jq -s .)" \
@@ -236,6 +248,8 @@
           ended_at: $ended,
           exit_code: (if $code == "" then null else ($code | tonumber) end),
           max_runtime: (if $max_runtime == "" then null else ($max_runtime | tonumber) end),
+          max_runtime_until: (if $max_runtime_until == "" then null else $max_runtime_until end),
+          elapsed_s: $elapsed,
           unit: (if $unit == "" then null else $unit end),
           cgroup: (if $cgroup == "" then null else $cgroup end),
           max_runtime_hit: ($code == "124"),
@@ -246,8 +260,9 @@
       mv "$meta_dir/.meta.json" "$meta_dir/meta.json"
     }
 
-    printf 'pi-run: %s\n  meta    %s\n  model   %s\n  guard   %s\n  harness %s\n  stop    systemctl stop %s\n' \
-      "$stamp" "$meta_dir" "$model" "$guard" ${cfg.harnessRev} "''${unit:-none}" | tee "$console"
+    printf 'pi-run: %s\n  meta    %s\n  model   %s\n  guard   %s\n  harness %s\n  cap     %s\n  stop    systemctl stop %s\n' \
+      "$stamp" "$meta_dir" "$model" "$guard" ${cfg.harnessRev} \
+      "''${max_runtime_until:-none}" "''${unit:-none}" | tee "$console"
 
     write_meta running ""
     set +e

@@ -217,7 +217,11 @@ per-test ceiling (900 s by default) and not this. `pi-run`
    tees the console to `meta/<stamp>/console.log`, then passes `GUARD` down to the battery. With
    `--max-runtime` it wraps the battery in `timeout(1)` and sets the unit's `RuntimeMaxSec` a minute
    above it, so the inner kill normally wins and the row still closes; `meta.json` records
-   `max_runtime` and `max_runtime_hit`, the latter from exit 124. It also records `unit` and `cgroup`, so a
+   `max_runtime` and `max_runtime_hit`, the latter from exit 124 only. `max_runtime_until` says when
+   the cap was due, and it is the only field that explains a meta left at `running`: the unit's
+   backstop kills this shell with the rest of the cgroup, so nothing is written after the battery and
+   an `exit_code` of `143` is a battery that exited on a signal, never a cap. `elapsed_s` is there to
+   make that reading arithmetic instead of a guess. It also records `unit` and `cgroup`, so a
    run started without a cap can be stopped from its own record — `systemctl stop <unit in meta.json>`
    — instead of hunting the name in `systemctl list-units`.
 
