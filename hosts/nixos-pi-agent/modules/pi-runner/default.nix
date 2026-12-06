@@ -174,8 +174,11 @@
     # the check here would hand the battery a `pi` with no provider, which fails later as a model.
     [ -r "$catalog" ] ||
       die "cannot read $catalog: the seed did not render it; sudo systemctl restart pi-seed"
-    jq -e --arg m "$model" '[.providers[]?.models[]?.id] | any(. == $m)' "$catalog" >/dev/null ||
-      die "no '$model' in $catalog; ids: $(jq -r '[.providers[]?.models[]?.id] | join(" | ")' "$catalog")"
+    # `pi` also accepts `<id>:<role>`, and the suffix is not an id to look up — the variant inherits
+    # the window of the entry it names. Matched on the id half so a role run is not refused.
+    model_id="''${model%%:*}"
+    jq -e --arg m "$model_id" '[.providers[]?.models[]?.id] | any(. == $m)' "$catalog" >/dev/null ||
+      die "no '$model_id' in $catalog; ids: $(jq -r '[.providers[]?.models[]?.id] | join(" | ")' "$catalog")"
 
     # The pre-check owed by this unit instead of by the slice: a missing harness must fail this run
     # loudly. `run.sh` is invoked through bash, so it needs no executable bit — `pi-guard` does.
@@ -366,9 +369,12 @@ in {
         # git records these 100644 and the store serves them 0444, so the copy arrives without the
         # executable bit `GUARD=1` needs on `bin/pi-guard`. Set here, once, instead of in every
         # caller that has to remember it.
-        # `find … -exec` rather than a glob: a pin whose `bin/` is empty must not fail the seed (and
-        # with it the boot) over a directory that has nothing to mark.
-        find ${harness}/battery/bin -maxdepth 1 -type f -exec chmod +x {} +
+        # `find … -exec` rather than a glob, and guarded, because a pin whose `bin/` is empty *or
+        # missing* must not fail the seed — and with it the boot — over a directory that has nothing
+        # to mark. `pi-run` is what refuses a harness without `bin/pi-guard`, with a message.
+        if [ -d ${harness}/battery/bin ]; then
+          find ${harness}/battery/bin -maxdepth 1 -type f -exec chmod +x {} +
+        fi
         # Beside run.sh, because that is where it looks: `ROOT` is `battery/`, so a copy one level up
         # would be read by nobody and every row would still say `unknown`.
         printf '%s\n' ${cfg.harnessRev} >${harness}/battery/REVISION
