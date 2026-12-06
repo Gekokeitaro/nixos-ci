@@ -99,6 +99,9 @@ in {
         RemainAfterExit = true;
       };
       script = ''
+        # SETTINGS is the declaration in this repository, not the copy in the home: `pi-agent-sync`
+        # writes that copy and nothing orders it before this unit, so reading it here would make the
+        # check depend on which of the two ran first. The two files are the same content.
         exec ${config.piCatalog.render}/bin/pi-render-catalog \
           ${cfg.modelsPath} ${cfg.settingsPath} ${user} users ${agentDir}/models.json
       '';

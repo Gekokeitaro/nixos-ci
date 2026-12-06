@@ -106,7 +106,10 @@ in {
         install -o pi-runner -g pi-runner -m 0644 ${cfg.settingsPath} ${agentDir}/settings.json
 
         # The catalog is public here and the key is not, so the run user's copy is rendered with the
-        # same script the login user's is: same checks, another owner and another home.
+        # same script the login user's is: same checks, another owner and another home. SETTINGS is
+        # the copy just written, not the source, because this is the file `pi` will read as
+        # `pi-runner`: a wrong `settingsPath`, or a copy that did not land, must fail here instead of
+        # passing on the strength of a repository file the run never sees.
         ${config.piCatalog.render}/bin/pi-render-catalog \
           ${cfg.modelsPath} ${agentDir}/settings.json pi-runner pi-runner ${agentDir}/models.json
       '';
