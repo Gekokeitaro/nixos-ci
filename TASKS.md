@@ -46,6 +46,30 @@ The three bugs that ended the `iptables` fence, all closed, so nothing of it is 
    a fail-closed path turns a test bug into an outage — which is the property of the unit that
    replaced it: there is no test left to be wrong.
 
+**Decisions still open around `pi-run` (2026-12-06).** Short on purpose; each names what decides it.
+The fence question itself is closed — the `iptables` apparatus is gone in favour of the unit
+property — and it reopens only as "which other mechanism", never as "the chain again", if gate B1
+finds that this container does not let systemd attach the filter.
+
+1. **Where `pi-run` and `piapi` live:** in `ai-tests`, pinned and copied by `nixos-ci` because a run
+   quotes the revision it executed (recommended), or vendored under
+   `hosts/nixos-pi-agent/packages/` with a second copy of the harness and its own hash.
+2. **Whether `piapi` exists at all:** gate A2's rung decides. If rung 3 (`systemd-run` + `systemctl`
+   + `journalctl`) already gives state, cancel and log, `piapi` shrinks to a shim and no service is
+   written for it.
+3. **Whether an unguarded row passes gate A2:** a `__U` folder can never be a baseline, but A2
+   measures transport. Recommended: yes for the gate and recorded as one, never quoted as a
+   baseline, so a `bwrap` this LXC refuses does not block the rung.
+4. **The sops shape:** one secret holding the whole `models.json` (what the module does now), or a
+   template that encrypts only the key and leaves the catalog readable in Git. Whoever finishes sops
+   picks; the code follows in one line.
+5. **`activationScripts` or `/run/secrets`:** the secret can land before `tmpfiles` creates its
+   parent. The first is one line, the second survives a wiped volume.
+6. **Enumerate the role variants or keep the invariant:** 24 entries in `models.json` against a rule
+   that the first entry is every variant's template. Recommended: the invariant, plus a build check
+   that fails when `models[0].contextWindow` widens past 65536 — the one option that stops being
+   silent.
+
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
 token outside the cage, and the human merges behind `pi:approved` while any agent may raise
