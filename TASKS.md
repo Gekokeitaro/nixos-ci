@@ -7,10 +7,10 @@ moves to the file that owns it.
 
 **The pi run host and the n8n nodes (planned 2026-12-06).** The order is session 10 of
 `../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage` and `pi-run`, the `piapi`
-unit and its port, the uid-scoped network rule and the `ai-tests` pin. What the tree is missing:
-`hosts/nixos-pi-agent/modules/` now holds `pi-coding-agent/` and `pi-runner/` — the uid, the
-directories, the harness copy and the uid fence — while `pi-cage` and `pi-run` are still only
-promised by `GUIDE.md`, `GLOSSARY.md` and the host's `AGENTS.md`: gate A2 picks the rung before
+unit and its port, the network policy on the run unit and the `ai-tests` pin. What the tree is missing:
+`hosts/nixos-pi-agent/modules/` now holds `pi-coding-agent/` and `pi-runner/` — the uid,
+the directories, the harness copy and the `pi-battery@` unit that fences a run — while `pi-cage` and
+`pi-run` are still only promised by `GUIDE.md`, `GLOSSARY.md` and the host's `AGENTS.md`: gate A2 picks the rung before
 their argv exists. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
 defects found while reading
 for it: `N8N_RUNNERS_TASK_BROKER_URI` still points at `5678` (item 2), and
@@ -20,18 +20,18 @@ for it: `N8N_RUNNERS_TASK_BROKER_URI` still points at `5678` (item 2), and
 runners have no token from either side until both are fixed. Both OCI images are `:stable` on
 two different hosts, while n8n requires the runner image to match the main one.
 
-**Blocking gate A:** the host only authorized the PopOS, `nixos-ci` and `n8n` keys, so a login from
-the dev host was refused (`Permission denied (publickey)`) even with 22 open. The dev host's key
-(`pablo.bugarin.camara@gmail.com`) is now in `configuration.nix`; the host has to be re-applied
-before `ssh nixos-pi-agent@192.168.18.24 'pi --version'` can be the gate's first line. Nothing else
-in the chain is blocked: `ai-tests` is public over HTTPS, so the harness pin resolves.
+**Gate B1 is unmeasured, and the sandbox now rests on it (2026-12-06).** The network policy is
+`IPAddressDeny=any` plus three allows on the `pi-battery@` unit; the `iptables` chain, the
+`pi-fence-check` verifier and the `ERR` trap are gone, after three bugs — two in review and one
+that stopped a deploy. Unproven until the probe runs on the host: that this LXC lets systemd attach
+the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the unit
+still reaches the LAN and that the gateway is open on every port rather than 20128 alone. The
+procedure and the lines that decide it are in `../PLAN.md` (gate B1).
 
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
 token outside the cage, and the human merges behind `pi:approved` while any agent may raise
-`pi:needs-human`. Open for this repo: `pi-land`'s token file and `/var/lib/pi-agent/work/`, the
-`pkgs.fetchgit` hash the harness pin still owes (`pkgs.lib.fakeHash` until it is read on a machine
-with `nix`, so this host does not build until then), and
+`pi:needs-human`. Open for this repo: `pi-land`'s token file and `/var/lib/pi-agent/work/`, and
 the Forgejo side of the loop — which package the container runs (`n8n-nodes-forgejo` 0.2.0 has
 **no** trigger node, so the receiver is n8n's `Webhook` node and the subscription must carry
 `issue_label`/`pull_request_label`), plus the `needs-human`/`approved` label pair on each target

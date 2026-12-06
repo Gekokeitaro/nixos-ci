@@ -21,8 +21,8 @@ argv exists.
 
 The agent connects outbound to OmniRoute at the endpoint listed in
 [INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid may reach
-that one destination and nothing else, loopback aside; the rule is
-the `pi-runner-net` unit, not the input firewall.
+that one address and loopback, nothing else; the
+policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-battery@` unit, not the input firewall.
 
 ## Dependencies
 
@@ -35,9 +35,9 @@ the `pi-runner-net` unit, not the input firewall.
   real; without it on `PATH` the lock is skipped in silence.
 - `bubblewrap` — `bwrap`, which is what `GUARD=1` runs. Without it a run can only be
   `GUARD=0`, and a `__U` folder is a debug artefact, never a baseline.
-- `ai-tests` pinned by revision in `configuration.nix` (`builtins.fetchGit`, no
-  hash): `battery/` from that checkout is the harness the runs execute, and the
-  revision a run used is what its `meta.json` quotes.
+- `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`):
+  `battery/` from that checkout is the harness the runs execute, and the revision a
+  run used is what its `meta.json` quotes.
 - `config/models.json` — provider and model catalog.
 - `config/settings.json` — runtime defaults and npm packages.
 
@@ -106,8 +106,8 @@ rotate the key, which is in this repository's history.
 - `piRunner.enable = true`: the `pi-runner` system account (no shell, no key),
   `/var/lib/pi-agent/{runs,harness}`, `/run/pi-agent/run.lock`, the harness
   seed from the pinned checkout (`battery/runs` is a symlink to `../runs`, because
-  a store path is read-only and `run.sh` writes beside itself), and the uid fence
-  `pi-runner-net`.
+  a store path is read-only and `run.sh` writes beside itself), and the network
+  policy the `pi-battery@` unit carries.
 - `nix.settings.trusted-users = ["nixos-pi-agent"]` and experimental features
   (`nix-command`, `flakes`).
 
@@ -119,24 +119,25 @@ rotate the key, which is in this repository's history.
 - The agent depends on OmniRoute at `192.168.18.28:20128` in [INFRA.md](../../INFRA.md); if it moves, update
   `config/models.json`.
 - The API key is plaintext in `models.json`; the sops path is prepared and off.
-- The `ai-tests` pin still owes its hash: `configuration.nix` carries
-  `pkgs.lib.fakeHash` until it is read on a machine with `nix`, so this host does
-  not build yet. The commands are under "Update the harness pin" below.
-- The uid fence is checked structurally at boot (`pi-fence-check`) and by effect only at
-  gate B2: as `pi-runner`, `192.168.18.28:20128` must answer and no other destination
-  may. It **fails closed**, and that is a rule, not a hope: the reject is installed
-  before the jump that applies it, an `ERR` trap reduces the chain to that single
-  reject when any step fails, and the verifier runs with that trap still armed — a
-  fence that does not install or does not verify leaves the uid with no network at
-  all, instead of the LAN. Read it in one line with `pi-fence-check`, or as the
-  `pi-runner-net` unit.
-- Every unit that starts a battery must carry `Requires=pi-runner-net.service`,
-  `After=pi-runner-net.service`, `ExecStartPre=pi-fence-check` **and** the cgroup belt
-  `IPAddressDeny=any` with `IPAddressAllow=192.168.18.28`. The first three stop the unit
-  when the fence fails, so the host has no service rather than an open network; the last
-  two hold even when `iptables` cannot install anything at all, because they are kernel
-  cgroup filters and need no firewall. A transient `systemd-run` run (rung 3) takes the
-  same two as `-p`.
+- **The `pi-battery@` contract is provisional.** The unit runs
+  `/run/pi-agent/run-<label>.sh` as `pi-runner`; the caller writes that script and owns
+  the argv. `pi-run` will start the same unit with `systemctl start --no-block`, so the
+  network policy does not move when the wrapper lands.
+- **The network fence is a cgroup filter in the unit that runs the battery**, not a rule in
+  netfilter. `pi-battery@` carries `IPAddressDeny=any` and
+  `IPAddressAllow=127.0.0.0/8 ::1/128 192.168.18.28`; the kernel applies it to every
+  process in the unit, `bwrap` included, and there is nothing to install and no verifier
+  to run. Until 2026-12-06 this was an `iptables` chain plus a `pi-fence-check` verifier
+  plus an `ERR` trap, and that cost three bugs — two found in review, one that failed a
+  deploy — to enforce what one service property states.
+- **What the filter does not cover, and gate B1 measures.** It covers the unit, not the
+  uid: a `sudo -u pi-runner` command started outside `pi-battery@` reaches the whole LAN.
+  It matches addresses, not ports: the gateway is reachable on every port, where the
+  chain allowed `tcp/20128` alone. And it exists only if this container lets systemd
+  attach a BPF program — a unit that fails with `Failed to set up cgroup network filters`
+  has no fence at all. The probe is in `../../PLAN.md` (gate B1).
+- Any new unit that runs a battery copies those two properties; nothing stops a unit that
+  forgets them, which is why a run has one entry point.
 - The automatic deployment workflow only covers `nixos-llamaswap-rocm`; this
   host is applied manually.
 
