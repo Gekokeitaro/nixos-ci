@@ -7,23 +7,34 @@ moves to the file that owns it.
 
 **The pi run host and the n8n nodes (planned 2026-12-06).** The order is session 10 of
 `../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage` and `pi-run`, the `piapi`
-unit and its port, the network policy on the run unit and the `ai-tests` pin. What the tree is
-missing:
-`hosts/nixos-pi-agent/modules/` now holds `pi-coding-agent/` and `pi-runner/` — the uid,
-the directories, the harness copy, the `pi-runner` slice that fences a run, and **`pi-run`**: the
-launcher that re-execs itself into the slice, takes the fd-9 lock, writes `meta.json` with the
-pinned revision, sets `PATH` and checks the seeded harness. What is still missing is `piapi`, the
-transport that gate A2 picks, and a pin bump that carries `PI_OUT`/`PI_HARNESS_REV` into the seeded
-`run.sh`. The run id goes in that same commit, because putting the meta beside the rows needs a
-harness that can be told where to write; until then `pi-run` keeps its record under
-`meta/<stamp>/` and names no `out`. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
-defects found while reading
-for it: `N8N_RUNNERS_TASK_BROKER_URI` still points at `5678` (item 2), and
-`hosts/nixos-n8n-runner/secrets/auth-env.yaml` decrypts to a YAML line
-(`n8n_runner_auth_token: …`) fed to `environmentFiles`, which needs `KEY=value` and the name
-`N8N_RUNNERS_AUTH_TOKEN` — the runner image does not accept a `_FILE` suffix either, so the
-runners have no token from either side until both are fixed. Both OCI images are `:stable` on
-two different hosts, while n8n requires the runner image to match the main one.
+unit and its port, the network policy on the run unit and the `ai-tests` pin.
+`hosts/nixos-pi-agent/modules/` holds `pi-coding-agent/`, `pi-runner/` and `coreapi/`, and the
+host runs `system-19-link` (`32s0ra6iqld6hzibs9xzxxsximybl64q-…`, switched 2026-12-06 18:30):
+`pi` `1.5.2`, `pi-run`, `pi-cage` (`pi-cage pi --version` as `pi-runner` → `1.5.2`), `pi-seed`
+(`active` — the `util-linux`/`flock` fix holds), `pi-catalog`, `pi-agent-sync`, the sops key at
+`/var/lib/sops/age/keys.txt`, `pi-runner.slice` (`IPAddressDeny=0.0.0.0/0 ::/0`, normalized
+`any`; `IPAddressAllow=192.168.18.28/32 ::1/128 127.0.0.0/8`), `coreapi` `active` on 8097
+(`/var/lib/coreapi/token` 0400, written by hand) and `PI-RUNNER-OUT` absent from `iptables -S`
+are all live. The seeded harness carries `REVISION`
+`a6b8135f79e790dbe1ddc9a5498988c695a8299f` — fetchgit SRI and `pnpmDeps` both real — and the
+first real `pi-run` (`t07`, k=1, `__G`, harness `a6b8135`) plus a real `POST /runs` to coreapi
+that ended `done` in 76 s with a parsed `result` prove the whole path except the n8n side
+itself. Gate A (`pi --version` over SSH) passes from the dev host.
+
+What is still missing or open:
+- **The gates and `piapi`.** Gate B1 (the slice's BPF filter, below), Gate A2 rungs 1–3 and
+  Gates B2/B3 are unmeasured; `piapi` exists only if gate A2's rung 3 does not already give
+  state, cancel and log. The first full CORE `k=3` through this stack is still owed.
+- **The n8n side is user-owned:** the credential and the workflows for both run APIs —
+  `coreapi`'s are `../ai-tests/TASKS.md` items 11–12, benchapi's are
+  `../llama-bench-runner/TASKS.md` items 9–10 — and whether benchapi's 8098 opens to `.24`
+  (`-benchapi-url` is unset on `coreapi` while that reachability is an open decision).
+- **Two n8n defects found while reading for it:** `N8N_RUNNERS_TASK_BROKER_URI` still points at
+  `5678` (item 2), and `hosts/nixos-n8n-runner/secrets/auth-env.yaml` decrypts to a YAML line
+  (`n8n_runner_auth_token: …`) fed to `environmentFiles`, which needs `KEY=value` and the name
+  `N8N_RUNNERS_AUTH_TOKEN` — the runner image does not accept a `_FILE` suffix either, so the
+  runners have no token from either side until both are fixed. Both OCI images are `:stable` on
+  two different hosts, while n8n requires the runner image to match the main one.
 
 **Gate B1 is unmeasured, and the sandbox now rests on it (2026-12-06).** The network policy is
 `IPAddressDeny=any` on `pi-runner.slice`; the `iptables` chain, the
@@ -35,14 +46,11 @@ Two findings of the next step, from the same review: `pi-runner` had no `~/.pi/a
 started with no catalog — `pi-seed` now copies `models.json` and `settings.json` from the host's own
 config at boot — and `ai-tests/battery/bin/pi-guard` read `$HOME/.local/bin/pi`, which since 2026-12-06 is
 `GUARD_PI` → `pi` on `PATH` → that default. `pi-run` now exports a `PATH` that reaches both `pi`
-and `node`, so that half is closed. **The guard fix is `ai-tests`
-`c7caf0d`, while this host pins `96e435f`**, so the seed still copies the old guard: advancing
-`aiTests.rev` — and its SRI, on a machine with `nix` — comes before the first guarded run, or that
-run fails exactly as it did yesterday. The
-procedure and the lines that decide it are in `../PLAN.md` (gate B1). One migration step sits in
-front of it: the host's kernel still holds the chain and the jump the deleted unit installed, and
-removing a unit removes neither, so the jump and the chain are deleted once, by hand, before the
-probe reads anything (`-D` on `OUTPUT`, then `-F` and `-X` on the chain).
+and `node`, so that half is closed — and it is proven: the first real `pi-run` ran `t07` with
+`--guard 1` on harness `a6b8135`, a pin that already carries the `c7caf0d` guard fix. The
+procedure and the lines that decide it are in `../PLAN.md` (gate B1). `iptables -S` on the
+switched host already shows no leftover `PI-RUNNER-OUT` chain or jump rule, so no manual rule
+cleanup is needed before the probe.
 
 The three bugs that ended the `iptables` fence, all closed, so nothing of it is left to repair:
 
@@ -82,16 +90,17 @@ finds that this container does not let systemd attach the filter.
    that fails when `models[0].contextWindow` widens past 65536 — the one option that stops being
    silent.
 
-**What stands between `pi-run` and a first real run (2026-12-06), in order.** Two things left, and
-the first one decides whether the second measures anything.
+**What stands between `pi-run` and the remaining gates (2026-12-06), in order.** Gate A
+(`pi --version` over SSH), the pi-seed flock fix, the harness pin (`a6b8135`, both hashes real),
+`pi-cage`, `coreapi` and the first real run are all done and verified on `system-19-link`.
+Remaining:
 
-1. **The pin.** `ai-tests` holds `bec574f` locally; its `PI_OUT` and `REVISION` lines are opt-in and
-   inert until `aiTests.rev` and its SRI move together, and prefetching needs a machine with `nix`.
-   The run id — meta beside the rows — lands in that same commit, because it needs a `run.sh` that
-   can be told where to write.
-2. **Gate B1**, with the leftover `PI-RUNNER-OUT` jump deleted first: while it exists, a closed
-   `pi-runner` reads as the cgroup filter failing. The probe, including the four non-network lines
-   the wrapper's assumptions rest on, is in `../PLAN.md` (gate B1).
+1. **Gate B1** — the slice BPF probe plus the four wrapper probes in `../PLAN.md`: does this
+   container let systemd attach the cgroup filter at all, and do the `sudo -u pi-runner`
+   assumptions hold.
+2. **Gate A2 rungs 1–3, then Gates B2/B3**, and the `piapi` decision that rung 3 settles.
+3. **The n8n side** — credential and workflows (user-owned), the two runner defects above, and
+   the benchapi 8098 reachability decision for `-benchapi-url`.
 
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
@@ -102,15 +111,12 @@ the Forgejo side of the loop — which package the container runs (`n8n-nodes-fo
 `issue_label`/`pull_request_label`), plus the `needs-human`/`approved` label pair on each target
 repo.
 
-Two findings of the 2026-12-06 review that are open, neither of them blocking gate A:
+One finding of the 2026-12-06 review remains open, not blocking gate A:
 
-- **sops holds the key now, and the encrypted file still holds the old catalog.** The design landed
-  on 2026-12-06: `config/models.json` is public with `"apiKey": ""`, `secrets/pi-agent.yaml` is meant
-  to carry one flat value under `pi-api-key`, and `pi-catalog` (login user) plus `pi-seed` (run user)
-  render each home's `models.json` with the key spliced in. What is left is one edit and one rotation:
-  re-encrypt that file so it holds only `pi-api-key` — today it still carries the whole catalog under
-  `pi-agent/models.json`, which nothing reads any more — and rotate the OmniRoute key, because the old
-  one is in this repository's history and was printed to a terminal while the flip was being built.
+- **Rotate the OmniRoute key.** `config/models.json` is public with `"apiKey": ""`, and
+  `secrets/pi-agent.yaml` already holds only `pi-api-key` (`2026-12-06T11:26:46Z`). What is left
+  is rotating the OmniRoute key itself, because the old one is in this repository's history and was
+  printed to a terminal while the flip was being built.
 
 **URGENT — DEPLOYED (2026-12-05 09:23 UTC), 13 BASE LOADS GREEN (09:39 UTC), INKLING OWED.**
 The mount is now one directory per publisher and model, plus `_shared/` for the files more than one
@@ -180,23 +186,12 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
    successful rediscovery is recorded by 2026-11-29. Re-discover the 12B variants in OmniRoute,
    refresh `pi`'s catalog and probe a variant before retrying its suites.
    See `../ai-tests/TASKS.md` and its model measurements for remaining evaluation work.
-1. Normalize `hosts/nixos-pi-agent/config/`. In `models.json`, `baseUrl` has a
-   double slash (`...:20128//v1`), the API key is in clear text, and every
-   `contextWindow` (262144, or 131072 for the 27B) is larger than the
-   `--ctx-size` the model file serves (163840 for the reference, 32768 for
-   Gemma 4 12B and the 27B). `OmniCoder-9B Q5_K_M DFlash` has no live entry at
-   all: its file is in `models/archived/`. In `settings.json`, `defaultModel` is
-   `gpt-oss-20b-NEO-IQ4_NL`, which appears in no model list.
 2. Point the n8n runner at the task broker. `N8N_RUNNERS_TASK_BROKER_URI` in
    `hosts/nixos-n8n-runner/configuration.nix` uses `5678`, which is n8n's own
    HTTP port; the task broker listens on `5679`, and `hosts/nixos-n8n` publishes
    both.
 3. Decide what to do with `hosts/pihole-lxc/`: it exists but has no output in
    `flake.nix` and no documentation of its own.
-4. Apply `nixos-ci` by hand. The tree already puts `nix` in the `path` of
-   `forgejo-runner-ci` (`hosts/nixos-ci/modules/forgejo-runner.nix`); until that
-   reaches the host, the workflow prepends `/run/current-system/sw/bin`, and
-   that prepend can be removed after the host's `nixos-rebuild switch`.
 5. **The 35B is served and its roles are baselined.** `--ctx-size 163840` (ceiling 196608, re-measured
    with the spec inside: 13681 MiB, 655 MiB of margin), `-t 1`, `-b 2048 -ub 512`, **ngram-mod
    24:32:48 universal**, the six roles with budgets and the forced message, and a bare id pinned to
@@ -251,12 +246,6 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
    wrong `vulkanSupport` ternary fails at evaluation instead of shipping a CPU-only binary. If
    chosen, both need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch,
    `target: vulkan`); with the profile demoted to a bench, they are not prerequisites for serving.
-9. **Apply removal of the unused `docker` runner on `nixos-ci` (2026-11-30).**
-    The `nixos-runner` registration was already unregistered and its service failed
-    activation, leaving the host partially activated at `system-30` (`status 4`).
-    Its desired config and Podman dependency are now removed. Apply the config on
-    `nixos-ci`; the `ci` (`host:host`) runner and deployment workflows remain. This manual
-    apply is separate from the successful ROCm dispatch on 2026-11-30.
 10. **A deploy rebuilds llama.cpp from scratch when the GC has taken the closure (2026-11-29).**
     `nix-gc.service` on `.10` deleted **1564 paths / 9.8 GiB** at 18:52 with
     `--delete-older-than 3d` (`common/config/default.nix`), including ROCm 7.2.4 and the

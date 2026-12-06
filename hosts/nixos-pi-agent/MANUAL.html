@@ -96,8 +96,8 @@
 <header>
   <h1>nixos-pi-agent
     <small>Manual: what the container is, what it runs, how to use it, and what breaks it.
-    Host <code>nixos-pi-agent</code> · <code>192.168.18.24</code> · no service of its own listens;
-    it connects out to OmniRoute.</small>
+    Host <code>nixos-pi-agent</code> · <code>192.168.18.24</code> · the only listener is
+    <code>coreapi</code> on 8097 (n8n only); the agent connects out to OmniRoute.</small>
   </h1>
 </header>
 
@@ -176,6 +176,12 @@ in. Outbound, the login user reaches the LAN and a run does not, while it is ins
       <td><code>pi-seed.service</code></td>
       <td>Fills the run root: the harness from the pinned checkout, <code>pi-runner</code>'s settings
       and its rendered catalog. The slice orders after it.</td>
+    </tr>
+    <tr>
+      <td><code>coreapi.service</code></td>
+      <td>The run API on 8097, reachable only from n8n (<code>192.168.18.22</code>): a
+      <code>POST /runs</code> starts a battery through <code>pi-run</code> via a scoped sudo
+      rule. Token at <code>/var/lib/coreapi/token</code> (0400, written by hand).</td>
     </tr>
     <tr>
       <td><code>pi-runner.slice</code></td>
@@ -451,6 +457,12 @@ the catalog.</p>
     <td>The public catalog, and the defaults plus the npm packages.</td></tr>
     <tr><td><code>config/settings.run.json</code></td>
     <td>The run user's settings: <code>packages: []</code>, because the fence allows no npm.</td></tr>
+    <tr><td><code>modules/coreapi/</code></td>
+    <td>The <code>coreapi</code> user, the unit on 8097, the token credential and the scoped
+    <code>sudo</code> rule that lets it exec <code>pi-run</code>.</td></tr>
+    <tr><td><code>packages/ai-tests-harness/</code>, <code>packages/coreapi/</code></td>
+    <td>The pinned harness as a store path (<code>battery/</code>, <code>node_modules</code>,
+    <code>REVISION</code>), and <code>cmd/coreapi</code> built from the same pin.</td></tr>
     <tr><td><code>secrets/pi-agent.yaml</code></td><td>The encrypted key. Recipients in
     <code>.sops.yaml</code>.</td></tr>
     <tr><td><code>hosts/nixos-pi-agent/AGENTS.md</code></td>
@@ -461,21 +473,24 @@ the catalog.</p>
   </tbody>
 </table>
 
-<h2 id="todo">11. Not built yet</h2>
+<h2 id="todo">11. Pieces and state</h2>
 
 <table>
   <thead><tr><th>Piece</th><th>State</th></tr></thead>
   <tbody>
     <tr><td><code>pi-run</code></td>
-    <td>Landed: launcher plus run in one file, fd-9 lock, <code>meta.json</code> with the pinned
-    revision, explicit <code>PATH</code>, harness pre-check. It still lacks a transport (a human runs
-    it today) and the run id that would put the meta beside the rows.</td></tr>
+    <td>Landed and proven: launcher plus run in one file, fd-9 lock, <code>meta.json</code> with the
+    pinned revision, explicit <code>PATH</code>, harness pre-check. A transport exists —
+    <code>coreapi</code> on 8097 execs it through a scoped sudo rule, and a real
+    <code>POST /runs</code> ended <code>done</code> — but the run id that would put the meta
+    beside the rows is still open.</td></tr>
     <tr><td><code>piapi</code></td>
-    <td>Planned on 8094 (<code>POST /runs</code>, polled <code>GET</code>), with <code>pi-run</code>
-    as its only executor. Not written: gate A2 picks how a run is transported first.</td></tr>
+    <td>Not written. The planned 8094 surface was overtaken by <code>coreapi</code> on 8097; whether
+    a separate <code>piapi</code> is still needed is gate A2's call.</td></tr>
     <tr><td>The <code>pi-cage</code> name</td>
-    <td>Refers to guard + slice. There is no second sandbox binary, and adding one would be a
-    <code>bwrap</code> inside the guard's <code>bwrap</code>.</td></tr>
+    <td>Landed as a command of its own: the pinned <code>battery/bin/pi-guard</code> plus the three
+    writable dirs under <code>/var/lib/pi-agent/cage</code>. Verified as
+    <code>pi-cage pi --version</code> → <code>1.5.2</code> running as <code>pi-runner</code>.</td></tr>
   </tbody>
 </table>
 

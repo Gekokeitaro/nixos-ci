@@ -5,7 +5,7 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-12-05.
+Last updated: 2026-12-06.
 
 ## Working tree
 
@@ -19,8 +19,9 @@ and it rendered the 27B with `--spec-ngram-mod-n-match 48 --n-min 8 --n-max 64` 
 the 9B with `24:16:48`, the Inkling with no spec flags. Both presets are live; nothing about
 them is pending publication. The renamed workflow is reachable
 from n8n, and the user confirmed an n8n-triggered ROCm deploy succeeded on **2026-11-30**
-(workflow contract: `docs/adr/0005`). Publishing did not apply `nixos-ci` itself: its manual
-apply is still pending (`TASKS.md` items 4 and 9). **The run lock is applied and validated:**
+(workflow contract: `docs/adr/0005`). `nixos-ci` itself was later applied by hand on
+**2026-12-06 13:34** (`system-32-link`), removing the failed `docker` runner, and
+`nixos-llamaswap-rocm` is at `system-176-link` (switched 2026-12-06 10:42). **The run lock is applied and validated:**
 the `tmpfiles` rule and the `llama-bench-runner` copies that take it reached the host on
 2026-12-05. `/run/current-system` is now `n1nwhznfmvfc5lvb9lpwxl6wr3qwfgf5-…` (the 09:23
 generation was `fih28wf…`, the 11:07 one that added `tmpfiles` was `6maxxhqb0…`); the 15:15:16
@@ -73,13 +74,16 @@ deliberate inventory for later trials, not garbage, and it is not tracked as a t
 
 | Host | Service | Deployed | Status |
 |---|---|---|---|
-| `nixos-ci` | builds LXC images and runs the Forgejo host runner | `system-30` (old config; removal pending apply) | **Partially activated**: the old `docker` runner was unregistered and its unit failed, so the last switch ended `status 4`; the `host:host` runner works |
-| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) + **benchapi** (unit, port 8098, `.22` only) | `system-158` (`f0sbzj`), switched 2026-11-29 22:21 UTC by the workflow (push from the mirror sync); `/props` answers `b12774-1715275` | serving GGUFs; benchapi deployed 2026-12-05 by hand (`kbdgf8px`), active on 8098 from pin `540f23a` |
-| `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), bench only | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275` | **not a serving fallback** (`docs/adr/0006`): loses the device under every configuration tried, and the wedge takes the ROCm host with it; **wedged since 2026-11-29 20:04 UTC until the Proxmox host is power-cycled** |
-| `nixos-pi-agent` | `pi` sessions against OmniRoute | configuration on `main` | `deploy-pi-agent.yml`, dispatch only and it refuses while a battery runs; the first deployment is manual because a key cannot authorise itself; catalog public with the key in sops, rendered per home by `pi-catalog` and `pi-seed`; the encrypted file still holds the old catalog blob (see `TASKS.md`) |
+| `nixos-ci` | builds LXC images and runs the Forgejo host runner | `system-32-link` (`2whbp1zkl05i4n2in7nq5rdc4gkd7kzq`, applied 2026-12-06 13:34) | `forgejo-runner-ci` (`host:host`) is `active`; the old `forgejo-runner-nixos-runner` (`docker`) is `inactive` / removed |
+| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) + **benchapi** (unit, port 8098, `.22` only) | `system-176-link` (`8iickw4yrrnkgn8sqgsrpyiz2v6bhqm2`, switched 2026-12-06 10:42); `/props` answers `b12774-1715275` | `llama-swap` and `benchapi` are `active` (serving GGUFs; benchapi on 8098 from pin `540f23a`) |
+| `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), bench only | switch 2026-11-27 10:47 UTC by hand; same `b12774-1715275` | **not a serving fallback** (`docs/adr/0006`): loses the device under every configuration tried, and the wedge takes the ROCm host with it; **wedged since 2026-11-29 20:04 UTC until the Proxmox host is power-cycled** (`No route to host` on 2026-12-06) |
+| `nixos-pi-agent` | `pi` sessions against OmniRoute + `coreapi` run host | `system-19-link` (`32s0ra6iqld6hzibs9xzxxsximybl64q-…`, switched 2026-12-06 18:30) | reachable by SSH (`sudo -n` works); `pi` `1.5.2`, `pi-run` and `pi-cage` (`pi-cage pi --version` as `pi-runner` → `1.5.2`) present; `pi-seed` `active` (the `util-linux`/`flock` fix holds), `pi-catalog`, `pi-agent-sync`, `coreapi` `active` on 8097 (`/var/lib/coreapi/token` 0400, by hand); seeded harness `REVISION` `a6b8135` (fetchgit SRI and `pnpmDeps` both real); `pi-runner.slice` `IPAddressDeny=0.0.0.0/0 ::/0` (normalized `any`), `IPAddressAllow=192.168.18.28/32 127.0.0.0/8 ::1/128`, no `PI-RUNNER-OUT`; first real `pi-run` (`t07`, k=1, `__G`) and a real `POST /runs` to coreapi (`done`, 76 s, parsed `result`) prove the n8n path end to end except n8n itself; Gates A2/B1/B2/B3 unmeasured, OmniRoute key rotation and the benchapi 8098 reachability decision (`-benchapi-url` unset) open |
 
 `nixos-forgejo` hosts Forgejo with Actions active and registration closed;
-`nixos-ci` runs the `ci` (`host:host`) runner. Its desired config no longer
+`nixos-ci` runs the `ci` (`host:host`) runner (applied at `system-32-link`, with
+the unused `nixos-runner` (`docker`) runner and Podman removed). The rest
+(`nixos-n8n`, `nixos-n8n-runner`, `nixos-omniroute`, `nixos-postgresql`,
+`nixos-hindsight`, `nixos-calibre-wa`) records no state here.
 
 **benchapi on `nixos-llamaswap-rocm`** (deployed 2026-12-05 from pin `540f23a`, active): unit `benchapi`, user
 `nixos-llamaswap-rocm` / group `users`, `ExecStart` `benchapi -addr 0.0.0.0:8098 -bin /nix/store/…-llama-bench-runner-scripts/bin`
@@ -88,10 +92,6 @@ deliberate inventory for later trials, not garbage, and it is not tracked as a t
 tmpfiles for `/var/lib/benchapi{,/runs}`, firewall `iptables -A nixos-fw -p tcp -s
 192.168.18.22 --dport 8098 -j nixos-fw-accept`. Built from the `llamaBenchRunner` pin via
 `buildGoModule` (`cmd/benchapi`, `vendorHash = null`).
-declares the unused `nixos-runner` (`docker`) runner or Podman; apply this config
-to remove the failed unit from the deployed system. The rest (`nixos-n8n`,
-`nixos-n8n-runner`, `nixos-omniroute`, `nixos-postgresql`,
-`nixos-hindsight`, `nixos-calibre-wa`) records no state here.
 
 ## llama.cpp
 
