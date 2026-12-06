@@ -18,7 +18,7 @@ nixos-rebuild build-image --image-variant lxc --flake .#nixos-n8n
 
 Both are in `networking.firewall.allowedTCPPorts`. `5678` is n8n's own HTTP
 port; `5679` is the task broker that external runners connect to in queue mode.
-The runner URI currently uses `5678`.
+The runner URI uses `5679`.
 
 ## Dependencies
 
@@ -68,6 +68,5 @@ sudo nixos-rebuild switch --flake .#nixos-n8n
 ## Notes
 
 - The external runner URI is the broker URI listed in
-  [INFRA.md](../../INFRA.md). The broker is `5679`; the runner currently points
-  at `5678`.
+  [INFRA.md](../../INFRA.md). The broker is `5679`; the runner points there.
 - The database credentials live in sops and are mounted at `/run/secrets/…`.

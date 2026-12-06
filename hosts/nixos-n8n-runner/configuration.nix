@@ -35,7 +35,7 @@
     image = "docker.io/n8nio/runners:stable";
 
     environment = {
-      N8N_RUNNERS_TASK_BROKER_URI = "http://192.168.18.22:5678";
+      N8N_RUNNERS_TASK_BROKER_URI = "http://192.168.18.22:5679";
       N8N_RUNNERS_AUTO_SHUTDOWN_TIMEOUT = "15";
     };
 

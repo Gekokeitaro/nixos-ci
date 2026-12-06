@@ -43,15 +43,16 @@ sops-nix with `defaultSopsFile = ./secrets.yaml`:
 - Unprivileged LXC.
 - The DB password is also stored in `common/secrets/postgresql-shared.yaml`
   (shared with `nixos-postgresql`); rotate it in both places.
-- The task broker listens on `5679`; the runner URI currently points at `5678`,
-  n8n's own HTTP port. The tree publishes both.
+- The task broker listens on `5679`; the runner URI points there. The tree
+  publishes both ports.
 
 ## Modification guide
 
 - To change DB: update `DB_POSTGRESDB_*` env vars and the secret if needed.
 - Runner auth token must match in `nixos-n8n` and `nixos-n8n-runner`.
 - The broker port in `N8N_RUNNERS_TASK_BROKER_URI` on the runner must be `5679`,
-  the task broker n8n exposes; the current runner config uses `5678`.
+  the task broker n8n exposes; `5678` is the HTTP UI and leaves Code nodes
+  waiting forever.
 
 ## Skills
 
