@@ -127,7 +127,9 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   the catalog and settings into the run user's own `~/.pi/agent`, and the network policy the
   `pi-runner` slice carries. `piRunner.harnessRev` is the pin as a value: the seed writes it to
   `battery/REVISION` beside `run.sh` — `ROOT` there is `battery/`, so the file has to sit inside it —
-  and `pi-run` records it in every `meta.json`, because the seeded tree has no `.git`. `pi-run` itself is installed by this module (see *Run a battery*).
+  and `pi-run` records it in every `meta.json`, because the seeded tree has no   `.git`. `pi-run` itself is installed by this module (see *Run a battery*). The seed refuses to
+  replace the harness while a battery holds `/run/pi-agent/run.lock`: a pin change waits for the run
+  to end instead of swapping the tree under it.
 - `nix.settings.trusted-users = ["nixos-pi-agent"]` and experimental features
   (`nix-command`, `flakes`).
 
@@ -171,7 +173,9 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   has no fence at all. The probe is in `../../PLAN.md` (gate B1).
 - The slice is a boundary only if the run is started inside it: a `systemd-run` without
   `--slice=pi-runner`, or a unit with no `Slice=`, runs unfenced and nothing warns. `pi-run` is
-  therefore the only supported way in, and it checks its own cgroup instead of trusting the caller.
+  therefore the only supported way in, and it checks its own cgroup instead of trusting the caller —
+  in either spelling cgroupfs may choose, since systemd escapes the hyphen of a slice name as
+  `\x2d` on some versions.
 - The automatic deployment workflow only covers `nixos-llamaswap-rocm`; this
   host is applied manually.
 

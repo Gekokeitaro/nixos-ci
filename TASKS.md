@@ -82,25 +82,16 @@ finds that this container does not let systemd attach the filter.
    that fails when `models[0].contextWindow` widens past 65536 — the one option that stops being
    silent.
 
-**What stands between `pi-run` and a first real run (2026-12-06), in order.** Each one invalidates the
-next if taken out of order.
+**What stands between `pi-run` and a first real run (2026-12-06), in order.** Two things left, and
+the first one decides whether the second measures anything.
 
 1. **The pin.** `ai-tests` holds `bec574f` locally; its `PI_OUT` and `REVISION` lines are opt-in and
    inert until `aiTests.rev` and its SRI move together, and prefetching needs a machine with `nix`.
    The run id — meta beside the rows — lands in that same commit, because it needs a `run.sh` that
    can be told where to write.
 2. **Gate B1**, with the leftover `PI-RUNNER-OUT` jump deleted first: while it exists, a closed
-   `pi-runner` reads as the cgroup filter failing.
-3. **The cgroup check, which can refuse every run.** `pi-run` trusts
-   `grep -q 'pi-runner\.slice'` on `/proc/self/cgroup`; if this systemd writes the hyphen escaped
-   (`pi-runner\x2dslice`), the gate rejects every launch and the pattern has to accept both. One line
-   of the B1 probe answers it — nobody has read that file on this host yet.
-4. **A seed failure waiting in a future pin.** `chmod +x battery/bin/*` runs under `set -eu`, so a
-   pin whose `bin/` is empty fails the seed at boot: loud, and it takes the run root with it.
-
-The probe sequence written on 2026-12-06 — cleanup, slice properties, the cgroup seen from inside,
-three network directions, `flock` on a closed fd, `systemd-run --wait` returning the run's code — is
-not in the tree yet; it belongs in `../PLAN.md` beside the A2 runbook.
+   `pi-runner` reads as the cgroup filter failing. The probe, including the four non-network lines
+   the wrapper's assumptions rest on, is in `../PLAN.md` (gate B1).
 
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
@@ -120,17 +111,6 @@ Two findings of the 2026-12-06 review that are open, neither of them blocking ga
   re-encrypt that file so it holds only `pi-api-key` — today it still carries the whole catalog under
   `pi-agent/models.json`, which nothing reads any more — and rotate the OmniRoute key, because the old
   one is in this repository's history and was printed to a terminal while the flip was being built.
-- **`pi-seed` replaces the harness under a live run.** It does `rm -rf`/`cp -r` over
-  `harness/battery`, which nothing noticed while the slice `requires`d the seed, because restarting
-  the seed killed the run first. Now the slice only `wants` it, so a harness-pin change during a
-  battery swaps the tree mid-run. Fix when it bites: seed into `battery.new` and rename, or run from
-  the store path and keep `harness/battery` as a reference copy.
-- **The seeded harness loses its revision.** The copy at `/var/lib/pi-agent/harness/battery`
-  has no `.git`, and `run.sh` takes `HARNESS=$(git -C "$ROOT" rev-parse --short HEAD)` from
-  it, so a run from the run host records `unknown` and nothing ties its rows back to the
-  harness revision it executed. The fix belongs to `pi-run`, which does not exist yet: pass
-  the pinned revision as a unit environment variable and write it into `meta.json`, instead
-  of reading git inside the copy.
 
 **URGENT — DEPLOYED (2026-12-05 09:23 UTC), 13 BASE LOADS GREEN (09:39 UTC), INKLING OWED.**
 The mount is now one directory per publisher and model, plus `_shared/` for the files more than one

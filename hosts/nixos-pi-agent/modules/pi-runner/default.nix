@@ -18,6 +18,9 @@
   cfg = config.piRunner;
   root = "/var/lib/pi-agent";
   harness = "${root}/harness";
+  # The lock the run holds for its whole life. Named once: `tmpfiles` creates it and the seed refuses
+  # to replace the harness while a battery holds it.
+  lock = "/run/pi-agent/run.lock";
   # `pi-runner`'s own `~/.pi/agent`. The run user is not the login user, and without these two
   # files `pi` starts with no provider and no model: a battery would die before it opens a socket.
   agentDir = "${root}/.pi/agent";
@@ -53,6 +56,11 @@
 
     die() { printf 'pi-run: %s\n' "$*" >&2; exit 2; }
 
+    # cgroupfs escapes what a unit name can carry, and systemd writes the hyphen inside a name as
+    # `\\x2d` on some versions: `pi\\x2drunner.slice` and `pi-runner.slice` are the same slice. The dot
+    # before `slice` is the one character of the name that stays as it is.
+    in_slice() { grep -qE 'pi(\\x2d|-)runner[.]slice(/|$)' /proc/self/cgroup; }
+
     usage() {
       printf '%s\n' \
         "usage: sudo pi-run --model <client id> [run.sh flags…]" \
@@ -70,7 +78,7 @@
     # returns the battery's own exit code so the caller can tell "did not start" from "failed".
     if [ "''${1:-}" != "--inside" ]; then
       case "''${1:-}" in -h|--help) usage; exit 0;; esac
-      grep -q 'pi-runner\.slice' /proc/self/cgroup || {
+      in_slice || {
         [ "$(id -u)" = 0 ] || die "not inside pi-runner.slice and not root: run it with sudo"
         exec ${pkgs.systemd}/bin/systemd-run \
           --slice=pi-runner --uid=pi-runner --pipe --wait --collect \
@@ -82,7 +90,7 @@
     fi
 
     # ---- the run itself -----------------------------------------------------
-    grep -q 'pi-runner\.slice' /proc/self/cgroup ||
+    in_slice ||
       die "refusing to run outside pi-runner.slice: that run would reach the whole LAN"
     [ "$(id -un)" = pi-runner ] || die "expected to run as pi-runner, got $(id -un)"
 
@@ -252,7 +260,7 @@ in {
       # /run, so a reboot drops a stale holder with everything else. `f` writes it 0644: the lock
       # has to be openable by whoever takes it, and the file carries no state of its own.
       "d /run/pi-agent 0755 root root -"
-      "f /run/pi-agent/run.lock 0644 pi-runner pi-runner -"
+      "f ${lock} 0644 pi-runner pi-runner -"
     ];
 
     # Everything the run root needs on disk: the harness, and the catalog its `pi` reads. The slice
@@ -269,13 +277,22 @@ in {
         set -eu
         # Replaced wholesale: a stale test file from an older revision would be a row nobody can
         # reproduce from the pin the run records.
+        # A battery holds this lock on fd 9 for its whole life, so this is the same lock the run took,
+        # not a second opinion: a pin change waits instead of swapping the tree under nine hours of
+        # work. The seed fails, `is-failed pi-seed` says so, and the next boot retries.
+        if ! flock -n ${lock} true; then
+          echo "pi-seed: a battery holds ${lock}; refusing to replace the harness under it" >&2
+          exit 1
+        fi
         rm -rf ${harness}/battery
         cp -r ${cfg.harnessSource}/battery ${harness}/battery
         chmod -R u+w ${harness}/battery
         # git records these 100644 and the store serves them 0444, so the copy arrives without the
         # executable bit `GUARD=1` needs on `bin/pi-guard`. Set here, once, instead of in every
         # caller that has to remember it.
-        chmod +x ${harness}/battery/bin/*
+        # `find … -exec` rather than a glob: a pin whose `bin/` is empty must not fail the seed (and
+        # with it the boot) over a directory that has nothing to mark.
+        find ${harness}/battery/bin -maxdepth 1 -type f -exec chmod +x {} +
         # Beside run.sh, because that is where it looks: `ROOT` is `battery/`, so a copy one level up
         # would be read by nobody and every row would still say `unknown`.
         printf '%s\n' ${cfg.harnessRev} >${harness}/battery/REVISION
