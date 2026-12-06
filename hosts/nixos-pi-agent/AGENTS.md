@@ -137,11 +137,11 @@ rotate the key, which is in this repository's history.
 - The agent depends on OmniRoute at `192.168.18.28:20128` in [INFRA.md](../../INFRA.md); if it moves, update
   `config/models.json`.
 - The API key is plaintext in `models.json`; the sops path is prepared and off. It reaches **two**
-  homes — the login user's and `pi-runner`'s, both written from `config/models.json` — so the flip
-  has to move both: `piRunner.catalogFromSops` stops the seed writing the file and makes the module
-  declare the secret itself, from the same `pi-agent/models.json` key, 0400 and owned by
-  `pi-runner`. `sopsFile` defaults to the same encrypted file, and the module asserts that flag
-  agrees with `useSops`, so evaluation fails rather than leaving one home plaintext.
+  homes — the login user's and `pi-runner`'s, both written from `config/models.json` — and one switch
+  moves both: `piCodingAgent.useSops` stops the seed writing the run user's copy and makes
+  `modules/pi-runner` declare its secret, from the same `pi-agent/models.json` key and the same
+  `sopsFile`, 0400 and owned by `pi-runner`. There is no second flag to keep in sync, so the two
+  homes cannot disagree.
 - **A run inherits the slice, so there is no interface here to inherit.** Nothing in this
   repository fixes how a run is launched: it is fenced when it starts inside `pi-runner.slice`
   (`systemd-run --slice=pi-runner …` until `pi-run` exists, `Slice=pi-runner` afterwards). The

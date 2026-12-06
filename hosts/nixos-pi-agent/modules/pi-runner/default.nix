@@ -24,6 +24,12 @@
   # files `pi` starts with no provider and no model: a battery would die before it opens a socket.
   agentDir = "${root}/.pi/agent";
 
+  # The run user's catalog follows the login user's: the other direction is one encrypted home and one
+  # plaintext home for the same key. Derived rather than an option, because a flag that may only hold
+  # one value is an invitation to hold the other one, and an assertion guarding it is a second place
+  # to get the same thing wrong.
+  catalogFromSops = config.piCodingAgent.useSops or false;
+
   # The one destination a run may open. The gateway answers on 20128, but the filter below matches
   # addresses and never ports, so every port on it is reachable from a run.
   gateway = "192.168.18.28";
@@ -50,55 +56,17 @@ in {
       type = lib.types.path;
       description = "Settings copied to =pi-runner='s ~/.pi/agent/settings.json at boot.";
     };
-
-    # The run user's catalog holds the same API key as the login user's, so it is the one file that
-    # has to follow sops instead of the plaintext config. With this on, `pi-seed` leaves it alone and
-    # `sops.secrets` writes `~pi-runner/.pi/agent/models.json`; the assertion below keeps the two
-    # flags from drifting apart, which is the only thing that would otherwise warn nobody.
-    catalogFromSops = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        When true, this module declares a sops secret for =pi-runner='s `models.json` and `pi-seed`
-        does not copy the plaintext catalog.
-      '';
-    };
-
-    sopsFile = lib.mkOption {
-      type = lib.types.path;
-      # One file for both homes, the way `piCodingAgent` defaults to it: the run user's catalog is the
-      # same value as the login user's, so the flip encrypts one key and both copies follow. Relative
-      # to this module, which sits one level below the host.
-      default = ../../secrets/pi-agent.yaml;
-      description = "The sops file whose `pi-agent/models.json` value is the run user's catalog.";
-    };
   };
 
   config = lib.mkIf cfg.enable {
-    # One plaintext copy of the key is a decision; two, where only one moves to sops, is an accident
-    # nobody sees until it is a leak. The flags move together or not at all.
-    assertions = [
-      {
-        assertion = (config.piCodingAgent.useSops or false) == cfg.catalogFromSops;
-        message = ''
-          pi-runner's catalog and sops disagree: ${
-            if cfg.catalogFromSops
-            then "piRunner.catalogFromSops is on while useSops is off, so the run user's catalog would come from the sops file and the login user's stay plaintext"
-            else "useSops is on while pi-seed would copy config/models.json into pi-runner's home, a second plaintext copy of the key"
-          }.
-          Turn both on together — the run user's secret is declared here, from the same key — or
-          both off.
-        '';
-      }
-    ];
-
-    # Declared here rather than left to the host, because the assertion above only proves the two
-    # flags agree: a flip that forgot the entry would pass it and hand `pi` a catalog nobody writes.
-    # Same key as the login user's copy, with its own path and owner, so one rotation covers both.
-    sops = lib.mkIf cfg.catalogFromSops {
+    # Declared here rather than left to the host, because nothing else would: `pi-seed` stops writing
+    # the file the moment `useSops` turns on, and an entry nobody wrote leaves `pi` with no catalog.
+    # Same key and same file as the login user's copy, with its own path and owner, so one rotation
+    # covers both.
+    sops = lib.mkIf catalogFromSops {
       secrets.pi-runner-models = {
         key = "pi-agent/models.json";
-        sopsFile = cfg.sopsFile;
+        sopsFile = config.piCodingAgent.sopsFile;
         path = "${agentDir}/models.json";
         owner = "pi-runner";
         group = "pi-runner";
@@ -158,7 +126,7 @@ in {
         install -d -o pi-runner -g pi-runner -m 0755 ${agentDir}
         install -o pi-runner -g pi-runner -m 0644 ${cfg.settingsPath} ${agentDir}/settings.json
       ''
-      + lib.optionalString (!cfg.catalogFromSops) ''
+      + lib.optionalString (!catalogFromSops) ''
         # The catalog carries the API key: with `catalogFromSops` the secret owns this path and this
         # line must not exist, or the seed would overwrite it on the next boot.
         install -o pi-runner -g pi-runner -m 0644 ${cfg.modelsPath} ${agentDir}/models.json

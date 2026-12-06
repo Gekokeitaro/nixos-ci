@@ -96,11 +96,10 @@ Two findings of the 2026-12-06 review that are open, neither of them blocking ga
   read at the pinned rev `7c637af`), so the ordering is nobody's problem and the note that used to
   sit here was wrong. What is left is the age key and the encrypted file.
   **And there are two copies to move, not one:** `pi-seed` writes the plaintext catalog into
-  `pi-runner`'s home, so that path is a second home with the key. `piRunner.catalogFromSops` turns
-  the seed write off and makes the module declare the run user's secret from the same
-  `pi-agent/models.json` key — so the flip is two flags, not a hand-written entry. The assertion in
-  the same module keeps `useSops` and `catalogFromSops` equal, because either one alone leaves one
-  home plaintext or one home with no catalog at all.
+  `pi-runner`'s home, so that path is a second home with the key. `piCodingAgent.useSops` is the only
+  switch: it turns the seed write off and makes `modules/pi-runner` declare the run user's secret from
+  the same `pi-agent/models.json` key and the same `sopsFile`, so the flip is one flag and there is no
+  state where one home is encrypted and the other is not.
 - **The seeded harness loses its revision.** The copy at `/var/lib/pi-agent/harness/battery`
   has no `.git`, and `run.sh` takes `HARNESS=$(git -C "$ROOT" rev-parse --short HEAD)` from
   it, so a run from the run host records `unknown` and nothing ties its rows back to the
