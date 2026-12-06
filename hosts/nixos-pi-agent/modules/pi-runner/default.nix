@@ -50,8 +50,10 @@
       # rather than piping into `grep -q`: that closes the pipe early, and with `pipefail` the
       # 141 would read as a broken fence.
       last=$(printf '%s\n' "$rules" | tail -n 1)
+      # `iptables -S` spells out the target's default option, so a plain `-j REJECT` is printed as
+      # `-j REJECT --reject-with icmp-port-unreachable`. Match the target, not the end of the line.
       case $last in
-        *" -j REJECT") ;;
+        *" -j REJECT"*) ;;
         *) fail "the last rule of $chain is not REJECT" ;;
       esac
       accepted=$(printf '%s\n' "$rules" | grep -c -- ' -j ACCEPT$' || true)
