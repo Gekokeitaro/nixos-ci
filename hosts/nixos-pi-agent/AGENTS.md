@@ -38,9 +38,11 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
 - **`GUARD=1` needs `GUARD_PI=/run/current-system/sw/bin/pi`.**
   `ai-tests/battery/bin/pi-guard` takes the real binary from `GUARD_PI` and defaults to
   `$HOME/.local/bin/pi`; `pi-runner`'s `$HOME` is `/var/lib/pi-agent`, which has no `.local/bin`,
-  so a guarded run without it dies before the first prompt. `pi-run` exports it and a hand-run
-  `run.sh` sets it too. The same guard mounts `$HOME/.pi/agent` as an overlay, which is the
-  directory `pi-seed` fills.
+  so a guarded run without it died before the first prompt. Since 2026-12-06 it resolves
+  `GUARD_PI` → `pi` on `PATH` → that default, so the requirement is now that the unit's `PATH`
+  reaches `pi` (or that `GUARD_PI` is exported): a systemd unit gets `defaultPath`, which has no
+  `pi` in it. The same guard mounts `$HOME/.pi/agent` as an overlay, which is the directory
+  `pi-seed` fills.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`):
   `battery/` from that checkout is the harness the runs execute, and the revision a
   run used is what its `meta.json` quotes.

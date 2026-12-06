@@ -28,8 +28,9 @@ that stopped a deploy. Unproven until the probe runs on the host: that this LXC 
 the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the slice
 still reaches the LAN and that the gateway is open on every port rather than 20128 alone. Two findings of the next step, from the same review: `pi-runner` had no `~/.pi/agent`, so `pi`
 started with no catalog — `pi-seed` now copies `models.json` and `settings.json` from the host's own
-config at boot — and `ai-tests/battery/bin/pi-guard` still reads `$HOME/.local/bin/pi`, so `pi-run`
-must export `GUARD_PI=/run/current-system/sw/bin/pi` (`hosts/nixos-pi-agent/AGENTS.md`). The
+config at boot — and `ai-tests/battery/bin/pi-guard` read `$HOME/.local/bin/pi`, which since 2026-12-06 is
+`GUARD_PI` → `pi` on `PATH` → that default, so what is left is `pi-run` giving the unit a `PATH`
+that reaches `pi` (or exporting `GUARD_PI=/run/current-system/sw/bin/pi`). The
 procedure and the lines that decide it are in `../PLAN.md` (gate B1). One migration step sits in
 front of it: the host's kernel still holds the chain and the jump the deleted unit installed, and
 removing a unit removes neither, so the jump and the chain are deleted once, by hand, before the
