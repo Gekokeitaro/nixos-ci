@@ -368,6 +368,9 @@ in {
       description = "Seed the run root: the ai-tests harness and the catalog `pi` will read";
       wantedBy = ["multi-user.target"];
       after = ["systemd-tmpfiles-setup.service"];
+      # `flock` below is util-linux, which a unit's default PATH does not carry: without it the
+      # seed died on `flock: command not found` and left the previous harness in place.
+      path = [pkgs.util-linux];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
