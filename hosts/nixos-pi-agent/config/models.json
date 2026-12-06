@@ -21,6 +21,16 @@
           "contextWindow": 65536
         },
         {
+          "id": "llamacpp/Prism ML Ternary Bonsai 2 9B Q2_0",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Prism ML Ternary Bonsai 2.5 27B Q2_0 MTP",
+          "reasoning": false,
+          "contextWindow": 32768
+        },
+        {
           "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp",
           "reasoning": true,
           "contextWindow": 65536
