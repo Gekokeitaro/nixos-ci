@@ -7,6 +7,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   cfg = config.piRunner;
@@ -98,9 +99,12 @@ in {
     # Everything the run root needs on disk: the harness, and the catalog its `pi` reads. The slice
     # requires this unit, so nothing runs before both are there.
     systemd.services.pi-seed = {
-      description = "Seed the run root: the ai-tests harness and pi-runner's catalog";
+      description = "Seed the run root: the ai-tests harness and the catalog `pi` will read";
       wantedBy = ["multi-user.target"];
       after = ["systemd-tmpfiles-setup.service"];
+      # `jq` only to read the catalog back. The seed runs with systemd's `defaultPath`, which has no
+      # JSON parser in it, and the file it just wrote is the one thing that must not be trusted.
+      path = [pkgs.jq];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -125,6 +129,16 @@ in {
         # The catalog carries the API key: with `catalogFromSops` the secret owns this path and this
         # line must not exist, or the seed would overwrite it on the next boot.
         install -o pi-runner -g pi-runner -m 0644 ${cfg.modelsPath} ${agentDir}/models.json
+      ''
+      + ''
+        # Read the copy back, not the source: `modelsPath` is a path this module is told, so a
+        # mistyped or stale one is exactly what this unit exists to catch. Unchecked it surfaces at
+        # the first prompt as `pi` with no provider — or hours later as rows that read like a model
+        # fault, which is the same information, much later and blamed on the wrong thing.
+        jq -e . ${agentDir}/models.json >/dev/null ||
+          { echo "pi-seed: ${agentDir}/models.json is not valid JSON" >&2; exit 1; }
+        jq -e '.providers["llama-swap"]' ${agentDir}/models.json >/dev/null ||
+          { echo "pi-seed: ${agentDir}/models.json has no llama-swap provider" >&2; exit 1; }
       '';
     };
 
