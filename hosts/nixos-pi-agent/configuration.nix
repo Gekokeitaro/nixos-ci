@@ -25,14 +25,18 @@ in {
     ./modules/pi-runner/default.nix
   ];
 
+  # The age key that unlocks `secrets/pi-agent.yaml`, placed by hand on the host. Required: without
+  # it the switch stops in activation, so the module asserts it at evaluation instead.
+  sops.age.keyFile = "/var/lib/sops/age/keys.txt";
+
   piCodingAgent = {
     enable = true;
+    # Both files are public and carry no key: they are edited whenever a model or a setting changes,
+    # and `pi-catalog` splices in the one secret at boot. There is no plaintext alternative to turn
+    # on — the key lives in `secrets/pi-agent.yaml` and nowhere else.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.json;
     extensions = [];
-    # sops is wired and off (the option's default): the OmniRoute key is plaintext in
-    # `config/models.json` until the age key and `secrets/pi-agent.yaml` exist. Flipping
-    # `useSops` is then the whole change — `modules/pi-coding-agent` renders that path.
   };
 
   # The run host's own contract: the uid the cage runs as, its directories, the harness copy and
@@ -40,10 +44,12 @@ in {
   piRunner = {
     enable = true;
     harnessSource = aiTests;
-    # The same catalog and settings the login user reads: `pi-runner` gets its own copy at boot,
-    # because a run must not depend on another user's home to find a provider.
+    # The same catalog, and its own settings: a run has no use for the interactive extensions, and
+    # the `packages` list would send `pi` to npm from inside a fence that only allows the gateway.
+    # The catalog's key is spliced in by the seed, so a run does not depend on another home either.
     modelsPath = ./config/models.json;
-    settingsPath = ./config/settings.json;
+    settingsPath = ./config/settings.run.json;
+    gateway = "192.168.18.28";
   };
 
   users.users.nixos-pi-agent = {

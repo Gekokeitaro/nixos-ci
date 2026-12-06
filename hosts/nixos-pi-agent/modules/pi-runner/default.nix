@@ -24,15 +24,9 @@
   # files `pi` starts with no provider and no model: a battery would die before it opens a socket.
   agentDir = "${root}/.pi/agent";
 
-  # The run user's catalog follows the login user's: the other direction is one encrypted home and one
-  # plaintext home for the same key. Derived rather than an option, because a flag that may only hold
-  # one value is an invitation to hold the other one, and an assertion guarding it is a second place
-  # to get the same thing wrong.
-  catalogFromSops = config.piCodingAgent.useSops or false;
-
-  # The one destination a run may open. The gateway answers on 20128, but the filter below matches
-  # addresses and never ports, so every port on it is reachable from a run.
-  gateway = "192.168.18.28";
+  # The one secret the host has, declared by `modules/pi-coding-agent`: the run user's copy is
+  # rendered from the same catalog with the same key spliced in, so rotating it moves both homes.
+  apiKey = config.sops.secrets.pi-api-key.path;
 in {
   options.piRunner = {
     enable = lib.mkEnableOption "the pi runner account, its directories and its network policy";
@@ -49,35 +43,25 @@ in {
     # No defaults on purpose: the files live in the host's `./config/`, not next to this module.
     modelsPath = lib.mkOption {
       type = lib.types.path;
-      description = "Catalog copied to =pi-runner='s ~/.pi/agent/models.json at boot.";
+      description = ''
+        The catalog, with no API key. The seed splices the key in at boot and writes
+        =pi-runner='s ~/.pi/agent/models.json 0400.
+      '';
     };
 
     settingsPath = lib.mkOption {
       type = lib.types.path;
       description = "Settings copied to =pi-runner='s ~/.pi/agent/settings.json at boot.";
     };
+
+    # Host data, not module data: `INFRA.md` owns the addresses, so the module is told this one.
+    gateway = lib.mkOption {
+      type = lib.types.str;
+      description = "The one address a run may reach, as `IPAddressAllow` takes it.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    # Declared here rather than left to the host, because nothing else would: `pi-seed` stops writing
-    # the file the moment `useSops` turns on, and an entry nobody wrote leaves `pi` with no catalog.
-    # Same key and same file as the login user's copy, with its own path and owner, so one rotation
-    # covers both.
-    sops = lib.mkIf catalogFromSops {
-      secrets.pi-runner-models = {
-        key = "pi-agent/models.json";
-        sopsFile = config.piCodingAgent.sopsFile;
-        path = "${agentDir}/models.json";
-        owner = "pi-runner";
-        group = "pi-runner";
-        mode = "0400";
-        # A rotation replaces the file under a running system, so the check that it parses and still
-        # has `llama-swap` has to run again now and not at the next boot. Restarting the seed is safe
-        # here: the slice only `wants` it, so a run in flight is left alone.
-        restartUnits = ["pi-seed.service"];
-      };
-    };
-
     # No shell, no key, no password, no home of its own beyond the run root: the account is a uid
     # and an owner, and work reaches it through `sudo -u pi-runner`, never through a login.
     users.groups.pi-runner = {};
@@ -102,7 +86,7 @@ in {
     ];
 
     # Everything the run root needs on disk: the harness, and the catalog its `pi` reads. The slice
-    # requires this unit, so nothing runs before both are there.
+    # orders after this unit, so the first boot finds both trees in place.
     systemd.services.pi-seed = {
       description = "Seed the run root: the ai-tests harness and the catalog `pi` will read";
       wantedBy = ["multi-user.target"];
@@ -113,6 +97,8 @@ in {
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
+        # The rendered catalog carries the key; 0400 is what it lands as, never after.
+        UMask = "0077";
       };
       script = ''
         set -eu
@@ -126,24 +112,30 @@ in {
         chown -R pi-runner:pi-runner ${harness}
 
         # Copied, not linked: `pi` rewrites parts of `settings.json` and a store symlink would fail
-        # that write. Settings carry no secret, so they always come from the host's config.
+        # that write. Settings carry no secret, so they come straight from the host's config.
         install -d -o pi-runner -g pi-runner -m 0755 ${agentDir}
         install -o pi-runner -g pi-runner -m 0644 ${cfg.settingsPath} ${agentDir}/settings.json
-      ''
-      + lib.optionalString (!catalogFromSops) ''
-        # The catalog carries the API key: with `catalogFromSops` the secret owns this path and this
-        # line must not exist, or the seed would overwrite it on the next boot.
-        install -o pi-runner -g pi-runner -m 0644 ${cfg.modelsPath} ${agentDir}/models.json
-      ''
-      + ''
-        # Read the copy back, not the source: `modelsPath` is a path this module is told, so a
-        # mistyped or stale one is exactly what this unit exists to catch. Unchecked it surfaces at
-        # the first prompt as `pi` with no provider — or hours later as rows that read like a model
-        # fault, which is the same information, much later and blamed on the wrong thing.
+
+        # The catalog is public here and the key is not, so the run user's copy is rendered instead
+        # of copied: same model list the login user reads, its own owner and its own home.
+        [ -s ${apiKey} ] || { echo "pi-seed: ${apiKey} is empty" >&2; exit 1; }
+        jq -e '.providers["llama-swap"]' ${cfg.modelsPath} >/dev/null ||
+          { echo "pi-seed: ${cfg.modelsPath} has no llama-swap provider" >&2; exit 1; }
+        jq --arg k "$(cat ${apiKey})" '.providers["llama-swap"].apiKey = $k' ${cfg.modelsPath} \
+          > ${agentDir}/models.json.new
+        install -o pi-runner -g pi-runner -m 0400 ${agentDir}/models.json.new ${agentDir}/models.json
+        rm -f ${agentDir}/models.json.new
+
+        # Read the result back, not the sources: a mistyped path, a catalog that lost its provider or
+        # a key that did not land otherwise surface at the first prompt — or hours later as rows that
+        # read like a model fault, which is the same information, much later and misattributed.
         jq -e . ${agentDir}/models.json >/dev/null ||
           { echo "pi-seed: ${agentDir}/models.json is not valid JSON" >&2; exit 1; }
-        jq -e '.providers["llama-swap"]' ${agentDir}/models.json >/dev/null ||
-          { echo "pi-seed: ${agentDir}/models.json has no llama-swap provider" >&2; exit 1; }
+        prov=$(jq -r '.defaultProvider // "llama-swap"' ${agentDir}/settings.json)
+        jq -e --arg p "$prov" '.providers[$p]' ${agentDir}/models.json >/dev/null ||
+          { echo "pi-seed: settings.json wants provider '$prov', absent from models.json" >&2; exit 1; }
+        jq -e --arg p "$prov" '(.providers[$p].apiKey | length) > 0' ${agentDir}/models.json >/dev/null ||
+          { echo "pi-seed: provider '$prov' has an empty apiKey; the sops key did not land" >&2; exit 1; }
       '';
     };
 
@@ -155,7 +147,7 @@ in {
     # `systemd-run --slice=pi-runner …`. The iptables chain this replaces cost three bugs in two
     # reviews and a half-applied deploy (`../../AGENTS.md`).
     systemd.slices."pi-runner" = {
-      description = "Where a battery runs, closed to everything but ${gateway}";
+      description = "Where a battery runs, closed to everything but ${cfg.gateway}";
       # `wants`, not `requires`: `Requires=` propagates the stop, so restarting the seed — which every
       # harness-pin change does — would stop the slice and take a run in flight with it, and an eight
       # hour battery is not worth losing to a dependency that was meant to protect it. Ordering stays,
@@ -171,7 +163,7 @@ in {
         # `localhost` is the symbolic name for 127.0.0.0/8 and ::1/128. Loopback stays open because
         # `pi` and node open local sockets even when every model id is an address, and a closed
         # loopback fails in ways that read as a model fault.
-        IPAddressAllow = ["localhost" gateway];
+        IPAddressAllow = ["localhost" cfg.gateway];
       };
     };
   };

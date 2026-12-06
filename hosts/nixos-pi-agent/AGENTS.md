@@ -51,18 +51,18 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
 
 ## Secrets
 
-`config/models.json` still contains the OmniRoute key in clear, and that is the
-working state: the host runs on it until the encrypted file exists. Do not copy
-the key into documentation or logs.
+`config/models.json` carries no key: its `apiKey` is `""`, and the only copy is in
+`secrets/pi-agent.yaml` under `pi-api-key`. Do not copy the key into documentation or
+logs, and do not add one back to the catalog.
 
-sops-nix is **wired and off**. The flake imports `sops-nix.nixosModules.sops` so the
-options evaluate, and `modules/pi-coding-agent` declares `useSops` and `sopsFile`
-(the age key is sops-nix's own `sops.age.keyFile`). Flipping `useSops = true` stops
-symlinking the catalog and renders it instead from one secret, `pi-agent/models.json`,
-at `~/.pi/agent/models.json` 0400. To finish the move: write the age key at
-`sops.age.keyFile` (0400), put the whole
-`models.json` under that key in `secrets/pi-agent.yaml`, then flip the option and
-rotate the key, which is in this repository's history.
+sops is **always on**, with no plaintext alternative to select. The flake imports
+`sops-nix.nixosModules.sops`, `modules/pi-coding-agent` declares the secret at
+`/run/secrets/pi-api-key` (0400, root) and asserts that the host has an age key —
+`sops.age.keyFile`, set in `configuration.nix` to `/var/lib/sops/age/keys.txt`. Two
+services splice the key back in at boot: `pi-catalog` writes the login user's
+`~/.pi/agent/models.json` 0400 and `pi-seed` writes `pi-runner`'s. Editing a model is
+editing `config/models.json` and switching; editing the key is `sops` on that file.
+What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`).
 
 ## Special config
 
@@ -136,12 +136,14 @@ rotate the key, which is in this repository's history.
   remote deployment will fail.
 - The agent depends on OmniRoute at `192.168.18.28:20128` in [INFRA.md](../../INFRA.md); if it moves, update
   `config/models.json`.
-- The API key is plaintext in `models.json`; the sops path is prepared and off. It reaches **two**
-  homes — the login user's and `pi-runner`'s, both written from `config/models.json` — and one switch
-  moves both: `piCodingAgent.useSops` stops the seed writing the run user's copy and makes
-  `modules/pi-runner` declare its secret, from the same `pi-agent/models.json` key and the same
-  `sopsFile`, 0400 and owned by `pi-runner`. There is no second flag to keep in sync, so the two
-  homes cannot disagree.
+- The API key lives in sops and nowhere else. `secrets/pi-agent.yaml` holds one flat value,
+  `pi-api-key`, declared by `modules/pi-coding-agent` at `/run/secrets/pi-api-key`; the age key that
+  unlocks it is at `/var/lib/sops/age/keys.txt`, and the module asserts at evaluation that the host
+  has one.
+- `config/models.json` is public and carries `"apiKey": ""`: a model is added by editing that file
+  and switching, with no sops round-trip, and two services put the key back in — `pi-catalog` for the
+  login user's `~/.pi/agent/models.json` and `pi-seed` for `pi-runner`'s. Both render 0400 files, and
+  a rotation restarts both (`restartUnits`).
 - **A run inherits the slice, so there is no interface here to inherit.** Nothing in this
   repository fixes how a run is launched: it is fenced when it starts inside `pi-runner.slice`
   (`systemd-run --slice=pi-runner …` until `pi-run` exists, `Slice=pi-runner` afterwards). The
