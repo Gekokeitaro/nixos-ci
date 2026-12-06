@@ -69,6 +69,7 @@ in {
       # The dev host's key. Without it the run host can only be reached from n8n, so the first
       # measurement of gate A (a `pi --version` from here) is refused.
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOItHReLpLr0DZHohVHBdqu7CePpsuQ3ANa0UsUX0xj+ pablo.bugarin.camara@gmail.com"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG1kMUYO4VHcsypjXFxKcmdzki6/L0dcIW2BW2eopotS deploy-runner"
     ];
 
     packages = with pkgs; [
