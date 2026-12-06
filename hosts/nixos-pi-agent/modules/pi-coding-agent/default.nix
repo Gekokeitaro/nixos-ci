@@ -27,12 +27,6 @@ in {
       description = "Path to settings.json copied to ~/.pi/agent/settings.json";
     };
 
-    extensions = lib.mkOption {
-      type = lib.types.listOf lib.types.path;
-      default = [];
-      description = "Extension files symlinked to ~/.pi/agent/extensions/";
-    };
-
     # The only secret this host has. It is not the catalog: a model list is edited whenever a model
     # is added, and encrypting it would mean a sops round-trip for an edit that has nothing to do
     # with the key. `pi-catalog` splices the two together at boot.
@@ -62,16 +56,15 @@ in {
       })
     ];
 
-    systemd.tmpfiles.rules =
-      [
-        "d ${home}/.pi 0755 ${user} users -"
-        "d ${agentDir} 0755 ${user} users -"
-        "d ${agentDir}/npm 0755 ${user} users -"
-        "d ${agentDir}/extensions 0755 ${user} users -"
-
-        "C+ ${agentDir}/settings.json 0644 ${user} users - ${cfg.settingsPath}"
-      ]
-      ++ lib.map (ext: "L+ ${agentDir}/extensions/${lib.baseNameOf ext} - - - - ${ext}") cfg.extensions;
+    # `settings.json` is not here: `pi-agent-sync` writes it on boot, as the user, and a tmpfiles copy
+    # of the same file was a second mechanism with the same effect.
+    systemd.tmpfiles.rules = [
+      "d ${home}/.pi 0755 ${user} users -"
+      "d ${agentDir} 0755 ${user} users -"
+      # Where the wrapper's `NPM_CONFIG_PREFIX` default points: `pi` installs the `packages` list from
+      # `settings.json` there.
+      "d ${agentDir}/npm 0755 ${user} users -"
+    ];
 
     # There is no plaintext path for the key and no switch to turn one on: the catalog in this
     # repository carries an empty `apiKey`, and this secret is the only copy that ever holds it.

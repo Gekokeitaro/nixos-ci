@@ -38,7 +38,6 @@ in {
     # on — the key lives in `secrets/pi-agent.yaml` and nowhere else.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.json;
-    extensions = [];
   };
 
   # The run host's own contract: the uid the cage runs as, its directories, the harness copy and

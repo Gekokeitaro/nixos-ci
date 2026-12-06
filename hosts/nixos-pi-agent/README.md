@@ -12,7 +12,6 @@ The `piCodingAgent` module (`modules/pi-coding-agent/default.nix`) provides:
 | `piCodingAgent.enable` | boolean | `false` | Enables the pi-coding-agent setup |
 | `piCodingAgent.modelsPath` | `path` | — | The catalog, with no API key; rendered to `~/.pi/agent/models.json` |
 | `piCodingAgent.settingsPath` | `path` | — | Copied to `~/.pi/agent/settings.json` |
-| `piCodingAgent.extensions` | `list of path` | `[]` | Extension files symlinked to `~/.pi/agent/extensions/` |
 | `piCodingAgent.sopsFile` | `path` | `../../secrets/pi-agent.yaml` | The sops file holding `pi-api-key` |
 
 `modelsPath` and `settingsPath` have no default on purpose: the files live in
@@ -24,13 +23,12 @@ When `enable = true`, the module:
    with `nodejs`, `ripgrep`, and `fd` on `PATH`, and setting
    `NPM_CONFIG_PREFIX`, `PI_SKIP_VERSION_CHECK`, and `PI_TELEMETRY`.
 2. Creates `~/.pi/agent/` directories via `systemd.tmpfiles.rules`, and copies
-   `settingsPath` → `~/.pi/agent/settings.json` (refreshed by `pi-agent-sync`).
+   `settingsPath` → `~/.pi/agent/settings.json` with the `pi-agent-sync` service.
 3. Declares `sops.secrets.pi-api-key` at `/run/secrets/pi-api-key` (0400, root)
    and asserts at evaluation that the host has an age key.
 4. Renders `~/.pi/agent/models.json` 0400 at boot with `pi-catalog`, which calls
    `modules/catalog`'s `pi-render-catalog`: the public catalog plus the key from
    sops. The run user's copy is rendered by `pi-seed` with the same script.
-5. Symlinks each entry in `extensions` into `~/.pi/agent/extensions/`.
 
 ## Configuration
 
@@ -108,5 +106,4 @@ sudo nixos-rebuild switch --flake .#nixos-pi-agent
 - This host is not covered by the automatic `llamaswap-rocm` deployment
   workflow; apply it manually.
 - `pi extensions install` may still hit npm permission issues inside the LXC.
-  Prefer declaring packages in `settings.json` or symlinking files through
-  `piCodingAgent.extensions`.
+  Prefer declaring packages in the `packages` list of `settings.json`.

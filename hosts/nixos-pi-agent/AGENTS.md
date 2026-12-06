@@ -67,8 +67,8 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
 ## Special config
 
 - `piCodingAgent.enable = true` in `configuration.nix`.
-- `modelsPath = ./config/models.json`; `settingsPath = ./config/settings.json`;
-  `extensions = []` (no extension files are symlinked).
+- `modelsPath = ./config/models.json`; `settingsPath = ./config/settings.json`. No extension
+  files: the module has no `extensions` option any more.
 - `models.json`: one provider named `llama-swap` whose `baseUrl` points to
   OmniRoute (`192.168.18.28:20128` in [INFRA.md](../../INFRA.md)) with a single
   slash. The API is `openai-completions`. Four live ids, each capped below the
@@ -186,12 +186,13 @@ Edit `config/settings.json` (`defaultModel`, `defaultThinkingLevel`, `theme`,
 `packages`). The module copies this file into `~/.pi/agent/settings.json` on
 boot.
 
-### Add a file-based extension
+### Add an extension
 
-1. Put the extension file under `hosts/nixos-pi-agent/` (create a directory if
-   you want to keep them together).
-2. Add its path to `piCodingAgent.extensions` in `configuration.nix`.
-3. Re-apply the configuration.
+There is no declarative path for one any more: `piCodingAgent.extensions` was a `listOf path` that
+this host left empty, and the option, its tmpfiles rule and the `extensions/` directory went with it.
+Two ways instead: a package in the `packages` list of `settings.json`, or a file copied by hand into
+`~/.pi/agent/extensions/`, which survives rebuilds because it lives in the user's home but is
+declared nowhere. Bring the option back if a file-based extension has to be reproducible.
 
 ### Install runtime packages
 
