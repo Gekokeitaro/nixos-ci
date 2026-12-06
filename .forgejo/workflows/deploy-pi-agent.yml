@@ -76,6 +76,19 @@ jobs:
             exit 1
           fi
 
+      # The aiTests pin lags behind every time the ai-tests repository gains
+      # commits. It is updated here, before building: the new rev ends up in
+      # the job log, because this change is not committed.
+      - name: Update the ai-tests pin
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME"
+          # The runner service pins its PATH in systemd and `nix` only shows up there
+          # after this host's next `nixos-rebuild`; the system profile already
+          # has it, so it is prepended. Remove this once the host is applied.
+          export PATH="/run/current-system/sw/bin:$PATH"
+          nix run .#update-ai-tests
+
       - name: Deploy
         run: |
           export HOME="$PWD/.ci-home"

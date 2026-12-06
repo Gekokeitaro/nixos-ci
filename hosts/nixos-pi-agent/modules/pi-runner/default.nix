@@ -397,7 +397,9 @@ in {
       # Group-writable: coreapi's slug gate renames a finished runs/<slug> aside
       # before a second launch would mix two attempts in one folder, and it does
       # that as the coreapi user through its pi-runner group membership.
-      "d ${root}/runs 0770 pi-runner pi-runner -"
+      # `90d` is an age like `meta`'s: a battery folder that old is deleted with its
+      # contents; `measurements/` in the ai-tests repo stays the durable record.
+      "d ${root}/runs 0770 pi-runner pi-runner 90d"
       # `pi-run`'s own record of each run: one folder per start, holding `meta.json` and the console.
       # `90d` is an age, applied by `systemd-tmpfiles-clean.timer` and not by the boot pass: a folder
       # that old is deleted with its contents. The rows those runs wrote are under `runs/` and stay.
