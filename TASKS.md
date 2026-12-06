@@ -26,11 +26,15 @@ two different hosts, while n8n requires the runner image to match the main one.
 `pi-fence-check` verifier and the `ERR` trap are gone, after three bugs — two in review and one
 that stopped a deploy. Unproven until the probe runs on the host: that this LXC lets systemd attach
 the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the slice
-still reaches the LAN and that the gateway is open on every port rather than 20128 alone. Two findings of the next step, from the same review: `pi-runner` had no `~/.pi/agent`, so `pi`
+still reaches the LAN and that the gateway is open on every port rather than 20128 alone.
+Two findings of the next step, from the same review: `pi-runner` had no `~/.pi/agent`, so `pi`
 started with no catalog — `pi-seed` now copies `models.json` and `settings.json` from the host's own
 config at boot — and `ai-tests/battery/bin/pi-guard` read `$HOME/.local/bin/pi`, which since 2026-12-06 is
 `GUARD_PI` → `pi` on `PATH` → that default, so what is left is `pi-run` giving the unit a `PATH`
-that reaches `pi` (or exporting `GUARD_PI=/run/current-system/sw/bin/pi`). The
+that reaches `pi` (or exporting `GUARD_PI=/run/current-system/sw/bin/pi`). **The guard fix is `ai-tests`
+`c7caf0d`, while this host pins `96e435f`**, so the seed still copies the old guard: advancing
+`aiTests.rev` — and its SRI, on a machine with `nix` — comes before the first guarded run, or that
+run fails exactly as it did yesterday. The
 procedure and the lines that decide it are in `../PLAN.md` (gate B1). One migration step sits in
 front of it: the host's kernel still holds the chain and the jump the deleted unit installed, and
 removing a unit removes neither, so the jump and the chain are deleted once, by hand, before the
