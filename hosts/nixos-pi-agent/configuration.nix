@@ -15,7 +15,8 @@
     # Not known from here: computing it needs `nix`. `fakeHash` makes the build fail with the real
     # value in the mismatch error; `nix-prefetch-git` prints the same value without building. Both
     # commands are in this host's AGENTS.md.
-    hash = pkgs.lib.fakeHash;
+    #hash = pkgs.lib.fakeHash;
+    hash = "sha256-g65uMU6nIdcZ/QraOfc9Npyr1Va3f4ZVa54IMLXhEqY=";
   };
 in {
   imports = [
