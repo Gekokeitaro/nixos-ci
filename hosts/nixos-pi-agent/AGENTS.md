@@ -176,8 +176,11 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   therefore the only supported way in, and it checks its own cgroup instead of trusting the caller —
   in either spelling cgroupfs may choose, since systemd escapes the hyphen of a slice name as
   `\x2d` on some versions.
-- The automatic deployment workflow only covers `nixos-llamaswap-rocm`; this
-  host is applied manually.
+- `.forgejo/workflows/deploy-pi-agent.yml` deploys this host, and **only by dispatch**: it has no
+  `push` trigger, because the switch restarts `pi-seed` and, when this module changes, the slice a
+  battery lives in. It refuses while a `pi-run-*` unit is active, and verifies after the switch that
+  `pi-seed` is active and the slice still reads `IPAddressDeny=any`. A key cannot authorise itself,
+  so the first deployment of this host is manual, from the parent repository.
 
 ## Modification guide
 

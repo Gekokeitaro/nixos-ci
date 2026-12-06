@@ -86,7 +86,17 @@ ssh nixos-pi-agent@<IP>
 
 ## Apply changes
 
-Remote:
+The workflow is the normal way, and it is **dispatch only** — no push trigger, because a switch
+restarts the slice a battery runs in:
+
+```bash
+curl -sS -X POST -H "Authorization: token $TOKEN" \
+  http://192.168.18.10:3000/api/v1/repos/<owner>/nixos-ci/actions/workflows/deploy-pi-agent.yml/dispatches \
+  -H 'Content-Type: application/json' -d '{"ref":"main"}'
+```
+
+By hand, when the workflow cannot reach the host (first deployment: the deploy key cannot authorise
+itself; or the host is off):
 
 ```bash
 nixos-rebuild switch --flake .#nixos-pi-agent --target-host <user>@<ip> --elevate=sudo
@@ -103,7 +113,8 @@ sudo nixos-rebuild switch --flake .#nixos-pi-agent
 - The run side — the `pi-runner` account, the seeded harness and the network fence —
   lives in `modules/pi-runner/default.nix` and is described in
   [AGENTS.md](AGENTS.md); its open work is in [TASKS.md](../../TASKS.md).
-- This host is not covered by the automatic `llamaswap-rocm` deployment
-  workflow; apply it manually.
+- `.forgejo/workflows/deploy-pi-agent.yml` deploys this host by dispatch, and refuses while a
+  `pi-run-*` unit is running: `pi-runner.slice` restarts under the battery otherwise. Its file name
+  is the dispatch API contract, like `deploy-llamaswap.yml` (ADR 0005).
 - `pi extensions install` may still hit npm permission issues inside the LXC.
   Prefer declaring packages in the `packages` list of `settings.json`.

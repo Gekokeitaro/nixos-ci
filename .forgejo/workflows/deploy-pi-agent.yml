@@ -1,0 +1,124 @@
+name: deploy-pi-agent
+
+# `nixos-pi-agent` is the closed run host, and its switch is not like the llama-swap
+# one: it restarts `pi-seed` and, whenever the run module changes, the slice a battery
+# lives in. A push trigger would therefore kill hours of work with nobody deciding to,
+# which is why this workflow has none — `deploy-llamaswap.yml` can afford one because a
+# measurement there is minutes.
+#
+# Dispatch it when the host should move: a person from the Forgejo UI, or n8n through
+# `POST /repos/{owner}/{repo}/actions/workflows/deploy-pi-agent.yml/dispatches`. The
+# file name is part of that API contract, as with `deploy-llamaswap.yml` (ADR 0005).
+on:
+  workflow_dispatch:
+
+# Serialised and never cancelled, for the same reason as the llama-swap workflow: a
+# second dispatch must queue behind a switch, not abort it halfway.
+concurrency:
+  group: deploy-pi-agent
+  cancel-in-progress: false
+
+env:
+  DEPLOY_KEY: /run/credentials/forgejo-runner-ci.service/deploykey
+
+jobs:
+  deploy:
+    name: deploy nixos-pi-agent
+    runs-on: host
+    env:
+      HOST: 192.168.18.24
+      HOST_USER: nixos-pi-agent
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check over SSH that the LXC is up
+        run: |
+          if ! timeout 5 bash -c "echo > /dev/tcp/$HOST/22"; then
+            echo "::error::SSH not available on $HOST: the run host is powered off, or INFRA.md holds a stale address. Nothing was deployed."
+            exit 1
+          fi
+
+      # The deploy key is authorised in `hosts/nixos-pi-agent/configuration.nix`. It
+      # works only after that file has been applied on the host once by hand, because a
+      # key cannot authorise itself — the first deployment of this host is manual.
+      - name: Check that the deploy key is authorized
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          if ! ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              "$HOST_USER@$HOST" true; then
+            echo "::error::The deploy key is not authorized on $HOST yet: apply hosts/nixos-pi-agent/configuration.nix there by hand once. A key cannot deploy itself."
+            exit 1
+          fi
+
+      # The one thing this host has that the others do not: work that lasts hours and
+      # cannot be resumed. `pi-run` runs the battery as a transient unit named
+      # `pi-run-<stamp>-<pid>`, so a running one is the question, and `--collect` means a
+      # finished one is gone and cannot be mistaken for it. Read as the login user: no
+      # privilege is needed to list units.
+      - name: Refuse while a battery is running
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          running=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$HOST_USER@$HOST" \
+            "systemctl list-units --type=service --state=running --plain --no-legend 'pi-run-*'" || true)
+          if [ -n "$running" ]; then
+            echo "::error::A battery is running on $HOST; the switch would restart the slice underneath it. Dispatch again when it ends."
+            echo "$running"
+            exit 1
+          fi
+
+      - name: Deploy
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          export NIX_SSHOPTS="-i $DEPLOY_KEY \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+
+          nixos-rebuild switch --flake ".#$HOST_USER" \
+            --target-host "$HOST_USER@$HOST" --elevate=sudo
+
+      # A switch that exits 0 can still leave the host without the tree a run needs: the
+      # seed is what copies the harness, so a failed seed is the deployment's own failure
+      # and not a detail. Both reads work as the login user.
+      - name: Verify what the switch left behind
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$HOST_USER@$HOST" 'bash -s' <<'REMOTE'
+          set -eu
+
+          echo "generation: $(readlink /run/current-system)"
+
+          seed=$(systemctl is-active pi-seed || true)
+          if [ "$seed" != "active" ]; then
+            echo "pi-seed is '$seed': the harness and the run user's catalog were not seeded."
+            systemctl status pi-seed --no-pager --lines=20 || true
+            exit 1
+          fi
+          echo "pi-seed: active"
+
+          deny=$(systemctl show pi-runner.slice -p IPAddressDeny --value)
+          allow=$(systemctl show pi-runner.slice -p IPAddressAllow --value)
+          if [ "$deny" != "any" ]; then
+            echo "pi-runner.slice has IPAddressDeny='$deny': a run would reach the LAN unfenced."
+            exit 1
+          fi
+          echo "pi-runner.slice: deny=$deny allow=$allow"
+          REMOTE
