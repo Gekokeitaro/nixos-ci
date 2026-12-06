@@ -7,6 +7,10 @@ deployed on the host, in [`../../MEMORY.md`](../../MEMORY.md).
 
 Last updated: 2026-12-05.
 
+The manual — components, ports, the commands worth typing — is [`MANUAL.html`](MANUAL.html). It
+repeats what this file and [`AGENTS.md`](AGENTS.md) already say, so it will fall behind: `AGENTS.md`
+is the source of truth and the manual is a reading aid.
+
 ## llama-swap's own HTTP surface, read 2026-12-05
 
 Version **268** (`/api/version`: commit `2576af3`, build 2026-10-28T03:25:51Z), unit `llama-swap`

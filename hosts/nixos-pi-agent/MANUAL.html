@@ -459,8 +459,9 @@ the catalog.</p>
     <code>.sops.yaml</code>.</td></tr>
     <tr><td><code>hosts/nixos-pi-agent/AGENTS.md</code></td>
     <td>The host's rules: the catalog invariant, the fence, the pin, the secret.</td></tr>
-    <tr><td><code>hosts/nixos-pi-agent/MEMORY.md</code>, <code>TASKS.md</code></td>
-    <td>Live state and what is open. <code>PLAN.md</code> session 10 owns the launch decision.</td></tr>
+    <tr><td><code>hosts/nixos-pi-agent/MEMORY.md</code></td>
+    <td>A pointer only: the deployed state is the hosts table in <code>MEMORY.md</code>, the open work
+    is <code>TASKS.md</code>, and <code>PLAN.md</code> session 10 owns the transport decision.</td></tr>
   </tbody>
 </table>
 
@@ -484,9 +485,10 @@ the catalog.</p>
 
 <footer>
   This page is a reading aid, not the source of truth. The rules live in
-  <code>hosts/nixos-pi-agent/AGENTS.md</code>, the live state in its <code>MEMORY.md</code>, the
-  addresses in <code>INFRA.md</code>, the open work in <code>TASKS.md</code> and
-  <code>PLAN.md</code> — when they disagree with this page, they win.
+  <code>hosts/nixos-pi-agent/AGENTS.md</code>, the state in <code>MEMORY.md</code>, the addresses in
+  <code>INFRA.md</code>, the open work in <code>TASKS.md</code> and <code>PLAN.md</code> — when they
+  disagree with this page, they win. The host's own <code>MEMORY.md</code> says the same thing and
+  points here.
 </footer>
 
 </main>
