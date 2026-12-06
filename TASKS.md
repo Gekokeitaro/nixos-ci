@@ -32,6 +32,20 @@ front of it: the host's kernel still holds the chain and the jump the deleted un
 removing a unit removes neither, so the jump and the chain are deleted once, by hand, before the
 probe reads anything (`-D` on `OUTPUT`, then `-F` and `-X` on the chain).
 
+The three bugs that ended the `iptables` fence, all closed, so nothing of it is left to repair:
+
+1. **An open window while installing.** The jump to the chain went in before the chain held its
+   reject, so a failure between the two left the uid open. Reversed in review: the reject exists
+   first, the jump second. Never reached a host.
+2. **A failed install reported as `active`.** The `ERR` trap's own last command succeeded, so
+   without `exit $rc` systemd read success while the chain sat closed. Fixed in the same review.
+3. **A verifier that lied, and took the deploy with it (2026-12-06).** It required the last rule to
+   end at `-j REJECT`, and `iptables -S` always appends `--reject-with icmp-port-unreachable`, so a
+   correctly installed fence read as missing: the armed trap closed the chain and
+   `switch-to-configuration` stopped at status 4 with the host half switched. A negative test inside
+   a fail-closed path turns a test bug into an outage — which is the property of the unit that
+   replaced it: there is no test left to be wrong.
+
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
 token outside the cage, and the human merges behind `pi:approved` while any agent may raise

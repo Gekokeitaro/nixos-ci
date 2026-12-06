@@ -91,6 +91,15 @@ rotate the key, which is in this repository's history.
   It is the reference 9B, first on purpose; moving it or widening it moves every variant with it.
   `pi` also prints `Model "…:implementer" not found for provider "llama-swap". Using custom model
   id.` on stderr for each such run — that warning is the mechanism working, not a failure.
+
+  **The gateway does resolve the suffix, so the fallback invents nothing (measured 2026-12-06).**
+  `192.168.18.28:20128` lists 64 ids under `llamacpp/`, **50 of them with a suffix**, and each of the
+  four models above exposes the bare id plus `implementer`, `instruct`, `integrator`, `planner`,
+  `reviewer` and `supervisor`; `llama-swap` on `192.168.18.11:8080` serves the same 50 presets
+  without the prefix. `pi` forwards the string untouched and only fails to find it in its own table,
+  so the copy changes the metadata `pi` carries and never which model answers: the sampling still
+  comes from the preset the gateway matches. The warning is therefore no evidence that a suffix
+  exists — an undeclared one comes back as the server's 400, not as a client-side refusal.
 - `settings.json`: `theme = "dark"`, `defaultProvider = "llama-swap"`,
   `defaultModel = "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL"` (the reference),
   `defaultThinkingLevel = "medium"`, and npm `packages` (`pi-skills`,
