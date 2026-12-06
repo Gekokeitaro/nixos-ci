@@ -42,9 +42,39 @@ in {
       type = lib.types.path;
       description = "Settings copied to =pi-runner='s ~/.pi/agent/settings.json at boot.";
     };
+
+    # The run user's catalog holds the same API key as the login user's, so it is the one file that
+    # has to follow sops instead of the plaintext config. With this on, `pi-seed` leaves it alone and
+    # `sops.secrets` writes `~pi-runner/.pi/agent/models.json`; the assertion below keeps the two
+    # flags from drifting apart, which is the only thing that would otherwise warn nobody.
+    catalogFromSops = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        When true, the host declares a sops secret for =pi-runner='s `models.json` and `pi-seed`
+        does not copy the plaintext catalog.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
+    # One plaintext copy of the key is a decision; two, where only one moves to sops, is an accident
+    # nobody sees until it is a leak. The flags move together or not at all.
+    assertions = [
+      {
+        assertion = (config.piCodingAgent.useSops or false) == cfg.catalogFromSops;
+        message = ''
+          pi-runner's catalog and sops disagree: ${
+            if cfg.catalogFromSops
+            then "piRunner.catalogFromSops is on while useSops is off, so nothing writes ~pi-runner/.pi/agent/models.json"
+            else "useSops is on while pi-seed would copy config/models.json into pi-runner's home, a second plaintext copy of the key"
+          }.
+          Turn both on together — declaring a sops secret for ~pi-runner/.pi/agent/models.json — or
+          both off.
+        '';
+      }
+    ];
+
     # No shell, no key, no password, no home of its own beyond the run root: the account is a uid
     # and an owner, and work reaches it through `sudo -u pi-runner`, never through a login.
     users.groups.pi-runner = {};
@@ -87,10 +117,14 @@ in {
         chown -R pi-runner:pi-runner ${harness}
 
         # Copied, not linked: `pi` rewrites parts of `settings.json` and a store symlink would fail
-        # that write. Same two files the login user reads, from the host's own config.
+        # that write. Settings carry no secret, so they always come from the host's config.
         install -d -o pi-runner -g pi-runner -m 0755 ${agentDir}
-        install -o pi-runner -g pi-runner -m 0644 ${cfg.modelsPath} ${agentDir}/models.json
         install -o pi-runner -g pi-runner -m 0644 ${cfg.settingsPath} ${agentDir}/settings.json
+      ''
+      + lib.optionalString (!cfg.catalogFromSops) ''
+        # The catalog carries the API key: with `catalogFromSops` the secret owns this path and this
+        # line must not exist, or the seed would overwrite it on the next boot.
+        install -o pi-runner -g pi-runner -m 0644 ${cfg.modelsPath} ${agentDir}/models.json
       '';
     };
 

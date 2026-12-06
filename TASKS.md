@@ -96,7 +96,10 @@ Two findings of the 2026-12-06 review that are open, neither of them blocking ga
   parent. Fix: create `~/.pi/agent` in `system.activationScripts`, or render the secret under
   `/run/secrets` (owner `nixos-pi-agent`, mode 0400) and point the existing `L+` rule at it.
   Unmeasurable until the age key exists, so it is a note for the day sops is finished, not a
-  defect to chase now.
+  defect to chase now. **And there are two copies to move, not one:** `pi-seed` writes the plaintext
+  catalog into `pi-runner`'s home, so the flip has to cover that path too — `pi-runner`'s module
+  refuses to evaluate while `useSops` and `piRunner.catalogFromSops` disagree, which is the
+  reminder that no other step would give.
 - **The seeded harness loses its revision.** The copy at `/var/lib/pi-agent/harness/battery`
   has no `.git`, and `run.sh` takes `HARNESS=$(git -C "$ROOT" rev-parse --short HEAD)` from
   it, so a run from the run host records `unknown` and nothing ties its rows back to the

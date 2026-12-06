@@ -136,7 +136,11 @@ rotate the key, which is in this repository's history.
   remote deployment will fail.
 - The agent depends on OmniRoute at `192.168.18.28:20128` in [INFRA.md](../../INFRA.md); if it moves, update
   `config/models.json`.
-- The API key is plaintext in `models.json`; the sops path is prepared and off.
+- The API key is plaintext in `models.json`; the sops path is prepared and off. It reaches **two**
+  homes — the login user's and `pi-runner`'s, both written from `config/models.json` — so the flip
+  has to move both; `piRunner.catalogFromSops` says the seed will not write that file, and the
+  module asserts it agrees with `useSops`, so evaluation fails rather than minting a second
+  plaintext key.
 - **A run inherits the slice, so there is no interface here to inherit.** Nothing in this
   repository fixes how a run is launched: it is fenced when it starts inside `pi-runner.slice`
   (`systemd-run --slice=pi-runner …` until `pi-run` exists, `Slice=pi-runner` afterwards). The
