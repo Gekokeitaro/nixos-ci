@@ -84,6 +84,21 @@ in {
         assertion = config.sops.age.keyFile != null || config.sops.age.sshKeyPaths != [];
         message = "piCodingAgent needs config.sops.age.keyFile or sshKeyPaths to read ${cfg.sopsFile}.";
       }
+      {
+        # The first entry is the template for every role variant: `--model "<id>:role"` misses the
+        # lookup, `resolveCliModel` falls back to `providerModels[0]`, and the variant copies that
+        # window. So widening the first entry widens all of them, and nothing at runtime would say
+        # so — a variant would simply compact later than the run needs. Checked here instead.
+        assertion = let
+          models = (builtins.fromJSON (builtins.readFile cfg.modelsPath)).providers."llama-swap".models;
+        in
+          models != [] && (builtins.head models).contextWindow <= 65536;
+        message = ''
+          ${toString cfg.modelsPath}: the first `llama-swap` model must exist and stay at or below
+          65536 of `contextWindow`. It is the template every role variant inherits, so widening it
+          widens all of them.
+        '';
+      }
     ];
 
     # Root renders it because root is who can read the secret, and the file it hands back is 0400 for
