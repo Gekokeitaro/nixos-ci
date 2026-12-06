@@ -203,7 +203,8 @@ Everything that is not `--guard` or `--timeout` goes to `battery/run.sh` unchang
    git records that file `100644` and the store serves it `0444`;
 4. refuses a `--model` the catalog under `~/.pi/agent/models.json` does not list, naming the ids it
    has: a typo there otherwise takes the lock and shows up as `ERR_API` on the first row, minutes
-   later, which reads as a gateway fault;
+   later, which reads as a gateway fault. A catalog it cannot read at all is refused too, pointing
+   at `pi-seed`: skipping that would hand the battery a `pi` with no provider;
 5. takes `/run/pi-agent/run.lock` on **fd 9** and leaves it open for the whole battery, so a second
    run is refused with exit 2 instead of breaking `run.sh`'s own `flock`;
 6. writes `meta/<stamp>/meta.json` (`running` first, then `finished`/`died` with the exit code) and

@@ -160,10 +160,12 @@
     # ERR_API on the first row, minutes later, which reads as a gateway fault. Refused here, with
     # the ids the catalog does answer.
     catalog=$root/.pi/agent/models.json
-    if [ -r "$catalog" ]; then
-      jq -e --arg m "$model" '[.providers[]?.models[]?.id] | any(. == $m)' "$catalog" >/dev/null ||
-        die "no '$model' in $catalog; ids: $(jq -r '[.providers[]?.models[]?.id] | join(" | ")' "$catalog")"
-    fi
+    # A catalog that cannot be read is the seed failing, not a run with nothing to check: skipping
+    # the check here would hand the battery a `pi` with no provider, which fails later as a model.
+    [ -r "$catalog" ] ||
+      die "cannot read $catalog: the seed did not render it; sudo systemctl restart pi-seed"
+    jq -e --arg m "$model" '[.providers[]?.models[]?.id] | any(. == $m)' "$catalog" >/dev/null ||
+      die "no '$model' in $catalog; ids: $(jq -r '[.providers[]?.models[]?.id] | join(" | ")' "$catalog")"
 
     # The pre-check owed by this unit instead of by the slice: a missing harness must fail this run
     # loudly. `run.sh` is invoked through bash, so it needs no executable bit — `pi-guard` does.
