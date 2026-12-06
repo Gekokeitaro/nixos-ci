@@ -184,10 +184,16 @@ in {
     # reviews and a half-applied deploy (`../../AGENTS.md`).
     systemd.slices."pi-runner" = {
       description = "Where a battery runs, closed to everything but ${gateway}";
-      # The harness and the catalog have to exist before anything lands here, and a failed seed takes
-      # the slice with it: a run without its harness, or without a provider, is not a run.
-      requires = ["pi-seed.service"];
+      # `wants`, not `requires`: `Requires=` propagates the stop, so restarting the seed — which every
+      # harness-pin change does — would stop the slice and take a run in flight with it, and an eight
+      # hour battery is not worth losing to a dependency that was meant to protect it. Ordering stays,
+      # so the first boot still finds both trees in place.
+      wants = ["pi-seed.service"];
       after = ["pi-seed.service"];
+      # What replaces the missing guarantee is the unit that starts a run, not this one: `pi-run` owes
+      # `ExecStartPre=test -x ${harness}/battery/run.sh`, which fails that run loudly instead of the
+      # slice silently accepting a run without a harness. A failed seed is still visible elsewhere —
+      # `systemctl is-failed pi-seed`, which gate B1 reads.
       sliceConfig = {
         IPAddressDeny = "any";
         # `localhost` is the symbolic name for 127.0.0.0/8 and ::1/128. Loopback stays open because
