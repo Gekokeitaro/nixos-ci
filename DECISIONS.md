@@ -298,3 +298,10 @@ the skill for how, `AGENTS.md` for what is forbidden.
 evidence for that GGUF only. The shape stays an attrset because the rendered
 `cmd` must stay readable in the file that serves it. This entry reaches the
 log's 300-line ceiling; the next decision becomes an ADR under `docs/adr/`.
+
+---
+
+The log is frozen at 300 lines, as its own last entry asked. Decisions reached after
+2026-11-15 are ADRs under `docs/adr/`; the next one, proposed and not yet accepted, is
+[ADR 0008](docs/adr/0008-the-task-stage-builds-its-own-systemd-run.md) — the executor of
+the `task` stage.
