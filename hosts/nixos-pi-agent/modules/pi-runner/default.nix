@@ -44,6 +44,7 @@
       pi-coding-agent # `pi`, which the guard looks up from PATH when GUARD_PI is unset
       nodejs # run.sh exits 2 with "cannot find node" without it
       bubblewrap # GUARD=1 is bwrap
+      git # t29 builds its fixture repository inside work/
       # What the login user's wrapper adds to `pi`s PATH for its search tool. The run gets the raw
       # package, so the same two binaries are named here instead of assumed.
       ripgrep
@@ -290,6 +291,41 @@
     printf 'pi-run: exit %s (%s)\n' "$rc" "$meta_dir" | tee -a "$console"
     exit "$rc"
   '';
+
+  # The cage `GUARD=1` already builds, as a command of its own: everything read-only except the
+  # run's work/, sessions/ and tmp/, with `$HOME/.pi/agent` overlaid so `pi`'s trust.json.lock
+  # lands in a tmpfs instead of killing it on a read-only home. It is `battery/bin/pi-guard` from
+  # the pinned harness plus the three writable dirs defaulted under the run root — the mount set
+  # keeps one owner, and a `bwrap` inside `bwrap` is never needed. gate B1's probe is
+  # `sudo -u pi-runner pi-cage pi --version`.
+  piCage = pkgs.writeShellScriptBin "pi-cage" ''
+    set -euo pipefail
+
+    root=${root}
+    export PATH=${lib.makeBinPath [
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.bubblewrap
+      pkgs.pi-coding-agent
+      pkgs.ripgrep
+      pkgs.fd
+    ]}:$PATH
+
+    # pi-guard mounts `$HOME/.pi/agent` as an overlay; for the run user that is the seeded agent
+    # dir, so HOME is pinned to the run root whoever calls this.
+    export HOME=$root
+
+    # The three dirs run.sh hands pi-guard per test, fixed here so a session stays reopenable
+    # (`pi --session-dir …/sessions --session …`) after the command ends. PI_CAGE_ROOT moves the
+    # whole cage for a caller that wants its own.
+    cage=''${PI_CAGE_ROOT:-$root/cage}
+    mkdir -p "$cage/work" "$cage/sessions" "$cage/tmp"
+    export SANDBOX_WORK=$cage/work
+    export SANDBOX_SESSIONS=$cage/sessions
+    export SANDBOX_TMP=$cage/tmp
+
+    exec ${cfg.harnessSource}/battery/bin/pi-guard "$@"
+  '';
 in {
   options.piRunner = {
     enable = lib.mkEnableOption "the pi runner account, its directories and its network policy";
@@ -297,9 +333,10 @@ in {
     harnessSource = lib.mkOption {
       type = lib.types.path;
       description = ''
-        The ai-tests checkout whose `battery/` is seeded into /var/lib/pi-agent/harness at boot.
-        A store path is read-only and `run.sh` writes `runs/` beside itself, so the working tree is
-        a copy and `battery/runs` is a symlink to the writable root.
+        The packaged ai-tests tree whose `battery/` and `node_modules/` are seeded into
+        /var/lib/pi-agent/harness at boot. A store path is read-only and `run.sh` writes `runs/`
+        beside itself, so the working tree is a copy and `battery/runs` is a symlink to the
+        writable root.
       '';
     };
 
@@ -345,8 +382,12 @@ in {
     };
 
     # Installed for root: `pi-run` is run with `sudo`, and the launcher half re-execs inside the
-    # slice from there. Never setuid — the privilege stays in the `systemd-run` line.
-    environment.systemPackages = [piRun];
+    # slice from there. Never setuid — the privilege stays in the `systemd-run` line. `pi-cage`
+    # sits beside it for the same reason: gate B1 probes it as `sudo -u pi-runner pi-cage …`.
+    environment.systemPackages = [
+      piRun
+      piCage
+    ];
 
     systemd.tmpfiles.rules = [
       "d ${root} 0750 pi-runner pi-runner -"
@@ -356,6 +397,9 @@ in {
       # that old is deleted with its contents. The rows those runs wrote are under `runs/` and stay.
       "d ${root}/meta 0750 pi-runner pi-runner 90d"
       "d ${root}/harness 0750 pi-runner pi-runner -"
+      # pi-cage's three writable dirs; the script mkdir -p's them for a caller that is not
+      # pi-runner, this just keeps the owner right on a fresh boot.
+      "d ${root}/cage 0750 pi-runner pi-runner -"
       # /run, so a reboot drops a stale holder with everything else. `f` writes it 0644: the lock
       # has to be openable by whoever takes it, and the file carries no state of its own.
       "d /run/pi-agent 0755 root root -"
@@ -389,6 +433,12 @@ in {
         rm -rf ${harness}/battery
         cp -r ${cfg.harnessSource}/battery ${harness}/battery
         chmod -R u+w ${harness}/battery
+        # jsdom and pi-ai live beside battery/, which is where run.sh's NODE_PATH looks for them.
+        rm -rf ${harness}/node_modules
+        cp -r ${cfg.harnessSource}/node_modules ${harness}/node_modules
+        # Same reason as battery/: the store serves 0555/0444 and the next seed must be able to
+        # replace this tree.
+        chmod -R u+w ${harness}/node_modules
         # git records these 100644 and the store serves them 0444, so the copy arrives without the
         # executable bit `GUARD=1` needs on `bin/pi-guard`. Set here, once, instead of in every
         # caller that has to remember it.

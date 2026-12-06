@@ -22,6 +22,7 @@
     pkgs = nixpkgs.legacyPackages.${system};
     updateScript = import ./utils/update-llama-cpp.nix {inherit pkgs;};
     updateBenchRunnerScript = import ./utils/update-llama-bench-runner.nix {inherit pkgs;};
+    updateAiTestsScript = import ./utils/update-ai-tests.nix {inherit pkgs;};
   in {
     apps.${system} = {
       update-llama-cpp = {
@@ -32,6 +33,11 @@
       update-llama-bench-runner = {
         type = "app";
         program = "${updateBenchRunnerScript}/bin/update-llama-bench-runner";
+      };
+
+      update-ai-tests = {
+        type = "app";
+        program = "${updateAiTestsScript}/bin/update-ai-tests";
       };
     };
 

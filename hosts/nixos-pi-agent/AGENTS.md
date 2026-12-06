@@ -43,9 +43,18 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   reaches `pi`: a systemd unit gets `defaultPath`, which has no `pi` in it. `pi-run` exports that
   `PATH` itself, so nothing has to be set per call. The same guard mounts `$HOME/.pi/agent` as an
   overlay, which is the directory `pi-seed` fills.
-- `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`):
-  `battery/` from that checkout is the harness the runs execute, and the revision a
-  run used is what its `meta.json` quotes.
+- `git` — t29 builds its fixture repository inside `work/`.
+- `pi-cage` — the `GUARD=1` cage as a command of its own: `battery/bin/pi-guard` from
+  the pinned harness plus the three writable dirs (`work/`, `sessions/`, `tmp/`)
+  defaulted under `/var/lib/pi-agent/cage`, so everything else stays read-only and
+  `$HOME/.pi/agent` is overlaid onto a tmpfs. Gate B1 probes it as
+  `sudo -u pi-runner pi-cage pi --version`; `PI_CAGE_ROOT` moves the whole cage.
+- `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`) and
+  packaged by `packages/ai-tests-harness` into `battery/` plus the `node_modules`
+  (`jsdom`, `@earendil-works/pi-ai`) that `run.sh` resolves through `NODE_PATH`, with
+  `REVISION` baked in and `runs` linked to `/var/lib/pi-agent/runs`. `pi-seed` copies
+  `battery/` and `node_modules/` into the harness at boot, and the revision a run used
+  is what its `meta.json` quotes.
 - `config/models.json` — provider and model catalog.
 - `config/settings.json` — runtime defaults and npm packages.
 
@@ -62,7 +71,7 @@ sops is **always on**, with no plaintext alternative to select. The flake import
 services splice the key back in at boot: `pi-catalog` writes the login user's
 `~/.pi/agent/models.json` 0400 and `pi-seed` writes `pi-runner`'s. Editing a model is
 editing `config/models.json` and switching; editing the key is `sops` on that file.
-What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`).
+What is still pending is rotating the OmniRoute key (`TASKS.md`).
 
 ## Special config
 
@@ -114,16 +123,16 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   `pi-powerline-footer`, `@luxusai/pi-hindsight`, `pi-web-access`).
 - The module wraps `pi` with `NPM_CONFIG_PREFIX=~/.pi/agent/npm/`,
   `PI_SKIP_VERSION_CHECK=1`, and `PI_TELEMETRY=0`.
-- `systemd.tmpfiles.rules` creates `~/.pi/agent/` directories, symlinks
-  `models.json`, and copies `settings.json`; `pi-agent-sync` copies settings on
-  boot.
+- `systemd.tmpfiles.rules` creates `~/.pi/`, `~/.pi/agent/`, and `~/.pi/agent/npm` directories;
+  `pi-catalog` renders `~/.pi/agent/models.json` 0400 at boot, and `pi-agent-sync` copies
+  `settings.json` on boot.
 - User `nixos-pi-agent` with `extraGroups = ["wheel"]` and four SSH keys
   (PopOS OCT 2024, NixOS-CI MAY 2026, nixos-n8n SEP 2026, and the dev host's
   `pablo.bugarin.camara@gmail.com`).
 - `piRunner.enable = true`: the `pi-runner` system account (no shell, no key),
   `/var/lib/pi-agent/{runs,harness,.pi/agent}`, `/run/pi-agent/run.lock`, the `pi-seed`
-  unit that copies the harness from the pinned checkout (`battery/runs` is a symlink to
-  `../runs`, because a store path is read-only and `run.sh` writes beside itself) and copies
+  unit that copies `battery/` and `node_modules/` from the packaged pin (`battery/runs` is a symlink to
+  `/var/lib/pi-agent/runs`, because a store path is read-only and `run.sh` writes beside itself) and copies
   the catalog and settings into the run user's own `~/.pi/agent`, and the network policy the
   `pi-runner` slice carries. `piRunner.harnessRev` is the pin as a value: the seed writes it to
   `battery/REVISION` beside `run.sh` — `ROOT` there is `battery/`, so the file has to sit inside it —
@@ -200,8 +209,8 @@ per-test ceiling (900 s by default) and not this. `pi-run`
 1. refuses outside `pi-runner.slice` unless it is root, and re-execs itself inside it when it is
    (`systemd-run --slice=pi-runner --uid=pi-runner --pipe --wait --collect`, so the exit code comes
    back and the console stays attached);
-2. sets `PATH` and `HOME` itself, with `pi`, `node`, `flock`, `bwrap`, `jq`, `ripgrep` and `fd`
-   named in the module, and the two `PI_*` variables the login user's wrapper sets
+2. sets `PATH` and `HOME` itself, with `pi`, `node`, `flock`, `bwrap`, `git`, `jq`,
+   `ripgrep` and `fd` named in the module, and the two `PI_*` variables the login user's wrapper sets
    (`PI_TELEMETRY=0`, `PI_SKIP_VERSION_CHECK=1`), because the run gets the raw package: telemetry
    would reach for an address the fence denies, and a version check that cannot connect is a delay
    before the first token that reads as a slow model;
@@ -276,11 +285,17 @@ nix run nixpkgs#nix-prefetch-git -- \
 
 The fallback is the build itself: leave `hash = pkgs.lib.fakeHash`, run the switch
 on this host, and Nix answers `got: sha256-…` in the hash-mismatch error. The value
-is identical; the only cost is one failed build.
+is identical; the only cost is one failed build. `nix run .#update-ai-tests` does
+the same bump for the `aiTests` pin (rev in `aiTestsRev`, hash in the fetchgit
+block); it also reminds that the pinned commits must be pushed to GitLab first,
+and that `ai-tests-harness`'s `pnpmDeps` hash needs the same treatment.
 
 A new harness revision is a new `rev` with its own hash, never a branch: the
 revision is what a run's `meta.json` quotes, so the two runs of one battery stay
-comparable.
+comparable. The pin must exist on GitLab before `fetchgit` can see it. The
+`ai-tests-harness` package carries a second hash of its own — `pnpmDeps`, also
+`pkgs.lib.fakeHash` until built — which the same build-on-a-nix-machine rule fills:
+the mismatch error prints it.
 
 ## Skills
 

@@ -7,19 +7,31 @@
   # on a rebuild and two machines that build it get one store path. A revision rather than a branch,
   # because a run's `meta.json` quotes the harness it ran, and a branch would make two runs of one
   # battery incomparable.
-  # Named once: `fetchgit` needs it, and so does `pi-run`, which records it in a run's `meta.json`
-  # — the seeded tree has no `.git`, so `git rev-parse` there would answer `unknown`.
-  aiTestsRev = "96e435f72b3c5b7e760d173e0962fb4009faca7f";
+  # Named once: `fetchgit` needs it, `pi-run` records it in a run's `meta.json` — the seeded tree
+  # has no `.git`, so `git rev-parse` there would answer `unknown` — and the harness package bakes
+  # it into `battery/REVISION`.
+  #
+  # WARNING: this rev is local `main` HEAD of ai-tests and is NOT pushed to GitLab yet — the
+  # fetch fails until it is. `fakeHash` is a placeholder for the same reason plus the missing
+  # `nix` on this machine: `nix-prefetch-git` (command in this host's AGENTS.md) prints the real
+  # SRI once the rev is fetchable. Paste rev and hash together; never one of them.
+  aiTestsRev = "a6b8135f79e790dbe1ddc9a5498988c695a8299f";
   aiTests = pkgs.fetchgit {
     url = "https://gitlab.com/Gekokeitaro/ai-tasks-tests.git";
     rev = aiTestsRev;
     # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
     fetchSubmodules = false;
-    # Not known from here: computing it needs `nix`. `fakeHash` makes the build fail with the real
-    # value in the mismatch error; `nix-prefetch-git` prints the same value without building. Both
-    # commands are in this host's AGENTS.md.
-    #hash = pkgs.lib.fakeHash;
-    hash = "sha256-g65uMU6nIdcZ/QraOfc9Npyr1Va3f4ZVa54IMLXhEqY=";
+    hash = pkgs.lib.fakeHash;
+  };
+
+  # The runnable harness: `battery/` plus the `node_modules` (jsdom, pi-ai) `run.sh` resolves
+  # through NODE_PATH, `REVISION` baked in and `runs` linked to the run root. The seed copies
+  # `battery/` and `node_modules/` into /var/lib/pi-agent/harness because the run writes beside
+  # itself; the store path itself stays read-only.
+  aiTestsHarness = import ./packages/ai-tests-harness {
+    inherit pkgs;
+    src = aiTests;
+    rev = aiTestsRev;
   };
 in {
   imports = [
@@ -44,10 +56,10 @@ in {
   };
 
   # The run host's own contract: the uid the cage runs as, its directories, the harness copy and
-  # the network fence. `pi-cage` and `pi-run` land on top of it after gate A2 picks the rung.
+  # the network fence. `pi-run` and `pi-cage` are in place; `piapi` waits on gate A2's rung.
   piRunner = {
     enable = true;
-    harnessSource = aiTests;
+    harnessSource = aiTestsHarness;
     harnessRev = aiTestsRev;
     # The same catalog, and its own settings: a run has no use for the interactive extensions, and
     # the `packages` list would send `pi` to npm from inside a fence that only allows the gateway.
