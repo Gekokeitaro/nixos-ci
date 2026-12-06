@@ -211,7 +211,9 @@ Everything that is not `--guard` or `--timeout` goes to `battery/run.sh` unchang
    tees the console to `meta/<stamp>/console.log`, then passes `GUARD` down to the battery. With
    `--timeout` it wraps the battery in `timeout(1)` and sets the unit's `RuntimeMaxSec` a minute
    above it, so the inner kill normally wins and the row still closes; `meta.json` records
-   `timeout` and `timeout_hit`, the latter from exit 124.
+   `timeout` and `timeout_hit`, the latter from exit 124. It also records `unit` and `cgroup`, so a
+   run started without a cap can be stopped from its own record — `systemctl stop <unit in meta.json>`
+   — instead of hunting the name in `systemctl list-units`.
 
 The rows land wherever `run.sh` decides (`runs/<model>…`), not beside the meta: naming a run's folder
 needs a harness that can be told where to write, and that run id is decided with the pin bump, not

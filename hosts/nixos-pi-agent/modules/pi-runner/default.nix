@@ -97,6 +97,9 @@
       case "''${1:-}" in -h|--help) usage; exit 0;; esac
       in_slice || {
         [ "$(id -u)" = 0 ] || die "not inside pi-runner.slice and not root: run it with sudo"
+        # Named once, then handed down: the run records it so the unit can be stopped from its own
+        # meta, and a caller who did not pass `--timeout` has no other way to find it.
+        unit="pi-run-$(date -u +%Y%m%dT%H%M%S)-$$"
         # The run gets its own `timeout` inside; this is the backstop for a process that ignores
         # TERM — a minute above it, so the inner kill normally wins and the row still closes.
         props=()
@@ -109,7 +112,8 @@
         exec ${pkgs.systemd}/bin/systemd-run \
           --slice=pi-runner --uid=pi-runner --pipe --wait --collect \
           "''${props[@]}" \
-          --unit="pi-run-$(date -u +%Y%m%dT%H%M%S)-$$" \
+          --setenv=PI_UNIT="$unit" \
+          --unit="$unit" \
           "$0" --inside "$@"
       }
     else
@@ -128,6 +132,13 @@
     # are set here. Telemetry would reach for an address the slice denies, and a version check that
     # cannot connect is a delay before the first token, which reads as a slow model.
     export PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1
+
+    # How to stop this run from its record. The launcher names the transient unit and hands it down,
+    # because the cgroup path escapes what a unit name carries and a name derived from it would be
+    # one a reader cannot trust. `cgroup` is recorded beside it as the fact that needs no decoding.
+    unit=''${PI_UNIT:-}
+    cgroup=$(awk -F: 'END { print $3 }' /proc/self/cgroup)
+    [ -n "$unit" ] || unit=$(basename "$cgroup")
 
     guard=1
     args=()
@@ -211,6 +222,8 @@
         --arg meta_dir "$meta_dir" \
         --arg console "$console" \
         --arg timeout "$timeout_s" \
+        --arg unit "$unit" \
+        --arg cgroup "$cgroup" \
         --argjson argv "$(printf '%s\n' "''${args[@]}" | jq -R . | jq -s .)" \
         '{
           state: $state,
@@ -221,6 +234,8 @@
           ended_at: $ended,
           exit_code: (if $code == "" then null else ($code | tonumber) end),
           timeout: (if $timeout == "" then null else ($timeout | tonumber) end),
+          unit: (if $unit == "" then null else $unit end),
+          cgroup: (if $cgroup == "" then null else $cgroup end),
           timeout_hit: ($code == "124"),
           meta_dir: $meta_dir,
           console: $console,
@@ -229,8 +244,8 @@
       mv "$meta_dir/.meta.json" "$meta_dir/meta.json"
     }
 
-    printf 'pi-run: %s\n  meta    %s\n  model   %s\n  guard   %s\n  harness %s\n' \
-      "$stamp" "$meta_dir" "$model" "$guard" ${cfg.harnessRev} | tee "$console"
+    printf 'pi-run: %s\n  meta    %s\n  model   %s\n  guard   %s\n  harness %s\n  stop    systemctl stop %s\n' \
+      "$stamp" "$meta_dir" "$model" "$guard" ${cfg.harnessRev} "''${unit:-none}" | tee "$console"
 
     write_meta running ""
     set +e
