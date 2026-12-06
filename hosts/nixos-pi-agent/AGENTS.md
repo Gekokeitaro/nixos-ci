@@ -220,6 +220,11 @@ needs a harness that can be told where to write, and that run id is decided with
 before it. `meta.json` therefore records no `out`; its `harness_rev` and the console are how a run
 is identified today.
 
+`meta/` is aged at 90 days by `tmpfiles` (`systemd-tmpfiles-clean.timer`, so it runs daily, not at
+boot): a run folder older than that is deleted with its console, **while the rows that run wrote
+stay under `runs/`**. An old `runs/<model>…` folder can therefore outlive the console that explains
+it, so a result quoted after three months has its `batches.tsv` and no log behind it.
+
 Exit 2 means it did not start (lock held, no model, harness missing); the verdict of a run that did
 start is in its `res.tsv`, never in the exit code.
 

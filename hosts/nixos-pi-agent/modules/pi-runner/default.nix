@@ -328,7 +328,9 @@ in {
       "d ${root} 0750 pi-runner pi-runner -"
       "d ${root}/runs 0750 pi-runner pi-runner -"
       # `pi-run`'s own record of each run: one folder per start, holding `meta.json` and the console.
-      "d ${root}/meta 0750 pi-runner pi-runner -"
+      # `90d` is an age, applied by `systemd-tmpfiles-clean.timer` and not by the boot pass: a folder
+      # that old is deleted with its contents. The rows those runs wrote are under `runs/` and stay.
+      "d ${root}/meta 0750 pi-runner pi-runner 90d"
       "d ${root}/harness 0750 pi-runner pi-runner -"
       # /run, so a reboot drops a stale holder with everything else. `f` writes it 0644: the lock
       # has to be openable by whoever takes it, and the file carries no state of its own.
