@@ -48,6 +48,9 @@
       TZ = "Europe/Madrid";
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS = "true";
       N8N_SECURE_COOKIE = "false";
+      # Base URL for the links n8n generates: form triggers and webhook test
+      # URLs. Without it they say localhost, which no other machine can open.
+      WEBHOOK_URL = "http://192.168.18.22:5678/";
 
       DB_TYPE = "postgresdb";
       DB_POSTGRESDB_HOST = "192.168.18.91";
