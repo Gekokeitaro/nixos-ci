@@ -90,7 +90,12 @@
         prev=$a
       done
     }
-    valid_seconds() { case "$1" in ''|0|*[!0-9]*) return 1;; esac; }
+    valid_seconds() {
+      [ -n "$1" ] || return 1
+      case "$1" in
+        0|*[!0-9]*) return 1;;
+      esac
+    }
 
     # ---- launcher role ------------------------------------------------------
     # Outside the slice this file re-execs itself inside it. `--pipe` keeps the console attached to
