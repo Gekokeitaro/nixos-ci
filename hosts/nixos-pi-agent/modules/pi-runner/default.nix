@@ -291,7 +291,22 @@
     set -e
 
     write_meta "$([ "$rc" -eq 0 ] && printf finished || printf died)" "$rc"
-    printf 'pi-run: exit %s (%s)\n' "$rc" "$meta_dir" | tee -a "$console"
+
+    # The folder `run.sh` wrote into, computed the way it computes it (its SLUG):
+    # the client id with `/`,`:`,` ` folded to `_`, a `--prefix` getting its own
+    # `__P-` folder, and `__G`/`__U` marking the guard. `PI_OUT` is never set here.
+    slug=$(printf %s "$model" | tr '/: ' '___')
+    prefix=
+    prev=
+    for a in "''${args[@]}"; do
+      case "$prev" in --prefix) prefix=$a;; esac
+      prev=$a
+    done
+    [ -n "$prefix" ] &&
+      slug="''${slug}__P-$(printf %s "$prefix" | tr -c 'A-Za-z0-9._-' '-' | tr -s '-' | cut -c1-24)-$(printf %s "$prefix" | cksum | cut -d' ' -f1)"
+    slug="''${slug}$([ "$guard" = 1 ] && echo __G || echo __U)"
+
+    printf 'pi-run: exit %s (%s)\n  runs    %s\n' "$rc" "$meta_dir" "$root/runs/$slug" | tee -a "$console"
     exit "$rc"
   '';
 
