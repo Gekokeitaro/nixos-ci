@@ -14,10 +14,12 @@ fenced to OmniRoute by uid (`modules/pi-runner/`). Address: [INFRA.md](../../INF
 
 ## Services & ports
 
-No service of our own listens. `sshd` answers on 22, which is how n8n and the dev
-host reach the host. `piapi` (8094, `POST /runs` and a polled `GET`) is planned and
-not written: session 10 of `../../PLAN.md` decides how a run is launched before the
-argv exists.
+`sshd` answers on 22, which is how n8n and the dev host reach the host.
+`coreapi` listens on **8097**, reachable only from `192.168.18.22` (n8n): the
+run API (`cmd/coreapi` from the `ai-tests` pin) that starts a battery through
+`pi-run`. It is packaged by `modules/coreapi/` and `packages/coreapi/`; its
+token is `/var/lib/coreapi/token` (0400, written by hand) loaded with
+`LoadCredential`. Port ownership: [INFRA.md](../../INFRA.md).
 
 The agent connects outbound to OmniRoute at the endpoint listed in
 [INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid may reach
@@ -139,6 +141,16 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   and `pi-run` records it in every `meta.json`, because the seeded tree has no   `.git`. `pi-run` itself is installed by this module (see *Run a battery*). The seed refuses to
   replace the harness while a battery holds `/run/pi-agent/run.lock`: a pin change waits for the run
   to end instead of swapping the tree under it.
+- `coreapi.enable = true`: the `coreapi` system user (no shell, no key), the unit on
+  8097 (`-addr 0.0.0.0:8097`, iptables accept from `192.168.18.22` only),
+  `/var/lib/coreapi/{,runs}` and the `coreapi-token` credential. Its plans exec
+  `pi-run` through a `pi-run` wrapper on the unit's PATH that calls
+  `sudo -n /run/current-system/sw/bin/pi-run`; the one sudoers rule names that
+  command as root, `NOPASSWD`, for the `coreapi` user only. `coreapi` joins the
+  `pi-runner` group so the slug gate can rename finished `runs/<slug>` folders
+  aside inside `/var/lib/pi-agent/runs` (0770). The catalogue is the model ids
+  of `config/models.json`, rendered to a `-catalog-file`; `-benchapi-url` is
+  unset while 8098's reachability from this host is an open decision.
 - `nix.settings.trusted-users = ["nixos-pi-agent"]` and experimental features
   (`nix-command`, `flakes`).
 

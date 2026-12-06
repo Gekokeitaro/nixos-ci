@@ -21,7 +21,7 @@ Last verified: 2026-12-06.
 | `nixos-n8n` | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |
 | `nixos-n8n-runner` | n8n task runners | — | 20128 | `nixos-n8n` (`192.168.18.22:5679`) |
 | `nixos-postgresql` | PostgreSQL + pgvector | `192.168.18.91` | 5432 | none |
-| `nixos-pi-agent` | `pi` coding agent, closed run host | `192.168.18.24` | none | OmniRoute (`192.168.18.28:20128`) |
+| `nixos-pi-agent` | `pi` coding agent + `coreapi` run host | `192.168.18.24` | 8097 | OmniRoute (`192.168.18.28:20128`); 8097 is `coreapi` (reachable only from `192.168.18.22`, i.e. n8n) |
 | `nixos-calibre-web-auto` | Calibre-Web-Automated + rclone | `192.168.18.21` | 8083 | pCloud, `/dev/fuse` |
 | `pihole-lxc` | Pi-hole (legacy) | — | — | Not wired into `flake.nix` |
 
@@ -44,6 +44,8 @@ the mirror syncs (measured 2026-11-29: a guard fix pushed at 20:52 was still abs
 - `nixos-n8n-runner` → `nixos-n8n`: task broker (`5679`).
 - `nixos-n8n` → `nixos-llamaswap-rocm`: `benchapi` on 8098 (tuning API; reachable only from 192.168.18.22).
 - `benchapi` → `llama-swap` on 8080: `/running` probe for the occupancy gate.
+- `nixos-n8n` → `nixos-pi-agent`: `coreapi` on 8097 (battery-run API; reachable only from 192.168.18.22).
+- `coreapi` → `llama-swap` on 8080: `/running`, `/unload` and the models' `/slots` for the occupancy gate.
 - `nixos-pi-agent` → `nixos-omniroute`: LLM provider (`/v1`).
 - `nixos-calibre-web-auto` → pCloud via rclone/FUSE.
 

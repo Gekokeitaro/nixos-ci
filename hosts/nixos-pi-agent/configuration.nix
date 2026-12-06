@@ -33,6 +33,9 @@
     src = aiTests;
     rev = aiTestsRev;
   };
+
+  # The HTTP surface n8n calls, from the same pin as the harness it execs.
+  coreapiPkg = import ./packages/coreapi { inherit pkgs; src = aiTests; };
 in {
   imports = [
     ../../common
@@ -40,6 +43,7 @@ in {
     ./modules/catalog/default.nix
     ./modules/pi-coding-agent/default.nix
     ./modules/pi-runner/default.nix
+    ./modules/coreapi/default.nix
   ];
 
   # The age key that unlocks `secrets/pi-agent.yaml`, placed by hand on the host. Required: without
@@ -67,6 +71,15 @@ in {
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.run.json;
     gateway = "192.168.18.28";
+  };
+
+  # The run API on 8097, reachable only from n8n (192.168.18.22): `cmd/coreapi`
+  # from the ai-tests pin, exec'ing `pi-run` through a scoped sudo rule. Its
+  # catalogue is the catalog's own model ids — the set a run can actually name.
+  coreapi = {
+    enable = true;
+    package = coreapiPkg;
+    catalogPath = ./config/models.json;
   };
 
   users.users.nixos-pi-agent = {

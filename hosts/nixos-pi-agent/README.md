@@ -64,8 +64,10 @@ nixos-rebuild build-image --image-variant lxc --flake .#nixos-pi-agent
 
 ## Exposed ports
 
-No TCP ports opened. The agent connects outbound to OmniRoute at
-`http://192.168.18.28:20128/v1` in [INFRA.md](../../INFRA.md).
+`coreapi` listens on 8097, open to `192.168.18.22` (n8n) only — the run API that
+starts a battery through `pi-run` (`modules/coreapi/`). The agent connects
+outbound to OmniRoute at `http://192.168.18.28:20128/v1` in
+[INFRA.md](../../INFRA.md).
 
 ## First boot
 
@@ -91,7 +93,7 @@ restarts the slice a battery runs in:
 
 ```bash
 curl -sS -X POST -H "Authorization: token $TOKEN" \
-  http://192.168.18.10:3000/api/v1/repos/<owner>/nixos-ci/actions/workflows/deploy-pi-agent.yml/dispatches \
+  http://192.168.18.31:3000/api/v1/repos/<owner>/<repo>/actions/workflows/deploy-pi-agent.yml/dispatches \
   -H 'Content-Type: application/json' -d '{"ref":"main"}'
 ```
 
