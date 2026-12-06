@@ -78,7 +78,7 @@ in {
     sops.secrets.pi-api-key = {
       key = "pi-api-key";
       sopsFile = cfg.sopsFile;
-      path = "/run/secrets/pi-api-key";
+      path = config.piCatalog.apiKeyPath;
       mode = "0400";
       # A rotation has to reach both homes: this one, and the run user's copy.
       restartUnits = ["pi-catalog.service" "pi-seed.service"];
@@ -94,31 +94,20 @@ in {
     ];
 
     # Root renders it because root is who can read the secret, and the file it hands back is 0400 for
-    # the user who runs `pi`. Runs again when the catalog changes or the key is rotated.
+    # the user who runs `pi`. Runs again when the catalog changes or the key is rotated. The script is
+    # `modules/catalog`, shared with the run user's copy: one renderer, two owners.
     systemd.services.pi-catalog = {
       description = "Render ${agentDir}/models.json from the catalog and the sops key";
       wantedBy = ["multi-user.target"];
       after = ["systemd-tmpfiles-setup.service"];
       restartTriggers = [cfg.modelsPath];
-      path = [pkgs.jq];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        # The rendered file carries the key; it is 0400 before it lands, not after.
-        UMask = "0077";
       };
       script = ''
-        set -eu
-        key=${config.sops.secrets.pi-api-key.path}
-        [ -s "$key" ] || { echo "pi-catalog: $key is empty" >&2; exit 1; }
-        # Checked in the source and by name: assigning into a missing provider would create it and
-        # hide exactly the mistake that makes `pi` start with no provider.
-        jq -e '.providers["llama-swap"]' ${cfg.modelsPath} >/dev/null ||
-          { echo "pi-catalog: ${cfg.modelsPath} has no llama-swap provider" >&2; exit 1; }
-        jq --arg k "$(cat "$key")" '.providers["llama-swap"].apiKey = $k' ${cfg.modelsPath} \
-          > ${agentDir}/models.json.new
-        install -o ${user} -g users -m 0400 ${agentDir}/models.json.new ${agentDir}/models.json
-        rm -f ${agentDir}/models.json.new
+        exec ${config.piCatalog.render}/bin/pi-render-catalog \
+          ${cfg.modelsPath} ${cfg.settingsPath} ${user} users ${agentDir}/models.json
       '';
     };
 

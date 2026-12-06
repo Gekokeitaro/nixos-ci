@@ -142,8 +142,10 @@ What is still pending is re-encrypting it to hold only `pi-api-key` (`TASKS.md`)
   has one.
 - `config/models.json` is public and carries `"apiKey": ""`: a model is added by editing that file
   and switching, with no sops round-trip, and two services put the key back in — `pi-catalog` for the
-  login user's `~/.pi/agent/models.json` and `pi-seed` for `pi-runner`'s. Both render 0400 files, and
-  a rotation restarts both (`restartUnits`).
+  login user's `~/.pi/agent/models.json` and `pi-seed` for `pi-runner`'s. Both call one script,
+  `modules/catalog`'s `pi-render-catalog SOURCE SETTINGS OWNER GROUP DEST`, which keeps the checks in
+  one place: the secret is not empty, the catalog has `llama-swap`, and what landed parses, has the
+  provider `settings.json` names and an `apiKey` with a length. A rotation restarts both.
 - **A run inherits the slice, so there is no interface here to inherit.** Nothing in this
   repository fixes how a run is launched: it is fenced when it starts inside `pi-runner.slice`
   (`systemd-run --slice=pi-runner …` until `pi-run` exists, `Slice=pi-runner` afterwards). The

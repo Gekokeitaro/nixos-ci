@@ -14,7 +14,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }: let
   cfg = config.piRunner;
@@ -24,9 +23,7 @@
   # files `pi` starts with no provider and no model: a battery would die before it opens a socket.
   agentDir = "${root}/.pi/agent";
 
-  # The one secret the host has, declared by `modules/pi-coding-agent`: the run user's copy is
-  # rendered from the same catalog with the same key spliced in, so rotating it moves both homes.
-  apiKey = config.sops.secrets.pi-api-key.path;
+
 in {
   options.piRunner = {
     enable = lib.mkEnableOption "the pi runner account, its directories and its network policy";
@@ -91,14 +88,9 @@ in {
       description = "Seed the run root: the ai-tests harness and the catalog `pi` will read";
       wantedBy = ["multi-user.target"];
       after = ["systemd-tmpfiles-setup.service"];
-      # `jq` only to read the catalog back. The seed runs with systemd's `defaultPath`, which has no
-      # JSON parser in it, and the file it just wrote is the one thing that must not be trusted.
-      path = [pkgs.jq];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        # The rendered catalog carries the key; 0400 is what it lands as, never after.
-        UMask = "0077";
       };
       script = ''
         set -eu
@@ -116,26 +108,10 @@ in {
         install -d -o pi-runner -g pi-runner -m 0755 ${agentDir}
         install -o pi-runner -g pi-runner -m 0644 ${cfg.settingsPath} ${agentDir}/settings.json
 
-        # The catalog is public here and the key is not, so the run user's copy is rendered instead
-        # of copied: same model list the login user reads, its own owner and its own home.
-        [ -s ${apiKey} ] || { echo "pi-seed: ${apiKey} is empty" >&2; exit 1; }
-        jq -e '.providers["llama-swap"]' ${cfg.modelsPath} >/dev/null ||
-          { echo "pi-seed: ${cfg.modelsPath} has no llama-swap provider" >&2; exit 1; }
-        jq --arg k "$(cat ${apiKey})" '.providers["llama-swap"].apiKey = $k' ${cfg.modelsPath} \
-          > ${agentDir}/models.json.new
-        install -o pi-runner -g pi-runner -m 0400 ${agentDir}/models.json.new ${agentDir}/models.json
-        rm -f ${agentDir}/models.json.new
-
-        # Read the result back, not the sources: a mistyped path, a catalog that lost its provider or
-        # a key that did not land otherwise surface at the first prompt — or hours later as rows that
-        # read like a model fault, which is the same information, much later and misattributed.
-        jq -e . ${agentDir}/models.json >/dev/null ||
-          { echo "pi-seed: ${agentDir}/models.json is not valid JSON" >&2; exit 1; }
-        prov=$(jq -r '.defaultProvider // "llama-swap"' ${agentDir}/settings.json)
-        jq -e --arg p "$prov" '.providers[$p]' ${agentDir}/models.json >/dev/null ||
-          { echo "pi-seed: settings.json wants provider '$prov', absent from models.json" >&2; exit 1; }
-        jq -e --arg p "$prov" '(.providers[$p].apiKey | length) > 0' ${agentDir}/models.json >/dev/null ||
-          { echo "pi-seed: provider '$prov' has an empty apiKey; the sops key did not land" >&2; exit 1; }
+        # The catalog is public here and the key is not, so the run user's copy is rendered with the
+        # same script the login user's is: same checks, another owner and another home.
+        ${config.piCatalog.render}/bin/pi-render-catalog \
+          ${cfg.modelsPath} ${agentDir}/settings.json pi-runner pi-runner ${agentDir}/models.json
       '';
     };
 

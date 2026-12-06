@@ -21,6 +21,8 @@
 in {
   imports = [
     ../../common
+    # The renderer both homes share: it splices the sops key into the public catalog.
+    ./modules/catalog/default.nix
     ./modules/pi-coding-agent/default.nix
     ./modules/pi-runner/default.nix
   ];
