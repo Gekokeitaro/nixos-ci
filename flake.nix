@@ -137,6 +137,10 @@
         specialArgs = {inherit inputs;};
         modules = [
           nvf.nixosModules.default
+          # Imported although the host runs on the plaintext key: `piCodingAgent.useSops` defines
+          # `sops.*` options, and a definition against an unimported module fails evaluation even
+          # behind `mkIf false`.
+          sops-nix.nixosModules.sops
           ./hosts/nixos-pi-agent/configuration.nix
         ];
       };

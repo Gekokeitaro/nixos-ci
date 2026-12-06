@@ -1,7 +1,7 @@
 {
   "theme": "dark",
   "defaultProvider": "llama-swap",
-  "defaultModel": "gpt-oss-20b-NEO-IQ4_NL",
+  "defaultModel": "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL",
   "defaultThinkingLevel": "medium",
   "packages": ["pi-skills", "npm:pi-powerline-footer", "npm:@luxusai/pi-hindsight", "npm:pi-web-access"]
 }

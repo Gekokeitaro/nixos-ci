@@ -6,7 +6,7 @@
 > [MEMORY.md](./MEMORY.md) and open work in [TASKS.md](./TASKS.md); architecture
 > and rules live in [AGENTS.md](./AGENTS.md).
 
-Last verified: 2026-11-11.
+Last verified: 2026-12-06.
 
 ## Hosts
 
@@ -21,7 +21,7 @@ Last verified: 2026-11-11.
 | `nixos-n8n` | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |
 | `nixos-n8n-runner` | n8n task runners | — | 20128 | `nixos-n8n` (`192.168.18.22:5679`) |
 | `nixos-postgresql` | PostgreSQL + pgvector | `192.168.18.91` | 5432 | none |
-| `nixos-pi-agent` | `pi` coding agent | — | none | OmniRoute (`192.168.18.28:20128`) |
+| `nixos-pi-agent` | `pi` coding agent, closed run host | `192.168.18.24` | none | OmniRoute (`192.168.18.28:20128`) |
 | `nixos-calibre-web-auto` | Calibre-Web-Automated + rclone | `192.168.18.21` | 8083 | pCloud, `/dev/fuse` |
 | `pihole-lxc` | Pi-hole (legacy) | — | — | Not wired into `flake.nix` |
 

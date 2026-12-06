@@ -5,6 +5,55 @@ moves to the file that owns it.
 
 ## Pending
 
+**The pi run host and the n8n nodes (planned 2026-12-06).** The order is session 10 of
+`../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage` and `pi-run`, the `piapi`
+unit and its port, the uid-scoped network rule and the `ai-tests` pin. What the tree is missing:
+`hosts/nixos-pi-agent/modules/` now holds `pi-coding-agent/` and `pi-runner/` — the uid, the
+directories, the harness copy and the uid fence — while `pi-cage` and `pi-run` are still only
+promised by `GUIDE.md`, `GLOSSARY.md` and the host's `AGENTS.md`: gate A2 picks the rung before
+their argv exists. `INFRA.md` records `192.168.18.24`, measured open on 22 on 2026-12-06. Two n8n
+defects found while reading
+for it: `N8N_RUNNERS_TASK_BROKER_URI` still points at `5678` (item 2), and
+`hosts/nixos-n8n-runner/secrets/auth-env.yaml` decrypts to a YAML line
+(`n8n_runner_auth_token: …`) fed to `environmentFiles`, which needs `KEY=value` and the name
+`N8N_RUNNERS_AUTH_TOKEN` — the runner image does not accept a `_FILE` suffix either, so the
+runners have no token from either side until both are fixed. Both OCI images are `:stable` on
+two different hosts, while n8n requires the runner image to match the main one.
+
+**Blocking gate A:** the host only authorized the PopOS, `nixos-ci` and `n8n` keys, so a login from
+the dev host was refused (`Permission denied (publickey)`) even with 22 open. The dev host's key
+(`pablo.bugarin.camara@gmail.com`) is now in `configuration.nix`; the host has to be re-applied
+before `ssh nixos-pi-agent@192.168.18.24 'pi --version'` can be the gate's first line. Nothing else
+in the chain is blocked: `ai-tests` is public over HTTPS, so the harness pin resolves.
+
+The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
+session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
+token outside the cage, and the human merges behind `pi:approved` while any agent may raise
+`pi:needs-human`. Open for this repo: `pi-land`'s token file and `/var/lib/pi-agent/work/`, the
+`pkgs.fetchgit` hash the harness pin still owes (`pkgs.lib.fakeHash` until it is read on a machine
+with `nix`, so this host does not build until then), and
+the Forgejo side of the loop — which package the container runs (`n8n-nodes-forgejo` 0.2.0 has
+**no** trigger node, so the receiver is n8n's `Webhook` node and the subscription must carry
+`issue_label`/`pull_request_label`), plus the `needs-human`/`approved` label pair on each target
+repo.
+
+Two findings of the 2026-12-06 review that are open, neither of them blocking gate A:
+
+- **sops: the secret may land before its directory exists.** With `useSops` on,
+  `modules/pi-coding-agent` renders the catalog at `~/.pi/agent/models.json`, whose parent is
+  created by `systemd.tmpfiles.rules` — a service — while `sops-install-secrets` runs during
+  activation, earlier. On the first switch after the flip the write can fail on a missing
+  parent. Fix: create `~/.pi/agent` in `system.activationScripts`, or render the secret under
+  `/run/secrets` (owner `nixos-pi-agent`, mode 0400) and point the existing `L+` rule at it.
+  Unmeasurable until the age key exists, so it is a note for the day sops is finished, not a
+  defect to chase now.
+- **The seeded harness loses its revision.** The copy at `/var/lib/pi-agent/harness/battery`
+  has no `.git`, and `run.sh` takes `HARNESS=$(git -C "$ROOT" rev-parse --short HEAD)` from
+  it, so a run from the run host records `unknown` and nothing ties its rows back to the
+  harness revision it executed. The fix belongs to `pi-run`, which does not exist yet: pass
+  the pinned revision as a unit environment variable and write it into `meta.json`, instead
+  of reading git inside the copy.
+
 **URGENT — DEPLOYED (2026-12-05 09:23 UTC), 13 BASE LOADS GREEN (09:39 UTC), INKLING OWED.**
 The mount is now one directory per publisher and model, plus `_shared/` for the files more than one
 entry needs, and the active model files point into it: the Inkling was the last one repointed and
