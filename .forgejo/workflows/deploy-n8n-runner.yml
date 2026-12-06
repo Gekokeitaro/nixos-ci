@@ -14,9 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The LXC's address is not in INFRA.md yet — fill it (and the table) before
-  # the first dispatch; the SSH check fails fast on a wrong one.
-  HOST: 192.168.18.0
+  HOST: 192.168.18.23
   HOST_USER: nixos-n8n-runner
   DEPLOY_KEY: /run/credentials/forgejo-runner-ci.service/deploykey
 

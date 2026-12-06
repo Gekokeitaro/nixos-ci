@@ -19,7 +19,7 @@ Last verified: 2026-12-06.
 | `nixos-omniroute` | OmniRoute AI gateway | `192.168.18.28` | 20128 | none |
 | `nixos-hindsight` | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
 | `nixos-n8n` | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |
-| `nixos-n8n-runner` | n8n task runners | — | 20128 | `nixos-n8n` (`192.168.18.22:5679`) |
+| `nixos-n8n-runner` | n8n task runners | `192.168.18.23` | 20128 | `nixos-n8n` (`192.168.18.22:5679`) |
 | `nixos-postgresql` | PostgreSQL + pgvector | `192.168.18.91` | 5432 | none |
 | `nixos-pi-agent` | `pi` coding agent + `coreapi` run host | `192.168.18.24` | 8097 | OmniRoute (`192.168.18.28:20128`); 8097 is `coreapi` (reachable only from `192.168.18.22`, i.e. n8n) |
 | `nixos-calibre-web-auto` | Calibre-Web-Automated + rclone | `192.168.18.21` | 8083 | pCloud, `/dev/fuse` |

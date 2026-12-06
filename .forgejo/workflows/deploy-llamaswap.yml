@@ -14,6 +14,15 @@ on:
     branches:
       - main
       - llamaswap-rocm
+    # A push pays for a llama-swap restart only when it can change the host:
+    # the flake outputs, the shared modules and this host's tree. Anything
+    # else — docs, other hosts, the pi-agent stack — queues nothing. A manual
+    # dispatch still deploys on demand.
+    paths:
+      - "hosts/llamaswap-lxc/**"
+      - "common/**"
+      - "flake.nix"
+      - "flake.lock"
   workflow_dispatch:
     inputs:
       target:
