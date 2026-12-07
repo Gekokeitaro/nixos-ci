@@ -71,7 +71,7 @@ pkgs.writeShellApplication {
     # aiTests block so nothing else is touched.
     sed -i \
       -e "s|aiTestsRev = \"[^\"]*\"|aiTestsRev = \"$NEW_REV\"|" \
-      -e "/aiTests = pkgs.fetchgit/,/};s|^ *hash = .*;|    hash = \"$NEW_HASH\";|" \
+      -e "/aiTests = pkgs.fetchgit/,/};/s|^ *hash = .*;|    hash = \"$NEW_HASH\";|" \
       "$TARGET_FILE"
 
     if [ "$(read_rev)" != "$NEW_REV" ] || [ "$(read_hash)" != "$NEW_HASH" ]; then

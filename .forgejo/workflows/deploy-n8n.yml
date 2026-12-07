@@ -76,9 +76,18 @@ jobs:
             "$HOST_USER@$HOST" 'bash -s' <<'REMOTE'
           set -eu
 
-          code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 http://127.0.0.1:5678/healthz || true)
+          # n8n takes tens of seconds to come up after a switch: migrations and
+          # the Postgres handshake run before the listener binds. One curl
+          # right after the switch reads '000' on a healthy deploy, so the
+          # check retries for up to two minutes.
+          code=000
+          for i in $(seq 1 24); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 http://127.0.0.1:5678/healthz || true)
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
           if [ "$code" != "200" ]; then
-            echo "n8n /healthz answered '$code': the container is up but not serving."
+            echo "n8n /healthz answered '$code' after 2 minutes: the container is up but not serving."
             sudo podman ps -a --format '{{.Names}} {{.Status}}' || true
             exit 1
           fi
