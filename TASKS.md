@@ -7,20 +7,29 @@ moves to the file that owns it.
 
 ### Next (ordered, 2026-12-07)
 
-1. **Deploy `nixos-pi-agent` by dispatch** (`deploy-pi-agent.yml`; a push does not deploy this
-   host). Acceptance: `pi-seed` active, `/var/lib/pi-agent/.pi/agent/extensions/loop-police.ts`
-   present, a manual `sudo pi-run … -t t07 -k 1` and a `POST /runs` leave `runs/<slug>/run.json`
+1. **Verify the `nixos-pi-agent` deploy (landed 2026-12-07 18:33 UTC).** `pi` `1.7.0`, `pi-seed`,
+   `pi-catalog`, `pi-agent-sync` and `coreapi` active, `loop-police.ts` in
+   `/var/lib/pi-agent/.pi/agent/extensions/`, seeded harness `REVISION 2cddc43`. Acceptance still
+   owed: a manual `sudo pi-run … -t t07 -k 1` and a `POST /runs` leave `runs/<slug>/run.json`
    with the same keys, and loop-police fires (`/loop-police` in a session or a
-   `loop-police:detection` line). The workflow bumps the `ai-tests` pin uncommitted; the job log
-   is its record.
-2. **Deploy the bench fixes on `nixos-llamaswap-rocm`** — the next push touching
-   `hosts/llamaswap-lxc/**`, `common/**` or the flake, or a dispatch. Acceptance: a manual
-   `bench_model.sh` writes `~/bench-<model>/result.json`, a dead `spec-bench.sh` arm is reported
-   and skipped instead of scored, and `q()` prints the probe's stderr. No measurement until
-   `tg64` is back near 25.
-3. **Power-cycle the ROCm host** (off, unplugged) and re-read `tg64`; the base/spec/ctx
-   verification of the Bonsai 9B stopped at the slow-mode guard. Resume its CORE only after
-   that.
+   `loop-police:detection` line).
+2. **Verify the bench fixes on `nixos-llamaswap-rocm` (deployed 2026-12-07 17:43 UTC).** The
+   scripts on `PATH` are `8hmkrrn…` (12 files, `result-json.sh` present) and `benchapi`'s
+   `ExecStart` names the same path. Acceptance owed in a real run: a manual `bench_model.sh`
+   writes `~/bench-<model>/result.json`, a dead `spec-bench.sh` arm is reported and skipped
+   instead of scored, and `q()` prints the probe's stderr.
+3. **Diagnose the ROCm GPU's recurring slow mode (reopened 2026-12-07 19:43 UTC).** A power-cycle
+   restored `tg64` (25.14), then the Bonsai 9B spec verification fell to **4.31** after 27 arms,
+   behind four `Memory access fault by GPU node-1 … Page not present or supervisor privilege`
+   arms, and the Proxmox `dmesg` shows the cluster ending in **`Queue preemption failed` → GPU
+   reset (MODE2) → `device wedged, but recovered through reset`**, so the 4.31 is the post-reset
+   state. Not thermal (45 °C), not container memory (peak 12.5 of 18 GiB, no swap, no OOM).
+   Every fault today is on `llama-cpp-v1.1.1`; the last clean 45-arm sweep of this GGUF was
+   v1.1.0. **The pin is back on v1.1.0 in `versions.nix` (unpushed): push it, then the same grid
+   is the A/B** — 41 clean arms condemns v1.1.1, another reset at 30–45 min condemns the device.
+   No instrument until `tg64` is near 25, and no number from the cut runs is quoted
+   (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
+   The rerun stays the acceptance vehicle for item 2 once the device is healthy.
 4. **The remaining gates** — A2 rungs 1–3, B1/B2/B3 and the `piapi` decision — then the
    user-owned n8n credential and workflows.
 
@@ -44,7 +53,8 @@ What is still missing or open:
 - **The gates and `piapi`.** Gate B1 (the slice's BPF filter, below), Gate A2 rungs 1–3 and
   Gates B2/B3 are unmeasured; `piapi` exists only if gate A2's rung 3 does not already give
   state, cancel and log. The first full CORE `k=3` through this stack is still owed.
-- **`pi-run` writes one record and loads loop-police — landed, deploy and host check owed.** Every run
+- **`pi-run` writes one record and loads loop-police — landed and deployed (2026-12-07 18:33 UTC),
+  host check owed.** Every run
   now leaves `runs/<slug>/run.json` in the `ai-tests/cmd/coreapi` `Run` shape
   (`{plan,run}`), manual or API, so the rows no longer depend on how the run was
   launched; `pi-loop-police` 1.14.1 is unpacked into the store and copied into each
