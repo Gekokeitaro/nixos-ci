@@ -5,6 +5,25 @@ moves to the file that owns it.
 
 ## Pending
 
+### Next (ordered, 2026-12-07)
+
+1. **Deploy `nixos-pi-agent` by dispatch** (`deploy-pi-agent.yml`; a push does not deploy this
+   host). Acceptance: `pi-seed` active, `/var/lib/pi-agent/.pi/agent/extensions/loop-police.ts`
+   present, a manual `sudo pi-run … -t t07 -k 1` and a `POST /runs` leave `runs/<slug>/run.json`
+   with the same keys, and loop-police fires (`/loop-police` in a session or a
+   `loop-police:detection` line). The workflow bumps the `ai-tests` pin uncommitted; the job log
+   is its record.
+2. **Deploy the bench fixes on `nixos-llamaswap-rocm`** — the next push touching
+   `hosts/llamaswap-lxc/**`, `common/**` or the flake, or a dispatch. Acceptance: a manual
+   `bench_model.sh` writes `~/bench-<model>/result.json`, a dead `spec-bench.sh` arm is reported
+   and skipped instead of scored, and `q()` prints the probe's stderr. No measurement until
+   `tg64` is back near 25.
+3. **Power-cycle the ROCm host** (off, unplugged) and re-read `tg64`; the base/spec/ctx
+   verification of the Bonsai 9B stopped at the slow-mode guard. Resume its CORE only after
+   that.
+4. **The remaining gates** — A2 rungs 1–3, B1/B2/B3 and the `piapi` decision — then the
+   user-owned n8n credential and workflows.
+
 **The pi run host and the n8n nodes (planned 2026-12-06).** The order is session 10 of
 `../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage` and `pi-run`, the `piapi`
 unit and its port, the network policy on the run unit and the `ai-tests` pin.
