@@ -18,18 +18,13 @@ moves to the file that owns it.
    `ExecStart` names the same path. Acceptance owed in a real run: a manual `bench_model.sh`
    writes `~/bench-<model>/result.json`, a dead `spec-bench.sh` arm is reported and skipped
    instead of scored, and `q()` prints the probe's stderr.
-3. **Diagnose the ROCm GPU's recurring slow mode (reopened 2026-12-07 19:43 UTC).** A power-cycle
-   restored `tg64` (25.14), then the Bonsai 9B spec verification fell to **4.31** after 27 arms,
-   behind four `Memory access fault by GPU node-1 … Page not present or supervisor privilege`
-   arms, and the Proxmox `dmesg` shows the cluster ending in **`Queue preemption failed` → GPU
-   reset (MODE2) → `device wedged, but recovered through reset`**, so the 4.31 is the post-reset
-   state. Not thermal (45 °C), not container memory (peak 12.5 of 18 GiB, no swap, no OOM).
-   Every fault today is on `llama-cpp-v1.1.1`; the last clean 45-arm sweep of this GGUF was
-   v1.1.0. **The pin is back on v1.1.0 in `versions.nix` (unpushed): push it, then the same grid
-   is the A/B** — 41 clean arms condemns v1.1.1, another reset at 30–45 min condemns the device.
-   No instrument until `tg64` is near 25, and no number from the cut runs is quoted
-   (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
-   The rerun stays the acceptance vehicle for item 2 once the device is healthy.
+3. **Done 2026-12-07 — v1.1.1 condemned, pin back on v1.1.0 (ADR 0011).** Three resets inside
+   30–45 min on v1.1.1 (page-fault clusters and a KFD ring hang, each ending in a `MODE2` reset
+   and `tg64 4.31`); the v1.1.0 pin then completed a 45-arm grid with guards 24.99–25.44 and no
+   reset, and `/props` reads `b12774-1715275`. No number from the cut v1.1.1 runs is quoted.
+   Left open: the grid's winner `48:16:48` is not served (a tuning round), `ctx-ceiling.sh` has
+   still not run since the cut, and a later llama.cpp release has to earn the bump with the same
+   A/B (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
 4. **The remaining gates** — A2 rungs 1–3, B1/B2/B3 and the `piapi` decision — then the
    user-owned n8n credential and workflows.
 

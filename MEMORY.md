@@ -79,7 +79,7 @@ deliberate inventory for later trials, not garbage, and it is not tracked as a t
 | Host | Service | Deployed | Status |
 |---|---|---|---|
 | `nixos-ci` | builds LXC images and runs the Forgejo host runner | `system-32-link` (`2whbp1zkl05i4n2in7nq5rdc4gkd7kzq`, applied 2026-12-06 13:34) | `forgejo-runner-ci` (`host:host`) is `active`; the old `forgejo-runner-nixos-runner` (`docker`) is `inactive` / removed |
-| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) + **benchapi** (unit, port 8098, `.22` only) | `k69ccly7…` (`nixos-system-nixos-llamaswap-rocm-27.05.20261201.c555305`, switched 2026-12-07 17:43 UTC; `benchapi` restarted 18:32); serves `llama-cpp-v1.1.1`, build `1579b02 (12977)` | `llama-swap` and `benchapi` `active`; the switch carried the 2026-12-07 bench fixes (scripts `8hmkrrn…`, `result-json.sh` present, both proven live on 2026-12-07); **slow mode returned at 19:43 UTC after 27 arms and four GPU memory-access faults ending in a `MODE2` GPU reset (`device wedged, but recovered through reset`)**, so 4.31 is the post-reset state; every fault is on v1.1.1, so the next experiment is the v1.1.0 pin |
+| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) + **benchapi** (unit, port 8098, `.22` only) | `2qlpnvfv…` (`nixos-system-nixos-llamaswap-rocm-27.05.20261201.c555305`, switched 2026-12-07 20:49 UTC); serves `llama-cpp-v1.1.0`, build `b12774-1715275` (`/props`, 2026-12-07) | `llama-swap` and `benchapi` `active`; the 2026-12-07 bench fixes are proven live; **v1.1.1 resets the GPU** (`MODE2`, three times in 30–45 min, always leaving `tg64 4.31`) and is condemned (ADR 0011), while v1.1.0 completed the 45-arm grid with guards 24.99–25.44 and no reset |
 | `nixos-llamaswap-vulkan` | llama-swap + llama.cpp (Vulkan), bench only | switch 2026-11-27 10:47 UTC by hand; build `b12774-1715275` then, unread since it wedged | **not a serving fallback** (`docs/adr/0006`): loses the device under every configuration tried, and the wedge takes the ROCm host with it; **wedged since 2026-11-29 20:04 UTC until the Proxmox host is power-cycled** (`No route to host` on 2026-12-06) |
 | `nixos-pi-agent` | `pi` sessions against OmniRoute + `coreapi` run host | `w74cviqy…` (`nixos-system-nixos-27.05.20261201.c555305`, switched 2026-12-07 18:33 UTC) | reachable by SSH (`sudo -n` works); `pi` `1.7.0`, `pi-run` and `pi-cage` (`pi-cage pi --version` as `pi-runner` → `1.7.0`) present; `pi-seed` `active` (the `util-linux`/`flock` fix holds), `pi-catalog`, `pi-agent-sync`, `coreapi` `active` on 8097 (`/var/lib/coreapi/token` 0400, by hand); `loop-police.ts` in `/var/lib/pi-agent/.pi/agent/extensions/`; seeded harness `REVISION` `2cddc43…` — the committed `aiTestsRev` is `a6b8135`, and the dispatch bumps it uncommitted, so the job log is its record (fetchgit SRI and `pnpmDeps` both real); `pi-runner.slice` `IPAddressDeny=0.0.0.0/0 ::/0` (normalized `any`), `IPAddressAllow=192.168.18.28/32 127.0.0.0/8 ::1/128`, no `PI-RUNNER-OUT`; first real `pi-run` (`t07`, k=1, `__G`) and a real `POST /runs` to coreapi (`done`, 76 s, parsed `result`) prove the n8n path end to end except n8n itself; Gates A2/B1/B2/B3 unmeasured, OmniRoute key rotation and the benchapi 8098 reachability decision (`-benchapi-url` unset) open |
 
@@ -99,17 +99,20 @@ tmpfiles for `/var/lib/benchapi{,/runs}`, firewall `iptables -A nixos-fw -p tcp 
 
 ## llama.cpp
 
-The tree pins **`v1.1.1`**. The values that change on an upgrade — `version`, `rev`, `hash`,
+The tree pins **`v1.1.0`**, after ADR 0011 sent it back from v1.1.1: that build reset the
+ROCm GPU (`MODE2`) within 30–45 minutes of spec load on 2026-12-07, three times, while
+v1.1.0 completed a 45-arm grid with no event. The values that change on an upgrade —
+`version`, `rev`, `hash`,
 `npmHash` — plus `buildNumber`, live in `hosts/llamaswap-lxc/packages/llama-cpp/versions.nix`, and
 `nix run .#update-llama-cpp` is its only writer (`e39465a FIX - Derive llama.cpp build info from a
 single pinned commit`). `rev` is the **commit behind the annotated tag**, and `buildCommit` and
 `buildNumber` are derived from it instead of inherited: until 2026-11-27 the package kept nixpkgs'
 `b11960`/`8642541` — the metadata of **0.8.0** — so `/props` reported `b11960-v1.0.0`, a pair that
-belonged to no release of ours. Expected once this pin is built: **`1579b02 (12977)`**.
+belonged to no release of ours. Expected once this pin is built: **`b12774 (1715275)`**.
 
-`nixos-llamaswap-rocm` serves **`1579b02 (12977)`** (v1.1.1, read 2026-12-07), so the
-pair that belonged to no release of ours (`b11960-v1.0.0`) is gone from what runs; a
-`/props` reading is the check after any later switch. The Vulkan host is unreachable
+`nixos-llamaswap-rocm` serves **`b12774-1715275`** (v1.1.0, `/props` read 2026-12-07 after
+the rollback), so the pair that belonged to no release of ours (`b11960-v1.0.0`) is gone
+from what runs; a `/props` reading is the check after any later switch. The Vulkan host is unreachable
 while wedged, so its build has not been read since 2026-11-27. `v0.9.0` (build
 8642541, the previous confirmed state) no longer runs: the 2026-11-12 battery and the
 `v0.9.0` spec sweep were measured on it, and their numbers are in `../llama-bench-runner/`. The store path changes
