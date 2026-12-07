@@ -2,7 +2,10 @@
   pkgs,
   config,
   ...
-}: {
+}: let
+  sshKeys = import ../../common/ssh-keys.nix;
+  basePackages = import ../../common/base-packages.nix;
+in {
   imports = [
     ../../common
   ];
@@ -25,18 +28,14 @@
     extraGroups = ["wheel"];
 
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGApUnvphJshC3LJ4QxDu8fm3JqEnSWZ6ewhf6gQuF7V PopOS OCT 2024"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFeASXjLf7TjNTxO5CZ4Aa6z8hyFG0CXAe4FhcpZOEp6 NixOS-CI MAY 2026"
+      sshKeys.poposOct2024
+      sshKeys.nixosCiMay2026
     ];
 
-    packages = with pkgs; [
-      tree
-      git
-      curl
-      wget
-      bat
-      magic-wormhole
-    ];
+    packages = basePackages {
+      inherit pkgs;
+      extra = [pkgs.bat];
+    };
   };
 
   services.postgresql = {
@@ -86,8 +85,6 @@
   networking.firewall.allowedTCPPorts = [5432];
 
   nix.settings.trusted-users = ["nixos-postgresql"];
-
-  nix.settings.experimental-features = ["nix-command" "flakes"];
 
   system.stateVersion = "26.05";
 }

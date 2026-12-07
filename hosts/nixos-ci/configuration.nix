@@ -1,7 +1,10 @@
 {
   pkgs,
   ...
-}: {
+}: let
+  sshKeys = import ../../common/ssh-keys.nix;
+  basePackages = import ../../common/base-packages.nix;
+in {
   imports = [
     ../../common
     ./modules/forgejo-runner.nix
@@ -19,27 +22,21 @@
     extraGroups = ["wheel"];
 
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGApUnvphJshC3LJ4QxDu8fm3JqEnSWZ6ewhf6gQuF7V PopOS OCT 2024"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDlKHmpR2Qi9jTM1xUWvtYT2uKpwl7d063DyowiZ4hBU ibuki"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOItHReLpLr0DZHohVHBdqu7CePpsuQ3ANa0UsUX0xj+ pablo.bugarin.camara@gmail.com"
+      sshKeys.poposOct2024
+      sshKeys.ibuki
+      sshKeys.pablo
     ];
 
-    packages = with pkgs; [
-      tree
-      git
-      curl
-      wget
-      bat
-      magic-wormhole
-    ];
+    packages = basePackages {
+      inherit pkgs;
+      extra = [pkgs.bat];
+    };
   };
 
   programs.ssh.extraConfig = ''
     Host nixos-llamaswap-rocm
     HostName 192.168.18.11
   '';
-
-  nix.settings.experimental-features = ["nix-command" "flakes"];
 
   system.stateVersion = "26.05";
 }

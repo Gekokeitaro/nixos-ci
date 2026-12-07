@@ -190,8 +190,6 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
    `hosts/nixos-n8n-runner/configuration.nix` uses `5678`, which is n8n's own
    HTTP port; the task broker listens on `5679`, and `hosts/nixos-n8n` publishes
    both.
-3. Decide what to do with `hosts/pihole-lxc/`: it exists but has no output in
-   `flake.nix` and no documentation of its own.
 5. **The 35B is served and its roles are baselined.** `--ctx-size 163840` (ceiling 196608, re-measured
    with the spec inside: 13681 MiB, 655 MiB of margin), `-t 1`, `-b 2048 -ub 512`, **ngram-mod
    24:32:48 universal**, the six roles with budgets and the forced message, and a bare id pinned to

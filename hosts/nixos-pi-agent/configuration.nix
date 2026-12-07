@@ -37,6 +37,9 @@
 
   # The HTTP surface n8n calls, from the same pin as the harness it execs.
   coreapiPkg = import ./packages/coreapi { inherit pkgs; src = aiTests; };
+
+  sshKeys = import ../../common/ssh-keys.nix;
+  basePackages = import ../../common/base-packages.nix;
 in {
   imports = [
     ../../common
@@ -89,30 +92,28 @@ in {
     extraGroups = ["wheel"];
 
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGApUnvphJshC3LJ4QxDu8fm3JqEnSWZ6ewhf6gQuF7V PopOS OCT 2024"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFeASXjLf7TjNTxO5CZ4Aa6z8hyFG0CXAe4FhcpZOEp6 NixOS-CI MAY 2026"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJlIVU/DVCYrcuFm/DrU85FYrh1ZsDR0wc+AXsDwPreV nixos-n8n SEP 2026"
+      sshKeys.poposOct2024
+      sshKeys.nixosCiMay2026
+      sshKeys.nixosN8nSep2026
       # The dev host's key. Without it the run host can only be reached from n8n, so the first
       # measurement of gate A (a `pi --version` from here) is refused.
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOItHReLpLr0DZHohVHBdqu7CePpsuQ3ANa0UsUX0xj+ pablo.bugarin.camara@gmail.com"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG1kMUYO4VHcsypjXFxKcmdzki6/L0dcIW2BW2eopotS deploy-runner"
+      sshKeys.pablo
+      sshKeys.deployRunner
     ];
 
-    packages = with pkgs; [
-      tree
-      git
-      curl
-      wget
-      bat
-      magic-wormhole
-      # `run.sh` refuses to start without node (`command -v node`), and `flock` is what makes its
-      # one-run-at-a-time lock real instead of silently skipped.
-      nodejs
-      util-linux
-      # `GUARD=1` is `battery/bin/pi-guard`, and that is `bwrap`. Without it here every run is
-      # GUARD=0, which names the folder `__U` and cannot be a baseline.
-      bubblewrap
-    ];
+    packages = basePackages {
+      inherit pkgs;
+      extra = with pkgs; [
+        bat
+        # `run.sh` refuses to start without node (`command -v node`), and `flock` is what makes its
+        # one-run-at-a-time lock real instead of silently skipped.
+        nodejs
+        util-linux
+        # `GUARD=1` is `battery/bin/pi-guard`, and that is `bwrap`. Without it here every run is
+        # GUARD=0, which names the folder `__U` and cannot be a baseline.
+        bubblewrap
+      ];
+    };
   };
 
   services.openssh = {
@@ -121,8 +122,6 @@ in {
   };
 
   nix.settings.trusted-users = ["nixos-pi-agent"];
-
-  nix.settings.experimental-features = ["nix-command" "flakes"];
 
   system.stateVersion = "26.05";
 }
