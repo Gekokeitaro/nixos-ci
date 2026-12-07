@@ -38,6 +38,12 @@
   # The HTTP surface n8n calls, from the same pin as the harness it execs.
   coreapiPkg = import ./packages/coreapi { inherit pkgs; src = aiTests; };
 
+  # The loop detector the harness classifies as `blocked`. The run user cannot reach
+  # npm through the slice, so the extension is copied into each agent's
+  # `~/.pi/agent/extensions/`, the directory pi discovers; the login user gets the same
+  # copy instead of an npm package.
+  piLoopPolice = import ./packages/pi-loop-police { inherit pkgs; };
+
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
 in {
@@ -61,6 +67,7 @@ in {
     # on — the key lives in `secrets/pi-agent.yaml` and nowhere else.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.json;
+    extensions = ["${piLoopPolice}/extensions/loop-police.ts"];
   };
 
   # The run host's own contract: the uid the cage runs as, its directories, the harness copy and
@@ -75,6 +82,7 @@ in {
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.run.json;
     gateway = "192.168.18.28";
+    extensions = ["${piLoopPolice}/extensions/loop-police.ts"];
   };
 
   # The run API on 8097, reachable only from n8n (192.168.18.22): `cmd/coreapi`

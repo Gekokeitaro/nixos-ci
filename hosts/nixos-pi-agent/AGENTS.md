@@ -51,6 +51,11 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   defaulted under `/var/lib/pi-agent/cage`, so everything else stays read-only and
   `$HOME/.pi/agent` is overlaid onto a tmpfs. Gate B1 probes it as
   `sudo -u pi-runner pi-cage pi --version`; `PI_CAGE_ROOT` moves the whole cage.
+- `pi-loop-police` — the loop detector `loops.js` classifies as `blocked`. The run user
+  cannot reach npm through the slice, so `packages/pi-loop-police` unpacks the npm
+  tarball into the store (no dependencies, no build) and `piRunner.extensions` /
+  `piCodingAgent.extensions` copy it into each user's `~/.pi/agent/extensions/`,
+  the directory `pi` discovers on start. No `-e` flag and no npm install.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`) and
   packaged by `packages/ai-tests-harness` into `battery/` plus the `node_modules`
   (`jsdom`, `@earendil-works/pi-ai`) that `run.sh` resolves through `NODE_PATH`, with
@@ -78,8 +83,9 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
 ## Special config
 
 - `piCodingAgent.enable = true` in `configuration.nix`.
-- `modelsPath = ./config/models.json`; `settingsPath = ./config/settings.json`. No extension
-  files: the module has no `extensions` option any more.
+- `modelsPath = ./config/models.json`; `settingsPath = ./config/settings.json`.
+  `piCodingAgent.extensions` is the login user's list of extension files, copied to
+  `~/.pi/agent/extensions/` on boot; `piRunner.extensions` does the same for the run user.
 - `models.json`: one provider named `llama-swap` whose `baseUrl` points to
   OmniRoute (`192.168.18.28:20128` in [INFRA.md](../../INFRA.md)) with a single
   slash. The API is `openai-completions`. Four live ids, each capped below the
@@ -244,12 +250,16 @@ per-test ceiling (900 s by default) and not this. `pi-run`
    an `exit_code` of `143` is a battery that exited on a signal, never a cap. `elapsed_s` is there to
    make that reading arithmetic instead of a guess. It also records `unit` and `cgroup`, so a
    run started without a cap can be stopped from its own record — `systemctl stop <unit in meta.json>`
-   — instead of hunting the name in `systemctl list-units`.
+   — instead of hunting the name in `systemctl list-units`. `extensions` records the extension
+   files seeded into the agent dir, and `pi_extra` a caller's extra `pi` flags;
+7. writes `runs/<slug>/run.json` beside the rows in the `ai-tests/cmd/coreapi` `Run` shape
+   (`{plan,run}`), parsing the closing `verdict:` line the same way coreapi does, so a manual run
+   and an API run leave the same keys. `meta.json` stays the launcher's own record.
 
 The rows land wherever `run.sh` decides (`runs/<model>…`), not beside the meta: naming a run's folder
 needs a harness that can be told where to write, and that run id is decided with the pin bump, not
-before it. `meta.json` therefore records no `out`; its `harness_rev` and the console are how a run
-is identified today.
+before it. `run.json` records the `slug` the rows landed in; `meta.json` records no `out`, and its
+`harness_rev` and the console remain how a run is identified.
 
 `meta/` is aged at 90 days by `tmpfiles` (`systemd-tmpfiles-clean.timer`, so it runs daily, not at
 boot): a run folder older than that is deleted with its console, **while the rows that run wrote
@@ -272,11 +282,13 @@ boot.
 
 ### Add an extension
 
-There is no declarative path for one any more: `piCodingAgent.extensions` was a `listOf path` that
-this host left empty, and the option, its tmpfiles rule and the `extensions/` directory went with it.
-Two ways instead: a package in the `packages` list of `settings.json`, or a file copied by hand into
-`~/.pi/agent/extensions/`, which survives rebuilds because it lives in the user's home but is
-declared nowhere. Bring the option back if a file-based extension has to be reproducible.
+The run user has a declarative path: package the extension under `packages/` and add the
+file to `piRunner.extensions` (or `piCodingAgent.extensions` for the login user); the
+module copies it into `~/.pi/agent/extensions/`, which `pi` discovers on every start
+(`pi-loop-police` is the first one). A store path is required because the slice cannot
+reach npm. A package in the `packages` list of `settings.json` still works for the login
+user, and a file copied by hand into `~/.pi/agent/extensions/` survives rebuilds because
+it lives in the user's home but is declared nowhere.
 
 ### Install runtime packages
 

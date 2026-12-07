@@ -119,4 +119,7 @@ sudo nixos-rebuild switch --flake .#nixos-pi-agent
   `pi-run-*` unit is running: `pi-runner.slice` restarts under the battery otherwise. Its file name
   is the dispatch API contract, like `deploy-llamaswap.yml` (ADR 0005).
 - `pi extensions install` may still hit npm permission issues inside the LXC.
-  Prefer declaring packages in the `packages` list of `settings.json`.
+  Prefer declaring packages in the `packages` list of `settings.json`. Extensions that
+  must work without npm (the run user has no registry access) go through
+  `piRunner.extensions` / `piCodingAgent.extensions`, which copy the file into the
+  agent's `extensions/` directory (`packages/pi-loop-police` is the first).

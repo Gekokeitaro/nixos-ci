@@ -27,6 +27,16 @@ in {
       description = "Path to settings.json copied to ~/.pi/agent/settings.json";
     };
 
+    # Files copied into ~/.pi/agent/extensions/, the directory `pi` discovers on its own.
+    # A copy rather than a symlink or a `--extension` flag: the extension can write its own
+    # config beside itself, and the wrapper stays free of per-invocation flags that would
+    # also reach `pi install` and `pi config`.
+    extensions = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = "Extension files copied to ~/.pi/agent/extensions/ on boot.";
+    };
+
     # The only secret this host has. It is not the catalog: a model list is edited whenever a model
     # is added, and encrypting it would mean a sops round-trip for an edit that has nothing to do
     # with the key. `pi-catalog` splices the two together at boot.
@@ -133,6 +143,10 @@ in {
       };
       script = ''
         cp -f --no-preserve=mode,ownership ${cfg.settingsPath} ${agentDir}/settings.json
+        # `pi` discovers ~/.pi/agent/extensions/ on every start. Copied, not linked:
+        # the extension may write its config beside itself, and the store is read-only.
+        install -d -m 0755 ${agentDir}/extensions
+        ${lib.concatMapStrings (e: "install -m 0644 ${e} ${agentDir}/extensions/\n") cfg.extensions}
       '';
     };
   };

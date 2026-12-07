@@ -247,6 +247,8 @@
         --argjson elapsed "$(( $(date -u +%s) - started_epoch ))" \
         --arg unit "$unit" \
         --arg cgroup "$cgroup" \
+        --arg pi_extra "''${PI_EXTRA:-}" \
+        --argjson extensions '${builtins.toJSON cfg.extensions}' \
         --argjson argv "$(printf '%s\n' "''${args[@]}" | jq -R . | jq -s .)" \
         '{
           state: $state,
@@ -261,6 +263,8 @@
           elapsed_s: $elapsed,
           unit: (if $unit == "" then null else $unit end),
           cgroup: (if $cgroup == "" then null else $cgroup end),
+          pi_extra: $pi_extra,
+          extensions: $extensions,
           max_runtime_hit: ($code == "124"),
           meta_dir: $meta_dir,
           console: $console,
@@ -305,6 +309,91 @@
     [ -n "$prefix" ] &&
       slug="''${slug}__P-$(printf %s "$prefix" | tr -c 'A-Za-z0-9._-' '-' | tr -s '-' | cut -c1-24)-$(printf %s "$prefix" | cksum | cut -d' ' -f1)"
     slug="''${slug}$([ "$guard" = 1 ] && echo __G || echo __U)"
+
+    # One record per run, whichever way it was launched: the schema is `Run` from
+    # `ai-tests/cmd/coreapi/contract.go`, so a manual `sudo pi-run` and a `POST /runs`
+    # leave the same keys beside the rows. `meta.json` stays the launcher's own record.
+    run_stage=core
+    for a in "''${args[@]}"; do
+      if [ "$a" = "--retry" ]; then run_stage=retry; fi
+    done
+    verdict_line= ok= fail= timeout= errapi= erreval= abort= rows=
+    if [ -f "$console" ]; then
+      # The last verdict line wins, the same way coreapi reads the log; a run that never
+      # printed it stays empty and is failed below.
+      IFS=$'\t' read -r verdict_line ok fail timeout errapi erreval abort rows < <(
+        awk '
+          match($0, /^verdict: ([0-9]+) OK \/ ([0-9]+) FAIL \/ ([0-9]+) TIMEOUT \/ ([0-9]+) ERR_API \/ ([0-9]+) ERR_EVAL( \/ ([0-9]+) ABORT)? of ([0-9]+) rows$/, m) {
+            print $0 "\t" m[1] "\t" m[2] "\t" m[3] "\t" m[4] "\t" m[5] "\t" (m[6] == "" ? 0 : m[6]) "\t" m[7]
+          }' "$console" | tail -n 1
+      ) || true
+    fi
+    run_state=done
+    run_error=
+    if [ -z "$verdict_line" ]; then
+      run_state=failed
+      if [ "$rc" -eq 0 ]; then
+        run_error="no verdict line: the run exited 0 without printing it, see the log"
+      fi
+    elif [ "''${abort:-0}" -gt 0 ]; then
+      run_state=failed
+      run_error="aborted: $abort row(s) in ABORT; the batch did not finish, see the log"
+    elif [ $((''${ok:-0} + ''${fail:-0} + ''${timeout:-0})) -eq 0 ] &&
+         [ $((''${errapi:-0} + ''${erreval:-0})) -gt 0 ]; then
+      run_state=failed
+      run_error="gateway: every measured row is ERR_API/ERR_EVAL; not a model result, see the log"
+    elif [ "$rc" -ne 0 ]; then
+      run_state=failed
+    fi
+    result_json=null
+    if [ -n "$verdict_line" ]; then
+      result_json=$(jq -n -c --argjson ok "''${ok:-0}" --argjson fail "''${fail:-0}" \
+        --argjson timeout "''${timeout:-0}" --argjson errapi "''${errapi:-0}" \
+        --argjson erreval "''${erreval:-0}" --argjson abort "''${abort:-0}" \
+        --argjson rows "''${rows:-0}" \
+        '{ok:$ok, fail:$fail, timeout:$timeout, err_api:$errapi, err_eval:$erreval, abort:$abort, rows:$rows}') ||
+        result_json=null
+    fi
+    runs_dir="$root/runs/$slug"
+    mkdir -p "$runs_dir"
+    # The plan is what this invocation asked for, in the same shape coreapi records.
+    plan_argv=(pi-run --model "$model" --guard "$guard")
+    if [ -n "$max_runtime" ]; then plan_argv+=(--max-runtime "$max_runtime"); fi
+    plan_argv+=("''${args[@]}")
+    if jq -n \
+      --arg id "$stamp" \
+      --arg stage "$run_stage" \
+      --arg state "$run_state" \
+      --arg created "$started" \
+      --arg started "$started" \
+      --arg ended "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      --argjson duration "$(( $(date -u +%s) - started_epoch ))" \
+      --argjson exit "$rc" \
+      --arg verdict "$verdict_line" \
+      --argjson result "$result_json" \
+      --arg slug "$slug" \
+      --arg unit "$unit" \
+      --argjson log_bytes "$(wc -c <"$console" | tr -d ' ')" \
+      --arg error "$run_error" \
+      --argjson argv "$(printf '%s\n' "''${plan_argv[@]}" | jq -R . | jq -s .)" \
+      '{
+        plan: {argv: $argv, env: []},
+        run: {
+          id: $id, stage: $stage, state: $state, created: $created,
+          started: $started, ended: $ended, duration_s: $duration, exit: $exit,
+          verdict: (if $verdict == "" then null else $verdict end),
+          result: $result, slug: $slug,
+          unit: (if $unit == "" then null else $unit end),
+          log_bytes: $log_bytes,
+          error: (if $error == "" then null else $error end)
+        }
+      }' >"$runs_dir/.run.json.$$"; then
+      mv -f "$runs_dir/.run.json.$$" "$runs_dir/run.json"
+    else
+      # Best effort: a record that cannot be written does not change the run's result.
+      echo "pi-run: could not write $runs_dir/run.json" >&2
+      rm -f "$runs_dir/.run.json.$$"
+    fi
 
     printf 'pi-run: exit %s (%s)\n  runs    %s\n' "$rc" "$meta_dir" "$root/runs/$slug" | tee -a "$console"
     exit "$rc"
@@ -379,6 +468,15 @@ in {
     settingsPath = lib.mkOption {
       type = lib.types.path;
       description = "Settings copied to =pi-runner='s ~/.pi/agent/settings.json at boot.";
+    };
+
+    # Files copied into the run user's ~/.pi/agent/extensions/, the directory `pi`
+    # discovers on its own. A copy rather than `-e`: the slice cannot reach npm, and
+    # the cage sees the seeded agent dir, so no flag has to reach run.sh.
+    extensions = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = "Extension files copied to the run user's ~/.pi/agent/extensions/ at boot.";
     };
 
     # Host data, not module data: `INFRA.md` owns the addresses, so the module is told this one.
@@ -482,6 +580,10 @@ in {
         # that write. Settings carry no secret, so they come straight from the host's config.
         install -d -o pi-runner -g pi-runner -m 0755 ${agentDir}
         install -o pi-runner -g pi-runner -m 0644 ${cfg.settingsPath} ${agentDir}/settings.json
+        # `pi` discovers ~/.pi/agent/extensions/ on every start; the cage's overlay
+        # shows this directory read-only, which is enough to load the extension.
+        install -d -o pi-runner -g pi-runner -m 0755 ${agentDir}/extensions
+        ${lib.concatMapStrings (e: "install -o pi-runner -g pi-runner -m 0644 ${e} ${agentDir}/extensions/\n") cfg.extensions}
 
         # The catalog is public here and the key is not, so the run user's copy is rendered with the
         # same script the login user's is: same checks, another owner and another home. SETTINGS is

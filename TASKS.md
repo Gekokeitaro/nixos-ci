@@ -25,6 +25,16 @@ What is still missing or open:
 - **The gates and `piapi`.** Gate B1 (the slice's BPF filter, below), Gate A2 rungs 1–3 and
   Gates B2/B3 are unmeasured; `piapi` exists only if gate A2's rung 3 does not already give
   state, cancel and log. The first full CORE `k=3` through this stack is still owed.
+- **`pi-run` writes one record and loads loop-police — landed, deploy and host check owed.** Every run
+  now leaves `runs/<slug>/run.json` in the `ai-tests/cmd/coreapi` `Run` shape
+  (`{plan,run}`), manual or API, so the rows no longer depend on how the run was
+  launched; `pi-loop-police` 1.14.1 is unpacked into the store and copied into each
+  user's `~/.pi/agent/extensions/`, which `pi` discovers (the slice cannot reach npm),
+  with `extensions` recorded in `meta.json`. The login user gets the same copy through
+  `piCodingAgent.extensions`. Both land on the next `deploy-pi-agent` dispatch: verify a manual `sudo pi-run`
+  and a `POST /runs` leave the same `run.json` keys, and that a loop is caught with the
+  extension loaded (`/loop-police` in a session, or a `loop-police:detection` line in a
+  run's log).
 - **The n8n side is user-owned:** the credential and the workflows for both run APIs —
   `coreapi`'s are `../ai-tests/TASKS.md` items 11–12, benchapi's are
   `../llama-bench-runner/TASKS.md` items 9–10 — and whether benchapi's 8098 opens to `.24`
