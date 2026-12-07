@@ -276,3 +276,17 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
   local preset is pushed: `48:8:64`, 4.235x against `none` — that entry needed the full
   45-arm grid, its four-arm shortcut read only 3.108x. The combo pays the MTP stack
   (~608 MiB) and is correct: on novel text ngram has no match and MTP drafts.
+
+## Open: slow mode on the GPU (2026-12-07)
+
+- `tg64` fell from a 25.40 baseline to **4.31 t/s (0.17×)** during the Bonsai 9B
+  verification. First the base battery's health probe aborted (SIGABRT 134 at
+  15:48, its stderr discarded by `q()`), then `spec-bench.sh` fired its own guard
+  at 16:29 before `ngram_nmatch12_nmin48_nmax64`. The same probe an hour later,
+  with no process running, reads 4.31 again: persistent, not a load effect.
+- No kernel trace is obtainable: `dmesg` answers `Operation not permitted` for
+  sudo inside the LXC, and `journalctl -k` answers `-- No entries --`.
+- The host has to be **powered off completely and unplugged** — the rule the guard
+  prints — before any instrument runs again. Nothing measured below ~25 t/s is
+  quoted.
+- Evidence: `../../../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`.
