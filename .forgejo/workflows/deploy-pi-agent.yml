@@ -78,7 +78,9 @@ jobs:
 
       # The aiTests pin lags behind every time the ai-tests repository gains
       # commits. It is updated here, before building: the new rev ends up in
-      # the job log, because this change is not committed.
+      # the job log, because this change is not committed. The command exits 1
+      # when pnpm-lock.yaml changed between the two pins: ai-tests-harness's
+      # pnpmDeps hash then needs a human, and the job stops before the switch.
       - name: Update the ai-tests pin
         run: |
           export HOME="$PWD/.ci-home"

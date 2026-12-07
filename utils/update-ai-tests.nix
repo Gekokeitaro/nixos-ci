@@ -66,6 +66,25 @@ pkgs.writeShellApplication {
       exit 1
     fi
 
+    # ai-tests-harness carries a second fixed-output hash, `pnpmDeps`, over the
+    # pnpm-lock.yaml inside this revision. This command cannot compute it, but it
+    # can tell whether it needs recomputing: `nix-prefetch-git --quiet` adds the
+    # checkout to the store and prints its path, so the two lockfiles are compared
+    # byte for byte. A difference stops here, where the cause is nameable, instead
+    # of surfacing as a hash mismatch in the build.
+    OLD_PATH=$(nix-prefetch-git --url "$REPO_URL" --rev "$CURRENT_REV" --quiet 2>/dev/null | jq -r '.path // empty' || true)
+    NEW_PATH=$(printf '%s\n' "$PREFETCH" | jq -r '.path // empty')
+    LOCK_CHANGED=
+    if [ -z "$OLD_PATH" ] || [ -z "$NEW_PATH" ]; then
+      # The rule above applies: a fetch that failed does not justify blocking a pin
+      # whose pnpmDeps may still be valid.
+      echo "Warning: could not read both checkouts; pnpm-lock.yaml was not compared." >&2
+    elif [ ! -f "$OLD_PATH/pnpm-lock.yaml" ] || [ ! -f "$NEW_PATH/pnpm-lock.yaml" ]; then
+      echo "Warning: one of the checkouts has no pnpm-lock.yaml; nothing to compare." >&2
+    elif ! cmp -s "$OLD_PATH/pnpm-lock.yaml" "$NEW_PATH/pnpm-lock.yaml"; then
+      LOCK_CHANGED=1
+    fi
+
     # The revision literal appears once, in the aiTestsRev binding; the hash line is
     # rewritten whatever it held (a quoted SRI or pkgs.lib.fakeHash), scoped to the
     # aiTests block so nothing else is touched.
@@ -82,6 +101,17 @@ pkgs.writeShellApplication {
     echo "Updated ai-tests"
     echo "  rev:  $CURRENT_REV -> $NEW_REV"
     echo "  hash: $OLD_HASH -> $NEW_HASH"
+
+    # Fail closed, and after the two values are printed: a human needs the new rev
+    # and its fetchgit hash to compute pnpmDeps from them on a machine with nix.
+    if [ -n "$LOCK_CHANGED" ]; then
+      echo "Error: pnpm-lock.yaml differs between $CURRENT_REV and $NEW_REV." >&2
+      echo "ai-tests-harness's pnpmDeps hash is stale. Compute it on a machine with nix" >&2
+      echo "from the build error, commit it together with this pin, and dispatch again." >&2
+      exit 1
+    fi
+    echo "pnpm-lock.yaml unchanged: the pnpmDeps hash is still valid."
+
     echo "The change is not committed. ai-tests-harness also carries a pnpmDeps hash"
     echo "(pkgs.lib.fakeHash until built once); recompute it on a machine with nix."
     echo "The pinned commits must be pushed to GitLab before fetchgit can see them."
