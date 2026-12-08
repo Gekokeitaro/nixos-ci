@@ -43,6 +43,16 @@
   # `~/.pi/agent/extensions/`, the directory pi discovers; the login user gets the same
   # copy instead of an npm package.
   piLoopPolice = import ./packages/pi-loop-police { inherit pkgs; };
+  piLoopCapture = import ./packages/pi-loop-capture { inherit pkgs; };
+
+  # loop-police reads its config next to the extension file, so this JSON lands in
+  # each agent's ~/.pi/agent/extensions/ through the same `extensions` lists as the
+  # .ts itself. HOOK_CMD is the capture script: per detection it appends the payload
+  # to loop-events.jsonl beside the session and snapshots the session file before
+  # the recovery rewrite — the evidence a degenerated run folder must hold.
+  loopPoliceConfig = pkgs.writeText "loop-police.json" (builtins.toJSON {
+    HOOK_CMD = "${piLoopCapture}/bin/pi-loop-capture";
+  });
 
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
@@ -67,7 +77,10 @@ in {
     # on — the key lives in `secrets/pi-agent.yaml` and nowhere else.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.json;
-    extensions = ["${piLoopPolice}/extensions/loop-police.ts"];
+    extensions = [
+      "${piLoopPolice}/extensions/loop-police.ts"
+      "${loopPoliceConfig}"
+    ];
   };
 
   # The run host's own contract: the uid the cage runs as, its directories, the harness copy and
@@ -82,7 +95,10 @@ in {
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.run.json;
     gateway = "192.168.18.28";
-    extensions = ["${piLoopPolice}/extensions/loop-police.ts"];
+    extensions = [
+      "${piLoopPolice}/extensions/loop-police.ts"
+      "${loopPoliceConfig}"
+    ];
   };
 
   # The run API on 8097, reachable only from n8n (192.168.18.22): `cmd/coreapi`
