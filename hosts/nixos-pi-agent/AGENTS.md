@@ -286,11 +286,14 @@ authors; `pi-land` applies it onto the clone), `handoff/` (the phase's document,
 writable cage dir via `SANDBOX_HANDOFF`), `sessions/`, `tmp/`, and an optional `brief.md` the
 prep step deposits — it is appended to the prompt, which is how the issue's acceptance criteria
 reach a cage with no Forgejo route. `pi-land sync -task <id> -n <N>` refreshes the live
-conversation into `issue.md` (issue thread) or `pr.md` (PR thread incl. review comments),
-also appended to the prompt; `pi-land comment -task <id> -n <N> -file handoff/<phase>.md`
+conversation into `issue.md` (issue thread) or `pr.md` (PR thread incl. review comments) —
+bounded to the newest 30 comments with the full thread beside it as `*-full.md` — also
+appended to the prompt; `pi-land comment -task <id> -n <N> -file handoff/<phase>.md`
 carries a phase's handoff back onto the thread. `pi-run task` refuses a task whose `clone/` is missing. Done is the handoff file: `pi` exits, `pi-run` checks
 `$task_dir/$handoff` (default `handoff/<phase>.md`), exits 0 only when it exists — a missing
 one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir.
+Under the lock, before pi starts, `work/` is emptied: it is per-phase scratch, and a file a
+dead phase left behind must not ride into the next phase's land.
 The unit is `pi-task-<run id>` when `--run-id` is passed (coreapi appends its minted id) and
 `pi-task-<utc>-<pid>` otherwise; `meta/<stamp>/meta.json` records the task fields.
 
