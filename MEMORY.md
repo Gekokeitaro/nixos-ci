@@ -110,6 +110,15 @@ single pinned commit`). `rev` is the **commit behind the annotated tag**, and `b
 `b11960`/`8642541` — the metadata of **0.8.0** — so `/props` reported `b11960-v1.0.0`, a pair that
 belonged to no release of ours. Expected once this pin is built: **`b12774 (1715275)`**.
 
+**One hang on v1.1.0 too (2026-12-08).** A CORE on `Ternary Bonsai 2 9B` left one
+`llama-server` slot frozen in prefill for ~25 minutes (`n_prompt_tokens_processed`
+256 of 512, `n_decoded 0`, GPU 100 % at 2200 MHz) while OmniRoute expired every queued
+request at its 30 s `maxWaitMs`; `curl /unload` cleared it, the next request measured,
+and no reset followed. `tg64` read 25.41 at the start of the day's battery and 24.28
+after six hours of CORE. So the hang is not exclusive to v1.1.1 — the pin stays, but a
+stalled slot is the first thing to check before blaming the gateway. Evidence:
+`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-08.md`.
+
 `nixos-llamaswap-rocm` serves **`b12774-1715275`** (v1.1.0, `/props` read 2026-12-07 after
 the rollback), so the pair that belonged to no release of ours (`b11960-v1.0.0`) is gone
 from what runs; a `/props` reading is the check after any later switch. The Vulkan host is unreachable
