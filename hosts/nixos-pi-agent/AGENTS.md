@@ -56,6 +56,17 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   tarball into the store (no dependencies, no build) and `piRunner.extensions` /
   `piCodingAgent.extensions` copy it into each user's `~/.pi/agent/extensions/`,
   the directory `pi` discovers on start. No `-e` flag and no npm install.
+  `packages/pi-loop-capture` is the `HOOK_CMD` that config sets
+  (`loop-police.json` lands beside the extension through the same lists): per
+  detection it appends the payload to `loop-events.jsonl` beside the session
+  and snapshots the session file before the recovery rewrite, both inside the
+  cage's writable `sessions/`.
+- `pi-land` — the only actor allowed to push a factory phase (`cmd/pi-land`
+  from the same ai-tests pin). A CLI on PATH, not a service: the `pi-land`
+  system user owns `/var/lib/pi-land` (the Forgejo token lands there 0400 by
+  hand) and joins `pi-runner` for the task clones under
+  `/var/lib/pi-agent/work/` (0770). The executor that calls it is the still-open
+  `task` stage.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`) and
   packaged by `packages/ai-tests-harness` into `battery/` plus the `node_modules`
   (`jsdom`, `@earendil-works/pi-ai`) that `run.sh` resolves through `NODE_PATH`, with
