@@ -299,7 +299,10 @@ boot, `work/<task>/tmp` ages out after 7 days, and a whole task dir ages out aft
 `clone/`, `sessions/` and an unpublished `handoff/` die with it, so anything still wanted
 belongs on the Forgejo thread before then.
 The unit is `pi-task-<run id>` when `--run-id` is passed (coreapi appends its minted id) and
-`pi-task-<utc>-<pid>` otherwise; `meta/<stamp>/meta.json` records the task fields.
+`pi-task-<utc>-<pid>` otherwise; `meta/<stamp>/meta.json` records the task fields. To read a
+phase's session for degeneration afterwards:
+`node /var/lib/pi-agent/harness/battery/loops.js -s /var/lib/pi-agent/work/<task>/sessions`
+prints one class per `.jsonl` — the dir mixes every phase's logs, so each file is its own row.
 
 ### Operating the factory from n8n
 
