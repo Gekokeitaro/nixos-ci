@@ -360,6 +360,14 @@
       brief="$brief The repository clone is at $task_dir/clone and is read-only. Write every file this phase changes under $task_dir/work/, mirroring repository paths. Write the handoff document at $task_dir/$handoff. Write nowhere else."
       [ -f "$task_dir/brief.md" ] &&
         brief="$brief Read the phase brief at $task_dir/brief.md before starting."
+      # The conversation files `pi-land sync` drops into the task dir: issue.md
+      # for an issue thread, pr.md for a pull request's (body, comments and
+      # review comments). They are read-only inputs — the agent replies through
+      # its handoff, and `pi-land comment` carries it back to the thread.
+      [ -f "$task_dir/issue.md" ] &&
+        brief="$brief The issue thread for this task is at $task_dir/issue.md — read it for the requirements and the discussion so far."
+      [ -f "$task_dir/pr.md" ] &&
+        brief="$brief The pull request thread for this task is at $task_dir/pr.md — read it for the review discussion so far."
 
       # The cage is the battery's own: pi-guard binds work/, sessions/, tmp/ and — through
       # SANDBOX_HANDOFF — handoff/ writable; the clone and everything else stay read-only.

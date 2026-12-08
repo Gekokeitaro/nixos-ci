@@ -65,8 +65,10 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   from the same ai-tests pin). A CLI on PATH, not a service: the `pi-land`
   system user owns `/var/lib/pi-land` (the Forgejo token lands there 0400 by
   hand) and joins `pi-runner` for the task clones under
-  `/var/lib/pi-agent/work/` (0770). The executor that calls it is the still-open
-  `task` stage.
+  `/var/lib/pi-agent/work/` (0770). Its verbs: `prep` lays out a task dir,
+  the default lands a phase, `sync` pulls an issue/PR thread into the task
+  dir as `issue.md`/`pr.md` and `comment` posts a file back onto it — the
+  factory's only conversation channel with the repo.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`) and
   packaged by `packages/ai-tests-harness` into `battery/` plus the `node_modules`
   (`jsdom`, `@earendil-works/pi-ai`) that `run.sh` resolves through `NODE_PATH`, with
@@ -283,7 +285,10 @@ cage as a battery — there is no `run.sh` and no verdict line. The task dir is
 authors; `pi-land` applies it onto the clone), `handoff/` (the phase's document, the fourth
 writable cage dir via `SANDBOX_HANDOFF`), `sessions/`, `tmp/`, and an optional `brief.md` the
 prep step deposits — it is appended to the prompt, which is how the issue's acceptance criteria
-reach a cage with no Forgejo route. `pi-run task` refuses a task whose `clone/` is missing. Done is the handoff file: `pi` exits, `pi-run` checks
+reach a cage with no Forgejo route. `pi-land sync -task <id> -n <N>` refreshes the live
+conversation into `issue.md` (issue thread) or `pr.md` (PR thread incl. review comments),
+also appended to the prompt; `pi-land comment -task <id> -n <N> -file handoff/<phase>.md`
+carries a phase's handoff back onto the thread. `pi-run task` refuses a task whose `clone/` is missing. Done is the handoff file: `pi` exits, `pi-run` checks
 `$task_dir/$handoff` (default `handoff/<phase>.md`), exits 0 only when it exists — a missing
 one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir.
 The unit is `pi-task-<run id>` when `--run-id` is passed (coreapi appends its minted id) and
