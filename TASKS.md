@@ -63,12 +63,13 @@ What is still missing or open:
   `coreapi`'s are `../ai-tests/TASKS.md` items 11–12, benchapi's are
   `../llama-bench-runner/TASKS.md` items 9–10 — and whether benchapi's 8098 opens to `.24`
   (`-benchapi-url` is unset on `coreapi` while that reachability is an open decision).
-- **Two n8n defects found while reading for it:** `N8N_RUNNERS_TASK_BROKER_URI` still points at
-  `5678` (item 2), and `hosts/nixos-n8n-runner/secrets/auth-env.yaml` decrypts to a YAML line
-  (`n8n_runner_auth_token: …`) fed to `environmentFiles`, which needs `KEY=value` and the name
-  `N8N_RUNNERS_AUTH_TOKEN` — the runner image does not accept a `_FILE` suffix either, so the
-  runners have no token from either side until both are fixed. Both OCI images are `:stable` on
-  two different hosts, while n8n requires the runner image to match the main one.
+- **Two n8n defects found while reading for it — both fixed in the tree, deploy owed.**
+  `N8N_RUNNERS_TASK_BROKER_URI` points at `5679` since `ea87c57`; the auth token now reaches the
+  runners through the `n8n-runner-auth-env` oneshot, which rewrites the decrypted yaml secret to
+  `/run/n8n-runner-auth.env` in `KEY=value` shape for `environmentFiles` (the image has no
+  `_FILE` support). Until the host applies it the runners still have no token. Both OCI images
+  are `:stable` on two different hosts, while n8n requires the runner image to match the main
+  one.
 
 **Gate B1 is unmeasured, and the sandbox now rests on it (2026-12-06).** The network policy is
 `IPAddressDeny=any` on `pi-runner.slice`; the `iptables` chain, the

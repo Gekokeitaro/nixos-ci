@@ -36,6 +36,27 @@ in {
     };
   };
 
+  # The runners image has no _FILE support and --env-file wants KEY=value, but the
+  # sops yaml decrypts to "key: value". This oneshot rewrites it into env-file shape;
+  # it runs after the secrets land and before the container. A token rotation needs
+  # `systemctl restart n8n-runner-auth-env podman-n8n-task-runners` by hand.
+  systemd.services.n8n-runner-auth-env = {
+    description = "Write the n8n runner auth token as a KEY=value env file";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "sops-install-secrets.service" ];
+    before = [ "podman-n8n-task-runners.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      set -euo pipefail
+      token="$(sed -n 's/^n8n_runner_auth_token:[[:space:]]*//p' ${config.sops.secrets.n8n_runner_auth_token.path})"
+      printf 'N8N_RUNNERS_AUTH_TOKEN=%s\n' "$token" > /run/n8n-runner-auth.env
+      chmod 0444 /run/n8n-runner-auth.env
+    '';
+  };
+
   virtualisation.oci-containers.containers.n8n-task-runners = {
     image = "docker.io/n8nio/runners:stable";
 
@@ -44,7 +65,7 @@ in {
       N8N_RUNNERS_AUTO_SHUTDOWN_TIMEOUT = "15";
     };
 
-    environmentFiles = [config.sops.secrets.n8n_runner_auth_token.path];
+    environmentFiles = ["/run/n8n-runner-auth.env"];
 
     ports = [
       "20128:20128"

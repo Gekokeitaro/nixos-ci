@@ -23,8 +23,9 @@ nixos-rebuild build-image --image-variant lxc --flake .#nixos-n8n-runner
 ## Secrets
 
 - `n8n_runner_auth_token` — `./secrets/auth-env.yaml` (sops YAML, mode `0444`).
-  Injected into the container via `environmentFiles`; n8n expects the
-  `N8N_RUNNERS_AUTH_TOKEN` environment variable.
+  Rewritten to `/run/n8n-runner-auth.env` by the `n8n-runner-auth-env` oneshot
+  and injected via `environmentFiles`; the runners image needs
+  `N8N_RUNNERS_AUTH_TOKEN` as a real env var (`_FILE` is unsupported).
 
 ## First boot
 

@@ -24,8 +24,10 @@ an inactivity timeout (15s by default).
 
 sops-nix with `age.keyFile = "/home/nixos-n8n-runner/.config/sops/age/keys.txt"`:
 - `n8n_runner_auth_token` — `sopsFile = ./secrets/auth-env.yaml`, mode `0444`.
-- Injected into the container via `environmentFiles` (n8n expects
-  `N8N_RUNNERS_AUTH_TOKEN` as an env var).
+- Rewritten to `/run/n8n-runner-auth.env` (`KEY=value`) by the
+  `n8n-runner-auth-env` oneshot and injected via `environmentFiles` — the
+  runners image has no `_FILE` support, so `N8N_RUNNERS_AUTH_TOKEN` must be a
+  real env var and `--env-file` rejects the yaml's `key: value` shape.
 
 ## Special config
 
