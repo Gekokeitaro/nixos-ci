@@ -38,6 +38,10 @@
   # The HTTP surface n8n calls, from the same pin as the harness it execs.
   coreapiPkg = import ./packages/coreapi { inherit pkgs; src = aiTests; };
 
+  # The deterministic landing step for a factory phase, same pin again: it is the
+  # only piece allowed to push, so it shares the revision everything else runs.
+  piLandPkg = import ./packages/pi-land { inherit pkgs; src = aiTests; };
+
   # The loop detector the harness classifies as `blocked`. The run user cannot reach
   # npm through the slice, so the extension is copied into each agent's
   # `~/.pi/agent/extensions/`, the directory pi discovers; the login user gets the same
@@ -110,6 +114,27 @@ in {
     catalogPath = ./config/models.json;
   };
 
+  # pi-land: the only actor allowed to push a factory phase. No service and no
+  # port — the executor calls the CLI. Its own user so the Forgejo token at
+  # /var/lib/pi-land/token (0400, written by hand, repository write for issues
+  # and pull requests only) is readable by nothing else; group pi-runner is the
+  # write access to the task's work/ and clone under /var/lib/pi-agent, which
+  # pi-runner owns 0770 — the same shape coreapi uses for the slug gate.
+  users.groups.pi-land = {};
+  users.users.pi-land = {
+    isSystemUser = true;
+    group = "pi-land";
+    home = "/var/lib/pi-land";
+    shell = "/run/current-system/sw/bin/nologin";
+    extraGroups = [ "pi-runner" ];
+  };
+
+  systemd.tmpfiles.rules = [
+    # The token file itself is created by hand, 0400: a secret has no business
+    # in this repository.
+    "d /var/lib/pi-land 0750 pi-land pi-land -"
+  ];
+
   users.users.nixos-pi-agent = {
     isNormalUser = true;
 
@@ -136,6 +161,9 @@ in {
         # `GUARD=1` is `battery/bin/pi-guard`, and that is `bwrap`. Without it here every run is
         # GUARD=0, which names the folder `__U` and cannot be a baseline.
         bubblewrap
+        # `pi-land` is a CLI, not a service: it lands on PATH so the factory's
+        # executor — coreapi's task stage, or a hand run — can name it.
+        piLandPkg
       ];
     };
   };
