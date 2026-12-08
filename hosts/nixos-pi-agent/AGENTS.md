@@ -324,7 +324,8 @@ sudo pi-land -task <id> -clone /var/lib/pi-agent/work/<id>/clone -phase <phase> 
   -branch task/<id> -issue <N> -forgejo http://<forgejo>/api/v1
 ```
 
-`prep` once per task (`-refresh` rewrites `brief.md` only); `sync` before every
+`prep` once per task (`-refresh` rewrites `brief.md` only, `-repair` re-clones a corrupt
+`clone/`); `sync` before every
 phase that should see new comments; `comment` whenever a handoff should reach the
 thread; the land verb last, after the run reports `done`.
 
