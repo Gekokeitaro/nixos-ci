@@ -57,9 +57,10 @@ jobs:
 
       # The one thing this host has that the others do not: work that lasts hours and
       # cannot be resumed. `pi-run` runs the battery as a transient unit named
-      # `pi-run-<stamp>-<pid>`, so a running one is the question, and `--collect` means a
-      # finished one is gone and cannot be mistaken for it. Read as the login user: no
-      # privilege is needed to list units.
+      # `pi-run-<stamp>-<pid>`, and the factory's task stage will name its own
+      # `pi-task-<id>` the same way — a running one of either is the question, and
+      # `--collect` means a finished one is gone and cannot be mistaken for it.
+      # Read as the login user: no privilege is needed to list units.
       - name: Refuse while a battery is running
         run: |
           export HOME="$PWD/.ci-home"
@@ -69,7 +70,7 @@ jobs:
           running=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
             -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             "$HOST_USER@$HOST" \
-            "systemctl list-units --type=service --state=running --plain --no-legend 'pi-run-*'" || true)
+            "systemctl list-units --type=service --state=running --plain --no-legend 'pi-run-*' 'pi-task-*'" || true)
           if [ -n "$running" ]; then
             echo "::error::A battery is running on $HOST; the switch would restart the slice underneath it. Dispatch again when it ends."
             echo "$running"
