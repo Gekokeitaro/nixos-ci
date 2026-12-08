@@ -779,8 +779,15 @@ in {
       "d ${root}/runs 0770 pi-runner pi-runner 90d"
       # A factory task's clone and work/ live under work/<task>/, written by the run
       # user inside the cage and landed by pi-land, which reaches it through the
-      # pi-runner group — the same 0770 shape as runs/.
-      "d ${root}/work 0770 pi-runner pi-runner -"
+      # pi-runner group — the same 0770 shape as runs/. `90d` ages a whole task dir
+      # (clone, sessions, unpublished handoff) like runs/ and meta/; Forgejo is the
+      # durable store, so what outlives the window should already be commented.
+      "d ${root}/work 0770 pi-runner pi-runner 90d"
+      # Scratch inside each task dir: work/ is emptied every boot (a reboot kills
+      # the run anyway, and pi-run task re-wipes it per phase) and tmp/ ages out
+      # after a week. sessions/ and handoff/ keep until the task dir itself ages.
+      "D ${root}/work/*/work 0770 pi-runner pi-runner -"
+      "d ${root}/work/*/tmp 0770 pi-runner pi-runner 7d"
       # `pi-run`'s own record of each run: one folder per start, holding `meta.json` and the console.
       # `90d` is an age, applied by `systemd-tmpfiles-clean.timer` and not by the boot pass: a folder
       # that old is deleted with its contents. The rows those runs wrote are under `runs/` and stay.

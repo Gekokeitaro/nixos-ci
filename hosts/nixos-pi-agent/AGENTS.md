@@ -293,7 +293,11 @@ carries a phase's handoff back onto the thread. `pi-run task` refuses a task who
 `$task_dir/$handoff` (default `handoff/<phase>.md`), exits 0 only when it exists — a missing
 one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir.
 Under the lock, before pi starts, `work/` is emptied: it is per-phase scratch, and a file a
-dead phase left behind must not ride into the next phase's land.
+dead phase left behind must not ride into the next phase's land. The same scratch is bounded
+at the filesystem level by `systemd.tmpfiles.rules`: `work/<task>/work` empties on every
+boot, `work/<task>/tmp` ages out after 7 days, and a whole task dir ages out after 90 —
+`clone/`, `sessions/` and an unpublished `handoff/` die with it, so anything still wanted
+belongs on the Forgejo thread before then.
 The unit is `pi-task-<run id>` when `--run-id` is passed (coreapi appends its minted id) and
 `pi-task-<utc>-<pid>` otherwise; `meta/<stamp>/meta.json` records the task fields.
 
