@@ -5,7 +5,7 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-12-07.
+Last updated: 2026-12-08.
 
 ## Working tree
 
@@ -34,11 +34,11 @@ rebooted at 15:36 and `tmpfiles` recreated the file in the emptied `/run` (mtime
 last check task 7 owed (`../llama-bench-runner/measurements/validation-2026-12-05.md`, P2b).
 
 Both llama-swap hosts were switched on **2026-11-27**: ROCm at 10:32 UTC by the
-workflow, Vulkan at 10:47 by hand. They ran `b12774-1715275` then; **`v1.1.1` is
-what runs now** — `nixos-llamaswap-rocm` serves `llama-cpp-v1.1.1`, `build
-1579b02 (12977)`, read from the store path and the binary on 2026-12-07, and the
-pin in `packages/llama-cpp/versions.nix` is `v1.1.1`. The Vulkan host has been
-wedged since 2026-11-29 and its build is unread. The 2026-11-24 note (`4803b6d`, generation
+workflow, Vulkan at 10:47 by hand. **`v1.1.0` (`b12774-1715275`) is the pin again**,
+after ADR 0011 sent it back from v1.1.1: that build reset the ROCm GPU (`MODE2`)
+three times inside 30–45 minutes of spec load on 2026-12-07, while v1.1.0 completed
+the same 45-arm grid with no event. The Vulkan host
+has been wedged since 2026-11-29 and its build is unread. The 2026-11-24 note (`4803b6d`, generation
 145, `v1.0.0`) no longer describes either host. Both hosts deploy from one workflow,
 `deploy-llamaswap.yml`: ROCm on a push, Vulkan only with `target: vulkan` or
 `both` (`docs/adr/0005`).

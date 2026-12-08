@@ -277,16 +277,43 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
   45-arm grid, its four-arm shortcut read only 3.108x. The combo pays the MTP stack
   (~608 MiB) and is correct: on novel text ngram has no match and MTP drafts.
 
-## Open: slow mode on the GPU (2026-12-07)
+## Open: degeneration, and how far it can be undone (2026-12-07)
 
-- `tg64` fell from a 25.40 baseline to **4.31 t/s (0.17×)** during the Bonsai 9B
-  verification. First the base battery's health probe aborted (SIGABRT 134 at
-  15:48, its stderr discarded by `q()`), then `spec-bench.sh` fired its own guard
-  at 16:29 before `ngram_nmatch12_nmin48_nmax64`. The same probe an hour later,
-  with no process running, reads 4.31 again: persistent, not a load effect.
+- **What it looks like.** The model stops producing language and emits filler: `unused49`, runs of
+  `/////`, `????`. Detection is not this host's: `pi-loop-police` on `nixos-pi-agent` aborts the
+  stream, trims the repetition and injects a recovery message; `ai-tests/battery/loops.js` classes
+  the row `blocked`.
+- **Three causes, and only two are recoverable without a redeploy.** (a) the garbage is in the
+  client's history and every request re-reads it — fixed in the client; (b) the slot's KV cache or
+  a restored checkpoint is dirty — fixed on the server; (c) the GGUF or the backend produces garbage
+  while the weights are fine — nothing fixes it, and it reproduces after a reload.
+- **The levers, cheapest first.** `cache_prompt: false` in the request body bypasses the cached
+  prefix. `POST /api/models/unload/<model_id>` kills one `llama-server` and the next request reloads
+  it: no container restart, no ROCm redeploy, no GPU reset (the 2 s sleep in
+  `llama-server-delayed` exists for the DeviceLost that a swap can raise).
+  `POST /slots/0?action=erase` would be cheaper still but is unavailable (`--slot-save-path` unset).
+- **Open: which cause it is here.** No pass has been run yet. The discriminator is one real case
+  replayed four ways — same prompt with `cache_prompt: false`, then after a slot erase, then after
+  an unload, then a trivial prompt at `temp 0` — and the first step that stops producing filler
+  names the cause. Until it exists, no recovery is worth automating: the harness already unloads
+  after a `TIMEOUT` (`UNLOAD_URL`, a global `GET /unload`), and nothing unloads on degeneration.
+  Nothing blocks it: the host serves `v1.1.0` with guards 24.99–25.44 (the section below).
+
+## Slow mode on the GPU — 2026-12-07, resolved: it was the build
+
+- What happened on 2026-12-07: `tg64` fell from a 25.40 baseline to **4.31 t/s
+  (0.17×)** during the Bonsai 9B verification. First the base battery's health probe
+  aborted (SIGABRT 134 at 15:48, its stderr discarded by `q()`), then `spec-bench.sh`
+  fired its own guard at 16:29 before `ngram_nmatch12_nmin48_nmax64`. The same probe
+  an hour later, with no process running, read 4.31 again: persistent, not a load
+  effect.
 - No kernel trace is obtainable: `dmesg` answers `Operation not permitted` for
   sudo inside the LXC, and `journalctl -k` answers `-- No entries --`.
-- The host has to be **powered off completely and unplugged** — the rule the guard
-  prints — before any instrument runs again. Nothing measured below ~25 t/s is
-  quoted.
+- **Resolved 2026-12-07: it was the build, not the load.** A power-off and unplug restored
+  `tg64`; the same verification then died twice more on llama.cpp `v1.1.1` — page-fault clusters
+  and a KFD ring hang, each ending in a `MODE2` reset — while `v1.1.0` completed 45/45 arms with
+  guards 24.99–25.44 and no reset. The pin is back to `v1.1.0` (`b12774`, `../../docs/adr/0011`),
+  so from now a reset reads as a build problem before it reads as heat or memory.
+- The rule stands for any future reset: **powered off completely and unplugged** before an
+  instrument runs again, and nothing measured below ~25 t/s is quoted.
 - Evidence: `../../../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`.
