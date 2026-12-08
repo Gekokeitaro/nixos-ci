@@ -115,11 +115,15 @@ in {
   };
 
   # pi-land: the only actor allowed to push a factory phase. No service and no
-  # port — the executor calls the CLI. Its own user so the Forgejo token at
+  # port — n8n reaches it over SSH as nixos-pi-agent and runs `sudo pi-land …`
+  # (wheel is NOPASSWD here). It sits in systemPackages, not the user's, because
+  # sudo's secure_path never looks at a user profile: a `pi-land` there would be
+  # unresolvable exactly where n8n needs it. Its own user so the Forgejo token at
   # /var/lib/pi-land/token (0400, written by hand, repository write for issues
   # and pull requests only) is readable by nothing else; group pi-runner is the
   # write access to the task's work/ and clone under /var/lib/pi-agent, which
   # pi-runner owns 0770 — the same shape coreapi uses for the slug gate.
+  environment.systemPackages = [ piLandPkg ];
   users.groups.pi-land = {};
   users.users.pi-land = {
     isSystemUser = true;
@@ -161,9 +165,6 @@ in {
         # `GUARD=1` is `battery/bin/pi-guard`, and that is `bwrap`. Without it here every run is
         # GUARD=0, which names the folder `__U` and cannot be a baseline.
         bubblewrap
-        # `pi-land` is a CLI, not a service: it lands on PATH so the factory's
-        # executor — coreapi's task stage, or a hand run — can name it.
-        piLandPkg
       ];
     };
   };

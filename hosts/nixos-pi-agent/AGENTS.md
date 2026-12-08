@@ -294,6 +294,33 @@ one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into t
 The unit is `pi-task-<run id>` when `--run-id` is passed (coreapi appends its minted id) and
 `pi-task-<utc>-<pid>` otherwise; `meta/<stamp>/meta.json` records the task fields.
 
+### Operating the factory from n8n
+
+n8n has two surfaces on this host, both already in place:
+
+- **coreapi on 8097** (firewall: `192.168.18.22` only, bearer token in
+  `/var/lib/coreapi/token`): `POST /runs` with `{"stage":"task","knobs":{…}}`
+  launches a phase — knobs `task`, `phase`, `role`, `client_id`, `issue`,
+  `timeout`; `GET /runs/{id}` polls it. This is the only way a phase starts.
+- **SSH as `nixos-pi-agent`** (key `nixosN8nSep2026`; wheel is NOPASSWD): the
+  `pi-land` verbs run as `sudo pi-land …` — the binary is in
+  `environment.systemPackages` precisely so sudo's secure_path finds it.
+
+The order a task lives by, as n8n commands:
+
+```bash
+sudo pi-land prep -task <id> -repo https://<forgejo>/<owner>/<repo> -brief <criteria.md>
+sudo pi-land sync  -task <id> -n <issue-or-pr>          # refresh issue.md/pr.md
+curl -X POST http://127.0.0.1:8097/runs …               # or the .22 address, stage task
+sudo pi-land comment -task <id> -n <N> -file handoff/<phase>.md
+sudo pi-land -task <id> -clone /var/lib/pi-agent/work/<id>/clone -phase <phase> \
+  -branch task/<id> -issue <N> -forgejo http://<forgejo>/api/v1
+```
+
+`prep` once per task (`-refresh` rewrites `brief.md` only); `sync` before every
+phase that should see new comments; `comment` whenever a handoff should reach the
+thread; the land verb last, after the run reports `done`.
+
 The rows land wherever `run.sh` decides (`runs/<model>…`), not beside the meta: naming a run's folder
 needs a harness that can be told where to write, and that run id is decided with the pin bump, not
 before it. `run.json` records the `slug` the rows landed in; `meta.json` records no `out`, and its
