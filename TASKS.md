@@ -140,8 +140,12 @@ Remaining:
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
 token outside the cage, and the human merges behind `pi:approved` while any agent may raise
-`pi:needs-human`. Open for this repo: `pi-land`'s token file and `/var/lib/pi-agent/work/`, and
-the Forgejo side of the loop — which package the container runs (`n8n-nodes-forgejo` 0.2.0 has
+`pi:needs-human`. For this repo the tree now carries: `pi-land` packaged from the ai-tests
+pin with its own `pi-land` user and `/var/lib/pi-land` (token file still user-owned, 0400 by
+hand), `/var/lib/pi-agent/work/` created 0770 for the task clones, and the loop-police
+`HOOK_CMD` capture (`packages/pi-loop-capture` + `loop-police.json` beside the extension) —
+all deploy-owed, none live until the host switches. Still open: the Forgejo side of the loop —
+which package the container runs (`n8n-nodes-forgejo` 0.2.0 has
 **no** trigger node, so the receiver is n8n's `Webhook` node and the subscription must carry
 `issue_label`/`pull_request_label`), plus the `needs-human`/`approved` label pair on each target
 repo.

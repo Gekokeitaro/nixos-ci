@@ -513,6 +513,10 @@ in {
       # `90d` is an age like `meta`'s: a battery folder that old is deleted with its
       # contents; `measurements/` in the ai-tests repo stays the durable record.
       "d ${root}/runs 0770 pi-runner pi-runner 90d"
+      # A factory task's clone and work/ live under work/<task>/, written by the run
+      # user inside the cage and landed by pi-land, which reaches it through the
+      # pi-runner group — the same 0770 shape as runs/.
+      "d ${root}/work 0770 pi-runner pi-runner -"
       # `pi-run`'s own record of each run: one folder per start, holding `meta.json` and the console.
       # `90d` is an age, applied by `systemd-tmpfiles-clean.timer` and not by the boot pass: a folder
       # that old is deleted with its contents. The rows those runs wrote are under `runs/` and stay.
