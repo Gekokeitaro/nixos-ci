@@ -322,6 +322,7 @@ curl -X POST http://127.0.0.1:8097/runs …               # or the .22 address, 
 sudo pi-land comment -task <id> -n <N> -file handoff/<phase>.md
 sudo pi-land -task <id> -clone /var/lib/pi-agent/work/<id>/clone -phase <phase> \
   -branch task/<id> -issue <N> -forgejo http://<forgejo>/api/v1
+# add -reopen only when the branch's last PR was closed unmerged and a new one is wanted
 ```
 
 `prep` once per task (`-refresh` rewrites `brief.md` only, `-repair` re-clones a corrupt
