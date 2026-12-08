@@ -70,11 +70,16 @@
       printf '%s\n' \
         "usage: sudo pi-run --model <client id> [run.sh flags…]" \
         "       sudo pi-run --model <id> -t t07 -k 1 --guard 0" \
+        "       sudo pi-run task --task <id> --phase <name> --role <role> --model <id>" \
+        "            [--handoff <path>] [--issue <n>] [--max-runtime <sec>] [--run-id <id>]" \
         "" \
         "  --guard 0|1          GUARD=1 runs the battery inside bwrap (default: 1)" \
         "  --max-runtime <sec>  stop the whole run after that many seconds (default: no cap)" \
         "  anything else goes to battery/run.sh unchanged, after the model, which run.sh" \
         "                       takes positionally; its own `--timeout` is a per-test ceiling" \
+        "" \
+        "  task runs one phase of one factory task instead of a battery: same slice, same" \
+        "  lock, same cage; done is the phase's handoff file on disk when pi exits 0." \
         "" \
         "  The run has to happen inside pi-runner.slice: the fence is the slice, not the uid."
     }
@@ -88,6 +93,16 @@
       for a in "$@"; do
         case "$a" in --max-runtime=*) printf '%s' "''${a#--max-runtime=}"; return 0;; esac
         case "$prev" in --max-runtime) printf '%s' "$a"; return 0;; esac
+        prev=$a
+      done
+    }
+    # The service-minted run id a task unit is named after; empty when the caller is not
+    # coreapi, and the launcher falls back to the timestamp-pid name a battery gets.
+    scan_run_id() {
+      prev=
+      for a in "$@"; do
+        case "$a" in --run-id=*) printf '%s' "''${a#--run-id=}"; return 0;; esac
+        case "$prev" in --run-id) printf '%s' "$a"; return 0;; esac
         prev=$a
       done
     }
@@ -107,8 +122,15 @@
       in_slice || {
         [ "$(id -u)" = 0 ] || die "not inside pi-runner.slice and not root: run it with sudo"
         # Named once, then handed down: the run records it so the unit can be stopped from its own
-        # meta, and a caller who did not pass `--timeout` has no other way to find it.
-        unit="pi-run-$(date -u +%Y%m%dT%H%M%S)-$$"
+        # meta, and a caller who did not pass `--timeout` has no other way to find it. A task's
+        # unit is pi-task-<run id> when coreapi handed one over, so `systemctl` and the run's
+        # record name the same unit.
+        if [ "''${1:-}" = "task" ]; then
+          rid=$(scan_run_id "$@")
+          unit="pi-task-''${rid:-$(date -u +%Y%m%dT%H%M%S)-$$}"
+        else
+          unit="pi-run-$(date -u +%Y%m%dT%H%M%S)-$$"
+        fi
         # The run gets its own `timeout` inside; this is the backstop for a process that ignores
         # TERM — a minute above it, so the inner kill normally wins and the row still closes.
         props=()
@@ -188,6 +210,233 @@
     model_id="''${model%%:*}"
     jq -e --arg m "$model_id" '[.providers[]?.models[]?.id] | any(. == $m)' "$catalog" >/dev/null ||
       die "no '$model_id' in $catalog; ids: $(jq -r '[.providers[]?.models[]?.id] | join(" | ")' "$catalog")"
+
+    # ---- task mode ----------------------------------------------------------
+    # `pi-run task` is the factory's executor (handoff-factory.md §3): one phase of one
+    # task inside the same slice, the same lock and the same cage as a battery. There is
+    # no run.sh and no verdict line — pi exits, then the handoff file is checked, and the
+    # exit code is the result: 0 only when pi exited 0 *and* handoff/<phase>.md exists.
+    # The generic flag loop above already took --model and --max-runtime; every other word
+    # it did not know sits in args[], led by the verb itself.
+    if [ "''${args[0]:-}" = "task" ]; then
+      set -- "''${args[@]:1}"
+      task= phase= role= handoff= issue= run_id=
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --task) task="''${2:-}"; shift 2;;
+          --phase) phase="''${2:-}"; shift 2;;
+          --role) role="''${2:-}"; shift 2;;
+          --handoff) handoff="''${2:-}"; shift 2;;
+          --issue) issue="''${2:-}"; shift 2;;
+          --run-id) run_id="''${2:-}"; shift 2;;
+          *) die "task takes only --task --phase --role --handoff --issue --run-id besides --model and --max-runtime; got '$1'";;
+        esac
+      done
+      [ -n "$task" ] && [ -n "$phase" ] && [ -n "$role" ] ||
+        die "task needs --task, --phase and --role"
+      # The same charset coreapi enforces before argv exists; this is the host's own refusal
+      # for a caller that is not the service. task and phase become path elements under
+      # work/<task>/, so anything that could walk out is refused by shape, not by accident.
+      [[ "$task" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] ||
+        die "--task must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, got '$task'"
+      [[ "$phase" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] ||
+        die "--phase must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, got '$phase'"
+      case "$role" in
+        planner|implementer|integrator|reviewer|supervisor) ;;
+        *) die "--role must be one of planner, implementer, integrator, reviewer, supervisor; got '$role'";;
+      esac
+      [ -z "$issue" ] || [[ "$issue" =~ ^[0-9]+$ ]] ||
+        die "--issue must be a positive integer, got '$issue'"
+      [ -n "$handoff" ] || handoff="handoff/$phase.md"
+      case "$handoff" in
+        handoff/*.md) ;;
+        *) die "--handoff must be a path under handoff/ ending in .md, got '$handoff'";;
+      esac
+      case "$handoff" in
+        *..*|*//*) die "--handoff must not contain '..' or empty elements, got '$handoff'";;
+      esac
+
+      # The task dir is the run folder: work/ is what the phase authors (pi-land applies it
+      # onto the clone), handoff/ its document, sessions/ and tmp/ the cage's writable dirs,
+      # and clone/ the read-only repository the phase reads. The clone itself is prepped
+      # outside the slice — the fence reaches only OmniRoute, so nothing in here can fetch
+      # it — and its absence is a refusal that names the missing step.
+      task_dir=$root/work/$task
+      [ -d "$task_dir" ] ||
+        die "no task dir $task_dir: nothing prepped task '$task' yet"
+      [ -d "$task_dir/clone" ] ||
+        die "no clone at $task_dir/clone: the task's prep step has not run"
+      mkdir -p "$task_dir/work" "$task_dir/sessions" "$task_dir/tmp" \
+        "$task_dir/$(dirname "$handoff")"
+
+      # The one-run lock is the battery's own: a task and a battery cannot overlap, which is
+      # the 409 the service's hold mirrors.
+      exec 9>"$lock" || die "cannot open $lock"
+      flock -n 9 || die "another run holds $lock"
+
+      # Only pi-guard is needed from the harness — there is no run.sh — but it lives in the
+      # seeded tree, so a missing seed still fails loudly here.
+      [ -f "$harness/battery/bin/pi-guard" ] ||
+        die "the seeded harness has no battery/bin/pi-guard: sudo systemctl restart pi-seed"
+
+      stamp=$(date -u +%Y%m%dT%H%M%SZ)
+      meta_dir=$root/meta/$stamp
+      n=1
+      while [ -e "$meta_dir" ]; do
+        n=$((n + 1))
+        meta_dir=$root/meta/$stamp-$n
+      done
+      mkdir -p "$meta_dir"
+      console=$meta_dir/console.log
+      started_epoch=$(date -u +%s)
+      started=$(date -u -d "@$started_epoch" +%Y-%m-%dT%H:%M:%SZ)
+      max_runtime_until=
+      if [ -n "$max_runtime" ]; then
+        max_runtime_until=$(date -u -d "@$((started_epoch + max_runtime))" +%Y-%m-%dT%H:%M:%SZ)
+      fi
+
+      # The plan as asked, in the shape coreapi records it; --run-id is the service's own
+      # bookkeeping for the unit name and stays in the record.
+      task_argv=(pi-run task --task "$task" --phase "$phase" --role "$role" --model "$model" --handoff "$handoff")
+      [ -n "$issue" ] && task_argv+=(--issue "$issue")
+      [ -n "$max_runtime" ] && task_argv+=(--max-runtime "$max_runtime")
+      [ -n "$run_id" ] && task_argv+=(--run-id "$run_id")
+
+      write_meta() {
+        jq -n \
+          --arg state "$1" \
+          --arg task "$task" \
+          --arg phase "$phase" \
+          --arg role "$role" \
+          --arg model "$model" \
+          --arg issue "$issue" \
+          --arg handoff "$handoff" \
+          --arg rev ${cfg.harnessRev} \
+          --arg started "$started" \
+          --arg ended "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          --arg code "''${2:-}" \
+          --arg meta_dir "$meta_dir" \
+          --arg console "$console" \
+          --arg max_runtime "$max_runtime" \
+          --arg max_runtime_until "$max_runtime_until" \
+          --argjson elapsed "$(( $(date -u +%s) - started_epoch ))" \
+          --arg unit "$unit" \
+          --arg cgroup "$cgroup" \
+          --argjson argv "$(printf '%s\n' "''${task_argv[@]}" | jq -R . | jq -s .)" \
+          '{
+            state: $state,
+            task: $task,
+            phase: $phase,
+            role: $role,
+            model: $model,
+            issue: (if $issue == "" then null else ($issue | tonumber) end),
+            handoff: $handoff,
+            harness_rev: $rev,
+            started_at: $started,
+            ended_at: $ended,
+            exit_code: (if $code == "" then null else ($code | tonumber) end),
+            max_runtime: (if $max_runtime == "" then null else ($max_runtime | tonumber) end),
+            max_runtime_until: (if $max_runtime_until == "" then null else $max_runtime_until end),
+            elapsed_s: $elapsed,
+            unit: (if $unit == "" then null else $unit end),
+            cgroup: (if $cgroup == "" then null else $cgroup end),
+            meta_dir: $meta_dir,
+            console: $console,
+            argv: $argv
+          }' >"$meta_dir/.meta.json"
+        mv "$meta_dir/.meta.json" "$meta_dir/meta.json"
+      }
+
+      printf 'pi-run: %s\n  meta    %s\n  task    %s\n  phase   %s\n  role    %s\n  model   %s\n  cap     %s\n  stop    systemctl stop %s\n' \
+        "$stamp" "$meta_dir" "$task" "$phase" "$role" "$model" \
+        "''${max_runtime_until:-none}" "''${unit:-none}" | tee "$console"
+
+      write_meta running ""
+
+      # The brief names what the phase must produce; brief.md in the task dir, dropped by the
+      # prep step, carries the issue's acceptance criteria because the cage cannot fetch them.
+      brief="You are the $role for task \"$task\", phase \"$phase\"."
+      [ -n "$issue" ] && brief="$brief The pull request for this phase closes issue #$issue."
+      brief="$brief The repository clone is at $task_dir/clone and is read-only. Write every file this phase changes under $task_dir/work/, mirroring repository paths. Write the handoff document at $task_dir/$handoff. Write nowhere else."
+      [ -f "$task_dir/brief.md" ] &&
+        brief="$brief Read the phase brief at $task_dir/brief.md before starting."
+
+      # The cage is the battery's own: pi-guard binds work/, sessions/, tmp/ and — through
+      # SANDBOX_HANDOFF — handoff/ writable; the clone and everything else stay read-only.
+      export SANDBOX_WORK=$task_dir/work \
+        SANDBOX_SESSIONS=$task_dir/sessions \
+        SANDBOX_TMP=$task_dir/tmp \
+        SANDBOX_HANDOFF=$task_dir/handoff
+      sid="task-$task-$phase-$(date -u +%Y%m%dT%H%M%SZ)"
+      set +e
+      if [ -n "$max_runtime" ]; then
+        timeout --kill-after=30 "$max_runtime" bash "$harness/battery/bin/pi-guard" \
+          --print --session-id "$sid" --session-dir "$task_dir/sessions" -nc \
+          --model "$model" "$brief" 2>&1 | tee -a "$console"
+      else
+        bash "$harness/battery/bin/pi-guard" \
+          --print --session-id "$sid" --session-dir "$task_dir/sessions" -nc \
+          --model "$model" "$brief" 2>&1 | tee -a "$console"
+      fi
+      rc=''${PIPESTATUS[0]}
+      set -e
+
+      # done is the handoff file, not the exit code alone: pi can exit 0 without writing it.
+      # A missing handoff turns the exit non-zero so the service reads failed, and 4 is the
+      # code that says "pi finished, the document did not".
+      run_state=done
+      run_error=
+      if [ "$rc" -eq 0 ] && [ ! -f "$task_dir/$handoff" ]; then
+        run_state=failed
+        run_error="no handoff: $task_dir/$handoff does not exist; the phase ended without its document"
+        rc=4
+      elif [ "$rc" -ne 0 ]; then
+        run_state=failed
+      fi
+      if [ "$run_state" = done ]; then
+        printf 'task done: %s/%s\n' "$task" "$phase" | tee -a "$console"
+      else
+        printf 'task failed: %s/%s (exit %s)\n' "$task" "$phase" "$rc" | tee -a "$console"
+      fi
+      write_meta "$run_state" "$rc"
+
+      # One record per task run, in the task dir — the run folder the handoff lives in —
+      # with the same shape coreapi's runs/<id>/run.json wraps.
+      slug="task-$task-$phase"
+      if jq -n \
+        --arg id "$stamp" \
+        --arg stage task \
+        --arg state "$run_state" \
+        --arg created "$started" \
+        --arg started "$started" \
+        --arg ended "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        --argjson duration "$(( $(date -u +%s) - started_epoch ))" \
+        --argjson exit "$rc" \
+        --arg slug "$slug" \
+        --arg unit "$unit" \
+        --argjson log_bytes "$(wc -c <"$console" | tr -d ' ')" \
+        --arg error "$run_error" \
+        --argjson argv "$(printf '%s\n' "''${task_argv[@]}" | jq -R . | jq -s .)" \
+        '{
+          plan: {argv: $argv, env: []},
+          run: {
+            id: $id, stage: $stage, state: $state, created: $created,
+            started: $started, ended: $ended, duration_s: $duration, exit: $exit,
+            verdict: null, result: null, slug: $slug,
+            unit: (if $unit == "" then null else $unit end),
+            log_bytes: $log_bytes,
+            error: (if $error == "" then null else $error end)
+          }
+        }' >"$task_dir/.run.json.$$"; then
+        mv -f "$task_dir/.run.json.$$" "$task_dir/run.json"
+      else
+        echo "pi-run: could not write $task_dir/run.json" >&2
+        rm -f "$task_dir/.run.json.$$"
+      fi
+
+      printf 'pi-run: exit %s (%s)\n  task    %s\n' "$rc" "$meta_dir" "$task_dir" | tee -a "$console"
+      exit "$rc"
+    fi
 
     # The pre-check owed by this unit instead of by the slice: a missing harness must fail this run
     # loudly. `run.sh` is invoked through bash, so it needs no executable bit — `pi-guard` does.

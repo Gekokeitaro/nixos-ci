@@ -267,6 +267,27 @@ per-test ceiling (900 s by default) and not this. `pi-run`
    (`{plan,run}`), parsing the closing `verdict:` line the same way coreapi does, so a manual run
    and an API run leave the same keys. `meta.json` stays the launcher's own record.
 
+### Run a factory task
+
+```bash
+sudo pi-run task --task sandbox --phase implement --role implementer \
+  --model "llamacpp/<client id>" --issue 3 --max-runtime 3600
+```
+
+`pi-run task` is the factory's executor (`handoff-factory.md` §3, coreapi's `task` stage):
+one phase of one task in the same slice, the same `/run/pi-agent/run.lock` and the same
+cage as a battery — there is no `run.sh` and no verdict line. The task dir is
+`/var/lib/pi-agent/work/<task>/`: `clone/` (the repo, read-only inside the cage and prepped
+**outside** the slice, because the fence reaches only OmniRoute), `work/` (what the phase
+authors; `pi-land` applies it onto the clone), `handoff/` (the phase's document, the fourth
+writable cage dir via `SANDBOX_HANDOFF`), `sessions/` and `tmp/`. `brief.md` in the task dir
+is appended to the prompt when present, which is how the issue's acceptance criteria reach a
+cage with no Forgejo route. Done is the handoff file: `pi` exits, `pi-run` checks
+`$task_dir/$handoff` (default `handoff/<phase>.md`), exits 0 only when it exists — a missing
+one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir.
+The unit is `pi-task-<run id>` when `--run-id` is passed (coreapi appends its minted id) and
+`pi-task-<utc>-<pid>` otherwise; `meta/<stamp>/meta.json` records the task fields.
+
 The rows land wherever `run.sh` decides (`runs/<model>…`), not beside the meta: naming a run's folder
 needs a harness that can be told where to write, and that run id is decided with the pin bump, not
 before it. `run.json` records the `slug` the rows landed in; `meta.json` records no `out`, and its
