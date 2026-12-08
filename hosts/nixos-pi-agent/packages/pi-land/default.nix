@@ -15,4 +15,7 @@ pkgs.buildGoModule {
   # go.mod declares no dependency, so there is nothing to vendor: `null` is
   # "no vendorHash", not "unknown".
   vendorHash = null;
+  # The tests build fixture repositories with `git`, which the build sandbox
+  # does not carry; check-only, so the shipped binary grows nothing.
+  nativeCheckInputs = [pkgs.git];
 }
