@@ -124,7 +124,11 @@ in {
   # and pull requests only) is readable by nothing else; group pi-runner is the
   # write access to the task's work/ and clone under /var/lib/pi-agent, which
   # pi-runner owns 0770 — the same shape coreapi uses for the slug gate.
-  environment.systemPackages = [ piLandPkg ];
+  # `git` belongs here for the same reason `pi-land` does: the landing step shells out to it, and
+  # `sudo pi-land` gets sudo's `secure_path`, which never looks at a user profile — the login
+  # user's `git` is invisible to it. Measured 2026-12-09: `prep` died on `git: command not found`
+  # before it could clone, while the same binary works once git is on the PATH.
+  environment.systemPackages = [piLandPkg pkgs.git];
   users.groups.pi-land = {};
   users.users.pi-land = {
     isSystemUser = true;

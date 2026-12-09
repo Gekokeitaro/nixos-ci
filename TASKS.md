@@ -7,7 +7,7 @@ moves to the file that owns it.
 
 ### Next (ordered, 2026-12-09)
 
-1. **Gate A2 rungs 2–3, and record B3.** B3 is met by the 2026-12-08 CORE (96 rows through `pi-run`, 15 `OK`, `exit 0`) and B2's reachability follows from it — write both down as gates instead of leaving them to inference, and run the two A2 rungs that still are (a real `pi-run task`, and the `systemd-run`/`systemctl`/`journalctl` state-cancel-log rung). Gate B1 is closed: the fence is deployed (generation `i3wh7s7n…`, 2026-12-09 18:05 UTC), `pi-fence` active with three chains, `pi-runner` to the gateway on 20128 alone, `coreapi` to llama-swap alone (and it requires the unit), `pi-land` to Forgejo alone; console logs and evidence in `MEMORY.md` and `../PLAN.md`.
+1. **Gate A2 rungs 2–3, and record B3.** B3 is met by the 2026-12-08 CORE (96 rows through `pi-run`, 15 `OK`, `exit 0`) and B2's reachability follows from it — write both down as gates instead of leaving them to inference, and run the two A2 rungs that still are (a real `pi-run task`, and the `systemd-run`/`systemctl`/`journalctl` state-cancel-log rung). Gate B1 is closed: the fence is deployed (generation `i3wh7s7n…`, 2026-12-09 18:05 UTC), `pi-fence` active with three chains, `pi-runner` to the gateway on 20128 alone, `coreapi` to llama-swap alone (and it requires the unit), `pi-land` to Forgejo alone; console logs and evidence in `MEMORY.md` and `../PLAN.md`. **Rung 2 hit two blockers on 2026-12-09**, both independent of the fence: (a) `git` is not on `sudo`'s `secure_path` on this host — it lives in the login user's profile — so `sudo pi-land prep` died at `git check-ref-format` (fixed in the tree: `git` joins `environment.systemPackages`, dispatch owed); (b) `prep` attaches the Forgejo token only to `https://` remotes (`cloneEnv`, `ai-tests cmd/pi-land/prep.go`), and Forgejo on `.31:3000` serves **http only** (`https` answers `wrong version number`), so a private clone cannot authenticate — a one-line change in `ai-tests` (accept `http://` too, as the push already does) or an ssh remote with its own key. `pi-land`'s token is in place (`/var/lib/pi-land/token`, 0400 `pi-land:pi-land`, 40 chars) and sees exactly `WitchyRepo/pi-factory-sandbox`.
 2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate
@@ -52,6 +52,12 @@ What is still missing or open:
   `../llama-bench-runner/TASKS.md` items 9–10. `benchapi`'s 8098 stays reachable from n8n only
   by decision (`../DECISIONS.md` 2026-12-08), so `-benchapi-url` stays unset and the workflows
   serialise the two stages themselves.
+- **A stray `*` directory under `/var/lib/pi-agent/work/` (2026-12-09).** The `tmpfiles` rules
+  `D ${root}/work/*/work` and `d ${root}/work/*/tmp` created a literal directory named `*`, owned by
+  root and 0755, when no task dir existed to match. Harmless today — nothing reads it — but it means
+  the boot-time wipe and the 7-day age are written against a glob that may match nothing, so the
+  rule to trust is `pi-run task` wiping `work/` per phase, not the boot pass. Fix or drop the two
+  glob rules when that file is next touched.
 - **Two n8n defects found while reading for it — both fixed in the tree, deploy owed.**
   `N8N_RUNNERS_TASK_BROKER_URI` points at `5679` since `ea87c57`; the auth token now reaches the
   runners through the `n8n-runner-auth-env` oneshot, which rewrites the decrypted yaml secret to
