@@ -2,7 +2,10 @@
   pkgs,
   config,
   ...
-}: {
+}: let
+  sshKeys = import ../../common/ssh-keys.nix;
+  basePackages = import ../../common/base-packages.nix;
+in {
   imports = [
     ../../common
   ];
@@ -23,18 +26,12 @@
     extraGroups = ["wheel"];
 
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGApUnvphJshC3LJ4QxDu8fm3JqEnSWZ6ewhf6gQuF7V PopOS OCT 2024"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFeASXjLf7TjNTxO5CZ4Aa6z8hyFG0CXAe4FhcpZOEp6 NixOS-CI MAY 2026"
+      sshKeys.poposOct2024
+      sshKeys.nixosCiMay2026
     ];
   };
 
-  environment.systemPackages = with pkgs; [
-    tree
-    git
-    curl
-    wget
-    magic-wormhole
-  ];
+  environment.systemPackages = basePackages {inherit pkgs;};
 
   virtualisation.oci-containers.containers.hindsight = {
     image = "ghcr.io/vectorize-io/hindsight:latest";
@@ -53,8 +50,6 @@
   networking.firewall.allowedTCPPorts = [8888 9999];
 
   nix.settings.trusted-users = ["nixos-hindsight"];
-
-  nix.settings.experimental-features = ["nix-command" "flakes"];
 
   system.stateVersion = "26.05";
 }

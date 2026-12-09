@@ -25,6 +25,12 @@ flake outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`.
   checks `/running` again, it does not read a non-empty list as a request in flight.
 - **`GET /unload` is a state change**, not a probe: it unloads every model and answers `OK`.
   Never call it to ask whether something is loaded.
+- **`POST /api/models/unload/<model_id>` unloads one model** (llama-swap v268; URL-encode the
+  spaces and keep the `:role` suffix, which is a preset of its own). It kills that `llama-server`
+  and nothing else: the container, ROCm and the GPU survive, and the next request reloads the GGUF.
+- **Slot actions are off.** `GET /slots` needs no flag (it can be disabled with `--no-slots`), but
+  `POST /slots/<id>?action=erase` requires `--slot-save-path`, which `deviceArgs` does not set, so
+  the server answers `does not support slots action`. Adding the flag is a deploy, not a reload.
 - **`sudo` is `NOPASSWD: ALL`** for the host user. Anything that runs a command on this host
   — a service, a webhook, an agent — executes it as root, so the command has to come from a
   declared list and never from a string assembled at call time.

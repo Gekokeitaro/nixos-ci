@@ -37,6 +37,29 @@
 
   # The HTTP surface n8n calls, from the same pin as the harness it execs.
   coreapiPkg = import ./packages/coreapi { inherit pkgs; src = aiTests; };
+
+  # The deterministic landing step for a factory phase, same pin again: it is the
+  # only piece allowed to push, so it shares the revision everything else runs.
+  piLandPkg = import ./packages/pi-land { inherit pkgs; src = aiTests; };
+
+  # The loop detector the harness classifies as `blocked`. The run user cannot reach
+  # npm through the slice, so the extension is copied into each agent's
+  # `~/.pi/agent/extensions/`, the directory pi discovers; the login user gets the same
+  # copy instead of an npm package.
+  piLoopPolice = import ./packages/pi-loop-police { inherit pkgs; };
+  piLoopCapture = import ./packages/pi-loop-capture { inherit pkgs; };
+
+  # loop-police reads its config next to the extension file, so this JSON lands in
+  # each agent's ~/.pi/agent/extensions/ through the same `extensions` lists as the
+  # .ts itself. HOOK_CMD is the capture script: per detection it appends the payload
+  # to loop-events.jsonl beside the session and snapshots the session file before
+  # the recovery rewrite — the evidence a degenerated run folder must hold.
+  loopPoliceConfig = pkgs.writeText "loop-police.json" (builtins.toJSON {
+    HOOK_CMD = "${piLoopCapture}/bin/pi-loop-capture";
+  });
+
+  sshKeys = import ../../common/ssh-keys.nix;
+  basePackages = import ../../common/base-packages.nix;
 in {
   imports = [
     ../../common
@@ -58,20 +81,29 @@ in {
     # on — the key lives in `secrets/pi-agent.yaml` and nowhere else.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.json;
+    extensions = [
+      "${piLoopPolice}/extensions/loop-police.ts"
+      "${loopPoliceConfig}"
+    ];
   };
 
-  # The run host's own contract: the uid the cage runs as, its directories, the harness copy and
-  # the network fence. `pi-run` and `pi-cage` are in place; `piapi` waits on gate A2's rung.
+  # The run host's own contract: the uid the cage runs as, its directories, the harness copy, the
+  # netfilter fence keyed on that uid, and the launcher. `pi-run` and `pi-cage` are in place; `piapi`
+  # waits on gate A2's rung.
   piRunner = {
     enable = true;
     harnessSource = aiTestsHarness;
     harnessRev = aiTestsRev;
     # The same catalog, and its own settings: a run has no use for the interactive extensions, and
-    # the `packages` list would send `pi` to npm from inside a fence that only allows the gateway.
+    # the `packages` list would send `pi` to npm from a uid the fence holds to the gateway alone.
     # The catalog's key is spliced in by the seed, so a run does not depend on another home either.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.run.json;
     gateway = "192.168.18.28";
+    extensions = [
+      "${piLoopPolice}/extensions/loop-police.ts"
+      "${loopPoliceConfig}"
+    ];
   };
 
   # The run API on 8097, reachable only from n8n (192.168.18.22): `cmd/coreapi`
@@ -83,36 +115,80 @@ in {
     catalogPath = ./config/models.json;
   };
 
+  # pi-land: the only actor allowed to push a factory phase. No service and no
+  # port — n8n reaches it over SSH as nixos-pi-agent and runs `sudo pi-land …`
+  # (wheel is NOPASSWD here). It sits in systemPackages, not the user's, because
+  # sudo's secure_path never looks at a user profile: a `pi-land` there would be
+  # unresolvable exactly where n8n needs it. Its own user so the Forgejo token at
+  # /var/lib/pi-land/token (0400, written by hand, repository write for issues
+  # and pull requests only) is readable by nothing else; group pi-runner is the
+  # write access to the task's work/ and clone under /var/lib/pi-agent, which
+  # pi-runner owns 0770 — the same shape coreapi uses for the slug gate.
+  # `git` belongs here for the same reason `pi-land` does: the landing step shells out to it, and
+  # `sudo pi-land` gets sudo's `secure_path`, which never looks at a user profile — the login
+  # user's `git` is invisible to it. Measured 2026-12-09: `prep` died on `git: command not found`
+  # before it could clone, while the same binary works once git is on the PATH.
+  environment.systemPackages = [piLandPkg pkgs.git];
+  users.groups.pi-land = {};
+  users.users.pi-land = {
+    isSystemUser = true;
+    group = "pi-land";
+    home = "/var/lib/pi-land";
+    shell = "/run/current-system/sw/bin/nologin";
+    extraGroups = [ "pi-runner" ];
+  };
+
+  # The uids that are fenced beside the run user, each with the whole of its egress. `coreapi` calls
+  # llama-swap's `/running` for the occupancy gate and nothing else; `pi-land` clones and pushes to
+  # Forgejo and nothing else. Addresses from `INFRA.md`; a wrong one fails `pi-fence`, and `coreapi`
+  # refuses to start without it rather than run a blind gate.
+  piRunner.extraFences = [
+    {
+      name = "coreapi";
+      user = "coreapi";
+      allow = ["192.168.18.11:8080"];
+    }
+    {
+      name = "pi-land";
+      user = "pi-land";
+      allow = ["192.168.18.31:3000"];
+    }
+  ];
+
+  systemd.tmpfiles.rules = [
+    # The token file itself is created by hand, 0400: a secret has no business
+    # in this repository.
+    "d /var/lib/pi-land 0750 pi-land pi-land -"
+  ];
+
   users.users.nixos-pi-agent = {
     isNormalUser = true;
 
     extraGroups = ["wheel"];
 
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGApUnvphJshC3LJ4QxDu8fm3JqEnSWZ6ewhf6gQuF7V PopOS OCT 2024"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFeASXjLf7TjNTxO5CZ4Aa6z8hyFG0CXAe4FhcpZOEp6 NixOS-CI MAY 2026"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJlIVU/DVCYrcuFm/DrU85FYrh1ZsDR0wc+AXsDwPreV nixos-n8n SEP 2026"
+      sshKeys.poposOct2024
+      sshKeys.nixosCiMay2026
+      sshKeys.nixosN8nSep2026
       # The dev host's key. Without it the run host can only be reached from n8n, so the first
       # measurement of gate A (a `pi --version` from here) is refused.
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOItHReLpLr0DZHohVHBdqu7CePpsuQ3ANa0UsUX0xj+ pablo.bugarin.camara@gmail.com"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG1kMUYO4VHcsypjXFxKcmdzki6/L0dcIW2BW2eopotS deploy-runner"
+      sshKeys.pablo
+      sshKeys.deployRunner
     ];
 
-    packages = with pkgs; [
-      tree
-      git
-      curl
-      wget
-      bat
-      magic-wormhole
-      # `run.sh` refuses to start without node (`command -v node`), and `flock` is what makes its
-      # one-run-at-a-time lock real instead of silently skipped.
-      nodejs
-      util-linux
-      # `GUARD=1` is `battery/bin/pi-guard`, and that is `bwrap`. Without it here every run is
-      # GUARD=0, which names the folder `__U` and cannot be a baseline.
-      bubblewrap
-    ];
+    packages = basePackages {
+      inherit pkgs;
+      extra = with pkgs; [
+        bat
+        # `run.sh` refuses to start without node (`command -v node`), and `flock` is what makes its
+        # one-run-at-a-time lock real instead of silently skipped.
+        nodejs
+        util-linux
+        # `GUARD=1` is `battery/bin/pi-guard`, and that is `bwrap`. Without it here every run is
+        # GUARD=0, which names the folder `__U` and cannot be a baseline.
+        bubblewrap
+      ];
+    };
   };
 
   services.openssh = {
@@ -121,8 +197,6 @@ in {
   };
 
   nix.settings.trusted-users = ["nixos-pi-agent"];
-
-  nix.settings.experimental-features = ["nix-command" "flakes"];
 
   system.stateVersion = "26.05";
 }

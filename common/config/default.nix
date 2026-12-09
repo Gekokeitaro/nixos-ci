@@ -23,6 +23,9 @@
     settings.PermitRootLogin = "no";
   };
 
+  # `nix` CLI and `nixos-rebuild --flake` inside every container.
+  nix.settings.experimental-features = ["nix-command" "flakes"];
+
   # Passwordless sudo for users in the wheel group.
   security.sudo.wheelNeedsPassword = false;
 

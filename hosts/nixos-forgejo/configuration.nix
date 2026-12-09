@@ -21,7 +21,10 @@
   pkgs,
   config,
   ...
-}: {
+}: let
+  sshKeys = import ../../common/ssh-keys.nix;
+  basePackages = import ../../common/base-packages.nix;
+in {
   imports = [
     ../../common # LXC base: openssh, sudo, automatic gc, boot.isContainer…
   ];
@@ -36,27 +39,25 @@
     extraGroups = ["wheel"]; # passwordless sudo (see common: wheelNeedsPassword = false)
 
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGApUnvphJshC3LJ4QxDu8fm3JqEnSWZ6ewhf6gQuF7V PopOS OCT 2024"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFeASXjLf7TjNTxO5CZ4Aa6z8hyFG0CXAe4FhcpZOEp6 NixOS-CI MAY 2026"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOItHReLpLr0DZHohVHBdqu7CePpsuQ3ANa0UsUX0xj+ pablo.bugarin.camara@gmail.com"
+      sshKeys.poposOct2024
+      sshKeys.nixosCiMay2026
+      sshKeys.pablo
     ];
   };
 
   # CLI tools available to every user of the system.
   # NOTE: users.users.<name>.packages does not exist in pure NixOS
   # modules (only in home-manager); packages always go here.
-  environment.systemPackages = with pkgs; [
-    tree
-    git
-    curl
-    wget
-    magic-wormhole # fast file transfer between machines without an intermediate server
-    (pkgs.writeShellScriptBin "forgejo-admin" ''
-      exec sudo -u ${config.services.forgejo.user} \
-      ${config.services.forgejo.package}/bin/forgejo \
-      --work-path ${config.services.forgejo.stateDir} "$@"
-    '')
-  ];
+  environment.systemPackages = basePackages {
+    inherit pkgs;
+    extra = with pkgs; [
+      (writeShellScriptBin "forgejo-admin" ''
+        exec sudo -u ${config.services.forgejo.user} \
+        ${config.services.forgejo.package}/bin/forgejo \
+        --work-path ${config.services.forgejo.stateDir} "$@"
+      '')
+    ];
+  };
 
   services.forgejo = {
     enable = true;
@@ -102,7 +103,5 @@
 
   # Enable the `nix` and `nixos-rebuild --flake` commands inside the LXC,
   # required to apply configuration changes from the container itself.
-  nix.settings.experimental-features = ["nix-command" "flakes"];
-
   system.stateVersion = "26.05";
 }

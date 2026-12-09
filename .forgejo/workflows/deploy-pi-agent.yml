@@ -57,9 +57,10 @@ jobs:
 
       # The one thing this host has that the others do not: work that lasts hours and
       # cannot be resumed. `pi-run` runs the battery as a transient unit named
-      # `pi-run-<stamp>-<pid>`, so a running one is the question, and `--collect` means a
-      # finished one is gone and cannot be mistaken for it. Read as the login user: no
-      # privilege is needed to list units.
+      # `pi-run-<stamp>-<pid>`, and the factory's task stage will name its own
+      # `pi-task-<id>` the same way — a running one of either is the question, and
+      # `--collect` means a finished one is gone and cannot be mistaken for it.
+      # Read as the login user: no privilege is needed to list units.
       - name: Refuse while a battery is running
         run: |
           export HOME="$PWD/.ci-home"
@@ -69,7 +70,7 @@ jobs:
           running=$(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
             -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             "$HOST_USER@$HOST" \
-            "systemctl list-units --type=service --state=running --plain --no-legend 'pi-run-*'" || true)
+            "systemctl list-units --type=service --state=running --plain --no-legend 'pi-run-*' 'pi-task-*'" || true)
           if [ -n "$running" ]; then
             echo "::error::A battery is running on $HOST; the switch would restart the slice underneath it. Dispatch again when it ends."
             echo "$running"
@@ -78,7 +79,9 @@ jobs:
 
       # The aiTests pin lags behind every time the ai-tests repository gains
       # commits. It is updated here, before building: the new rev ends up in
-      # the job log, because this change is not committed.
+      # the job log, because this change is not committed. The command exits 1
+      # when pnpm-lock.yaml changed between the two pins: ai-tests-harness's
+      # pnpmDeps hash then needs a human, and the job stops before the switch.
       - name: Update the ai-tests pin
         run: |
           export HOME="$PWD/.ci-home"
@@ -127,12 +130,20 @@ jobs:
           fi
           echo "pi-seed: active"
 
-          deny=$(systemctl show pi-runner.slice -p IPAddressDeny --value)
-          allow=$(systemctl show pi-runner.slice -p IPAddressAllow --value)
-          # systemd may report `any` or its normalized form `::/0 0.0.0.0/0`; both deny everything.
-          if [ "$deny" != "any" ] && ! { echo "$deny" | grep -q '0\.0\.0\.0/0' && echo "$deny" | grep -q '::/0'; }; then
-            echo "pi-runner.slice has IPAddressDeny='$deny': a run would reach the LAN unfenced."
+          # The fence is a chain keyed on the run uid, and the only honest check is a socket: the
+          # chain's own spelling once read as absent (`--reject-with` is appended by iptables), and
+          # gate B1 measured the slice property this replaced to be inert on this LXC. Run as
+          # `pi-runner`, because root's reachability says nothing about the owner match.
+          fence=$(systemctl is-active pi-fence || true)
+          if [ "$fence" != "active" ]; then
+            echo "pi-fence is '$fence': a run would reach the whole LAN."
+            systemctl status pi-fence --no-pager --lines=20 || true
             exit 1
           fi
-          echo "pi-runner.slice: deny=$deny allow=$allow"
+          echo "pi-fence: active"
+
+          if ! sudo -n -u pi-runner pi-fence-check; then
+            echo "::error::pi-fence-check as pi-runner failed: the uid is not fenced to the gateway."
+            exit 1
+          fi
           REMOTE

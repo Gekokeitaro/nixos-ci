@@ -9,8 +9,11 @@ inference to an OpenAI-compatible endpoint served by `nixos-omniroute`. The
 `nixos-n8n` key is authorized, so n8n can SSH in and launch sessions.
 
 It is also the closed run host: the evaluation battery runs here as `pi-runner`,
-over a copy of `ai-tests/battery` seeded from a pinned revision, with its network
-fenced to OmniRoute by uid (`modules/pi-runner/`). Address: [INFRA.md](../../INFRA.md).
+over a copy of `ai-tests/battery` seeded from a pinned revision, fenced by a
+netfilter chain keyed on that uid — to OmniRoute alone (`modules/pi-runner/`).
+The slice is where a run lives, not what fences it: gate B1 measured the cgroup
+filter it used to carry to be inert on this LXC (2026-12-09).
+Address: [INFRA.md](../../INFRA.md).
 
 ## Services & ports
 
@@ -22,9 +25,11 @@ token is `/var/lib/coreapi/token` (0400, written by hand) loaded with
 `LoadCredential`. Port ownership: [INFRA.md](../../INFRA.md).
 
 The agent connects outbound to OmniRoute at the endpoint listed in
-[INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid may reach
-that one address and loopback, nothing else; the
-policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the input firewall.
+[INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid reaches
+that one address on 20128 and loopback, nothing else: `pi-fence.service` holds an
+`OUTPUT` chain keyed on `-m owner --uid-owner pi-runner`, and `pi-fence-check`
+proves it with a socket. A cgroup filter (`IPAddressDeny`) does not work here —
+this unprivileged LXC can load no BPF program (gate B1, 2026-12-09).
 
 ## Dependencies
 
@@ -51,6 +56,24 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   defaulted under `/var/lib/pi-agent/cage`, so everything else stays read-only and
   `$HOME/.pi/agent` is overlaid onto a tmpfs. Gate B1 probes it as
   `sudo -u pi-runner pi-cage pi --version`; `PI_CAGE_ROOT` moves the whole cage.
+- `pi-loop-police` — the loop detector `loops.js` classifies as `blocked`. The run user
+  cannot reach npm through the fence, so `packages/pi-loop-police` unpacks the npm
+  tarball into the store (no dependencies, no build) and `piRunner.extensions` /
+  `piCodingAgent.extensions` copy it into each user's `~/.pi/agent/extensions/`,
+  the directory `pi` discovers on start. No `-e` flag and no npm install.
+  `packages/pi-loop-capture` is the `HOOK_CMD` that config sets
+  (`loop-police.json` lands beside the extension through the same lists): per
+  detection it appends the payload to `loop-events.jsonl` beside the session
+  and snapshots the session file before the recovery rewrite, both inside the
+  cage's writable `sessions/`.
+- `pi-land` — the only actor allowed to push a factory phase (`cmd/pi-land`
+  from the same ai-tests pin). A CLI on PATH, not a service: the `pi-land`
+  system user owns `/var/lib/pi-land` (the Forgejo token lands there 0400 by
+  hand) and joins `pi-runner` for the task clones under
+  `/var/lib/pi-agent/work/` (0770). Its verbs: `prep` lays out a task dir,
+  the default lands a phase, `sync` pulls an issue/PR thread into the task
+  dir as `issue.md`/`pr.md` and `comment` posts a file back onto it — the
+  factory's only conversation channel with the repo.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`) and
   packaged by `packages/ai-tests-harness` into `battery/` plus the `node_modules`
   (`jsdom`, `@earendil-works/pi-ai`) that `run.sh` resolves through `NODE_PATH`, with
@@ -78,8 +101,9 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
 ## Special config
 
 - `piCodingAgent.enable = true` in `configuration.nix`.
-- `modelsPath = ./config/models.json`; `settingsPath = ./config/settings.json`. No extension
-  files: the module has no `extensions` option any more.
+- `modelsPath = ./config/models.json`; `settingsPath = ./config/settings.json`.
+  `piCodingAgent.extensions` is the login user's list of extension files, copied to
+  `~/.pi/agent/extensions/` on boot; `piRunner.extensions` does the same for the run user.
 - `models.json`: one provider named `llama-swap` whose `baseUrl` points to
   OmniRoute (`192.168.18.28:20128` in [INFRA.md](../../INFRA.md)) with a single
   slash. The API is `openai-completions`. Four live ids, each capped below the
@@ -177,31 +201,59 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   root, it refuses; inside the slice as anything but `pi-runner`, it refuses. The lock at
   `/run/pi-agent/run.lock` is its too: `run.sh` only takes an `flock` on fd 9 if the caller opened
   it, so two runs in parallel are the caller's bug, not the slice's.
-- **The network fence is a cgroup filter in the unit that runs the battery**, not a rule in
-  netfilter. `pi-runner.slice` carries `IPAddressDeny=any` with `IPAddressAllow=localhost
-  192.168.18.28`, which is the pattern systemd documents (deny on a higher slice, allow where it
-  belongs); the kernel applies it to every process below the slice, `bwrap` included, and there is
-  nothing to install and no verifier to run. Until 2026-12-06 this was an `iptables` chain plus a
-  `pi-fence-check` verifier plus an `ERR` trap, and that cost three bugs — two found in review, one
-  that failed a deploy — to enforce what one unit property states. The slice also pulls
-  `pi-seed.service` (`Requires=` and `After=`), so nothing lands in it before the harness and the
-  catalog exist.
-- **What the filter does not cover, and gate B1 measures.** It covers the unit, not the
-  uid: a `sudo -u pi-runner` command started outside the slice reaches the whole LAN.
-  It matches addresses, not ports: the gateway is reachable on every port, where the
-  chain allowed `tcp/20128` alone. And it exists only if this container lets systemd
-  attach a BPF program — a unit that fails with `Failed to set up cgroup network filters`
-  has no fence at all. The probe is in `../../PLAN.md` (gate B1).
-- The slice is a boundary only if the run is started inside it: a `systemd-run` without
-  `--slice=pi-runner`, or a unit with no `Slice=`, runs unfenced and nothing warns. `pi-run` is
-  therefore the only supported way in, and it checks its own cgroup instead of trusting the caller —
-  in either spelling cgroupfs may choose, since systemd escapes the hyphen of a slice name as
-  `\x2d` on some versions.
+- **The network fence is a netfilter chain keyed on the run uid**, and it is the only fence: the
+  slice property that preceded it (`IPAddressDeny`/`IPAddressAllow`) was measured inert on
+  2026-12-09 by gate B1 — this unprivileged LXC can load no BPF program at all (`bpftool feature
+  probe`: `cgroup_skb` NOT available), so it never enforced anything. `pi-fence.service`
+  (`modules/pi-runner/`) owns an `OUTPUT` chain `PI-RUNNER-OUT` reached by
+  `-m owner --uid-owner pi-runner`, holding two accepts (loopback, and
+  `${piRunner.gateway}:20128/tcp`) above a single `REJECT`, plus `PI-RUNNER-OUT6` in `ip6tables` —
+  this container has no global v6 but it still has `fe80::/64` on `eth0`, so the L2 neighbours the v4
+  chain closes are reachable over v6 without it. Consequences that matter when editing
+  it: it covers every process of that uid, `bwrap` children included, and also a
+  `sudo -u pi-runner` started *outside* the slice, which the slice property never did; it matches
+  the port as well, so the gateway answers on 20128 alone; and it is installed by a unit, so a
+  reboot drops it until the unit runs.
+- **Replies are allowed before the allowlist, and that line is the fence's most load-bearing one.**
+  `-m owner` matches the uid of the socket a packet comes from, so a *response* to a connection the
+  uid accepted travels the same chain. Without `-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT`
+  first, a fenced service answers nobody from the LAN — measured 2026-12-09: `coreapi` timed out for
+  n8n at `.24:8097` while `curl` from the host itself returned 200, because loopback is allowed and
+  hid the fault. The unit asserts the rule with `-C` on both families.
+- **Fail closed by order, and verified by a socket — do not "improve" either.** The chain holds its
+  reject before anything jumps to it, so a half-finished install leaves the uid closed; the jump
+  goes in before the accepts, so a dead install leaves a closed door that `pi-fence-check` turns
+  into a failed unit. `pi-fence-check` opens connections as the run user and reads the answers: the
+  gateway must answer on 20128 and not on 22 (a rule that allowed the whole address would pass a
+  port-blind check), `192.168.18.11:8080` and `1.1.1.1:53` must not, and `127.0.0.1:22` and `::1:22`
+  must (that is what proves the accepts sit above the reject and that the v6 chain left loopback
+  alone). The loopback target is the host's own `sshd`, so the unit orders after it and a host whose
+  `sshd` is down cannot start a run. IPv6 has no socket probe — with no global address there is no
+  destination that answers — so the unit asserts `PI-RUNNER-OUT6` and its jump with `ip6tables -C`,
+  which matches the rule rather than its printed spelling. A verifier that greps
+  `iptables -S` is what broke the previous fence once: iptables appends `--reject-with`, the
+  "missing rule" fired the armed trap, the chain closed and a deploy stopped at status 4. `pi-run`
+  runs the same check before it starts anything and refuses without it.
+- **Two uids are fenced beside the run user, and the same unit owns their chains.** `coreapi` parses
+  untrusted HTTP and calls llama-swap's `/running` for the occupancy gate, so `PI-FENCE-coreapi`
+  allows `192.168.18.11:8080` and nothing else; `pi-land` parses untrusted repo text and pushes to
+  Forgejo, so `PI-FENCE-pi-land` allows `192.168.18.31:3000` and nothing else. `piRunner.extraFences`
+  in `configuration.nix` carries the list, each entry gets the same v4+v6 shape and its own probe as
+  that uid (its one allowed `address:port` must answer, `1.1.1.1:53` must not), and a wrong address
+  fails the unit instead of leaving the uid open. `coreapi.service` **requires** `pi-fence`: a fence
+  that did not install keeps the API down rather than serving a blind occupancy gate that answers
+  202 over a running battery. What these chains do not cover: a hostname. The rules match addresses,
+  and DNS is closed, so a `pi-land -repo https://<name>/…` needs its IP (or a resolver added here).
+- The slice is still the run's home, but no longer a boundary: it groups the run so the lock and the
+  record have one owner, and `pi-run` checks its own cgroup (`--slice=pi-runner`, hyphen or `\x2d`)
+  instead of trusting the caller. A `systemd-run` without the slice is fenced by the uid anyway,
+  which is why the slice stopped being load-bearing.
 - `.forgejo/workflows/deploy-pi-agent.yml` deploys this host, and **only by dispatch**: it has no
   `push` trigger, because the switch restarts `pi-seed` and, when this module changes, the slice a
   battery lives in. It refuses while a `pi-run-*` unit is active, and verifies after the switch that
-  `pi-seed` is active and the slice still reads `IPAddressDeny=any`. A key cannot authorise itself,
-  so the first deployment of this host is manual, from the parent repository.
+  `pi-seed` is active, that `pi-fence` is `active`, and that `sudo -n -u pi-runner pi-fence-check`
+  passes. A key cannot authorise itself, so the first deployment of this host is manual, from the
+  parent repository.
 
 ## Modification guide
 
@@ -244,12 +296,81 @@ per-test ceiling (900 s by default) and not this. `pi-run`
    an `exit_code` of `143` is a battery that exited on a signal, never a cap. `elapsed_s` is there to
    make that reading arithmetic instead of a guess. It also records `unit` and `cgroup`, so a
    run started without a cap can be stopped from its own record — `systemctl stop <unit in meta.json>`
-   — instead of hunting the name in `systemctl list-units`.
+   — instead of hunting the name in `systemctl list-units`. `extensions` records the extension
+   files seeded into the agent dir, and `pi_extra` a caller's extra `pi` flags;
+7. writes `runs/<slug>/run.json` beside the rows in the `ai-tests/cmd/coreapi` `Run` shape
+   (`{plan,run}`), parsing the closing `verdict:` line the same way coreapi does, so a manual run
+   and an API run leave the same keys. `meta.json` stays the launcher's own record.
+
+### Run a factory task
+
+```bash
+sudo pi-run task --task sandbox --phase implement --role implementer \
+  --model "llamacpp/<client id>" --issue 3 --max-runtime 3600
+```
+
+`pi-run task` is the factory's executor (`handoff-factory.md` §3, coreapi's `task` stage):
+one phase of one task in the same slice, the same `/run/pi-agent/run.lock` and the same
+cage as a battery — there is no `run.sh` and no verdict line. The task dir is
+`/var/lib/pi-agent/work/<task>/`, laid out once by `sudo pi-land prep -task <id> -repo <url>`
+(`pi-land`'s `prep` verb, outside the slice so the run's policy does not reach it and because the
+land step is a privileged actor, not a run):
+`clone/` (the repo on branch `task/<task>`, read-only inside the cage), `work/` (what the phase
+authors; `pi-land` applies it onto the clone), `handoff/` (the phase's document, the fourth
+writable cage dir via `SANDBOX_HANDOFF`), `sessions/`, `tmp/`, and an optional `brief.md` the
+prep step deposits — it is appended to the prompt, which is how the issue's acceptance criteria
+reach a cage with no Forgejo route. `pi-land sync -task <id> -n <N>` refreshes the live
+conversation into `issue.md` (issue thread) or `pr.md` (PR thread incl. review comments) —
+bounded to the newest 30 comments with the full thread beside it as `*-full.md` — also
+appended to the prompt; `pi-land comment -task <id> -n <N> -file handoff/<phase>.md`
+carries a phase's handoff back onto the thread. `pi-run task` refuses a task whose `clone/` is missing. Done is the handoff file: `pi` exits, `pi-run` checks
+`$task_dir/$handoff` (default `handoff/<phase>.md`), exits 0 only when it exists — a missing
+one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir.
+Under the lock, before pi starts, `work/` is emptied: it is per-phase scratch, and a file a
+dead phase left behind must not ride into the next phase's land. The same scratch is bounded
+at the filesystem level by `systemd.tmpfiles.rules`: `work/<task>/work` empties on every
+boot, `work/<task>/tmp` ages out after 7 days, and a whole task dir ages out after 90 —
+`clone/`, `sessions/` and an unpublished `handoff/` die with it, so anything still wanted
+belongs on the Forgejo thread before then.
+The unit is `pi-task-<run id>` when `--run-id` is passed (coreapi appends its minted id) and
+`pi-task-<utc>-<pid>` otherwise; `meta/<stamp>/meta.json` records the task fields. To read a
+phase's session for degeneration afterwards:
+`node /var/lib/pi-agent/harness/battery/loops.js -s /var/lib/pi-agent/work/<task>/sessions`
+prints one class per `.jsonl` — the dir mixes every phase's logs, so each file is its own row.
+
+### Operating the factory from n8n
+
+n8n has two surfaces on this host, both already in place:
+
+- **coreapi on 8097** (firewall: `192.168.18.22` only, bearer token in
+  `/var/lib/coreapi/token`): `POST /runs` with `{"stage":"task","knobs":{…}}`
+  launches a phase — knobs `task`, `phase`, `role`, `client_id`, `issue`,
+  `timeout`; `GET /runs/{id}` polls it. This is the only way a phase starts.
+- **SSH as `nixos-pi-agent`** (key `nixosN8nSep2026`; wheel is NOPASSWD): the
+  `pi-land` verbs run as `sudo pi-land …` — the binary is in
+  `environment.systemPackages` precisely so sudo's secure_path finds it.
+
+The order a task lives by, as n8n commands:
+
+```bash
+sudo pi-land prep -task <id> -repo https://<forgejo>/<owner>/<repo> -brief <criteria.md>
+sudo pi-land sync  -task <id> -n <issue-or-pr>          # refresh issue.md/pr.md
+curl -X POST http://127.0.0.1:8097/runs …               # or the .22 address, stage task
+sudo pi-land comment -task <id> -n <N> -file handoff/<phase>.md
+sudo pi-land -task <id> -clone /var/lib/pi-agent/work/<id>/clone -phase <phase> \
+  -branch task/<id> -issue <N> -forgejo http://<forgejo>/api/v1
+# add -reopen only when the branch's last PR was closed unmerged and a new one is wanted
+```
+
+`prep` once per task (`-refresh` rewrites `brief.md` only, `-repair` re-clones a corrupt
+`clone/`); `sync` before every
+phase that should see new comments; `comment` whenever a handoff should reach the
+thread; the land verb last, after the run reports `done`.
 
 The rows land wherever `run.sh` decides (`runs/<model>…`), not beside the meta: naming a run's folder
 needs a harness that can be told where to write, and that run id is decided with the pin bump, not
-before it. `meta.json` therefore records no `out`; its `harness_rev` and the console are how a run
-is identified today.
+before it. `run.json` records the `slug` the rows landed in; `meta.json` records no `out`, and its
+`harness_rev` and the console remain how a run is identified.
 
 `meta/` is aged at 90 days by `tmpfiles` (`systemd-tmpfiles-clean.timer`, so it runs daily, not at
 boot): a run folder older than that is deleted with its console, **while the rows that run wrote
@@ -272,11 +393,13 @@ boot.
 
 ### Add an extension
 
-There is no declarative path for one any more: `piCodingAgent.extensions` was a `listOf path` that
-this host left empty, and the option, its tmpfiles rule and the `extensions/` directory went with it.
-Two ways instead: a package in the `packages` list of `settings.json`, or a file copied by hand into
-`~/.pi/agent/extensions/`, which survives rebuilds because it lives in the user's home but is
-declared nowhere. Bring the option back if a file-based extension has to be reproducible.
+The run user has a declarative path: package the extension under `packages/` and add the
+file to `piRunner.extensions` (or `piCodingAgent.extensions` for the login user); the
+module copies it into `~/.pi/agent/extensions/`, which `pi` discovers on every start
+(`pi-loop-police` is the first one). A store path is required because the slice cannot
+reach npm. A package in the `packages` list of `settings.json` still works for the login
+user, and a file copied by hand into `~/.pi/agent/extensions/` survives rebuilds because
+it lives in the user's home but is declared nowhere.
 
 ### Install runtime packages
 

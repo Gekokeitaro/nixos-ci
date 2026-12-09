@@ -23,7 +23,6 @@ Last verified: 2026-12-06.
 | `nixos-postgresql` | PostgreSQL + pgvector | `192.168.18.91` | 5432 | none |
 | `nixos-pi-agent` | `pi` coding agent + `coreapi` run host | `192.168.18.24` | 8097 | OmniRoute (`192.168.18.28:20128`); 8097 is `coreapi` (reachable only from `192.168.18.22`, i.e. n8n) |
 | `nixos-calibre-web-auto` | Calibre-Web-Automated + rclone | `192.168.18.21` | 8083 | pCloud, `/dev/fuse` |
-| `pihole-lxc` | Pi-hole (legacy) | — | — | Not wired into `flake.nix` |
 
 `—` means the address or port is not recorded in the repository. Read it from
 Proxmox or the host's network configuration and add it here once known.

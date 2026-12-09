@@ -59,6 +59,8 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 │       └── deploy-llamaswap.yml  # CI: deploy both llama-swap hosts.
 ├── common/
 │   ├── default.nix            # Aggregates config/ and modules/ via imports.
+│   ├── ssh-keys.nix           # Shared SSH public keys, named per key.
+│   ├── base-packages.nix      # tree/git/curl/wget/magic-wormhole + extra.
 │   ├── config/
 │   │   └── default.nix        # LXC base: boot.isContainer, graphics, openssh, sudo…
 │   ├── modules/
@@ -91,8 +93,7 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 │   ├── nixos-n8n-runner/      # n8n task runners (OCI)
 │   ├── nixos-omniroute/       # OmniRoute AI gateway (OCI)
 │   ├── nixos-postgresql/      # Central PostgreSQL + pgvector
-│   ├── nixos-hindsight/       # Hindsight data platform (OCI + LLM)
-│   └── pihole-lxc/            # Legacy Pi-hole config; not wired into flake.nix.
+│   └── nixos-hindsight/       # Hindsight data platform (OCI + LLM)
 ├── skills/
 │   ├── model-files/           # Adding, renaming or archiving a model file.
 │   └── sampling/              # Chain, samplers, penalties, DRY, reasoning budget.

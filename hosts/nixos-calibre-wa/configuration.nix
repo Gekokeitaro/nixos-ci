@@ -25,6 +25,8 @@
   # unversioned secret). Renew: `rclone authorize "pcloud"` on a machine
   # with a browser, paste the token into `token =`.
   # hostname = eapi.pcloud.com → EU pCloud endpoint.
+  sshKeys = import ../../common/ssh-keys.nix;
+  basePackages = import ../../common/base-packages.nix;
 in {
   imports = [
     ../../common
@@ -47,19 +49,17 @@ in {
 
     # SSH key for remote access
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGApUnvphJshC3LJ4QxDu8fm3JqEnSWZ6ewhf6gQuF7V PopOS OCT 2024"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFeASXjLf7TjNTxO5CZ4Aa6z8hyFG0CXAe4FhcpZOEp6 NixOS-CI MAY 2026"
+      sshKeys.poposOct2024
+      sshKeys.nixosCiMay2026
     ];
 
-    packages = with pkgs; [
-      tree
-      git
-      curl
-      wget
-      magic-wormhole # fast file transfer between machines
-      rclone
-      fuse3
-    ];
+    packages = basePackages {
+      inherit pkgs;
+      extra = with pkgs; [
+        rclone
+        fuse3
+      ];
+    };
   };
 
   virtualisation.oci-containers.containers.calibre-web-automated = {
@@ -130,8 +130,6 @@ in {
   };
 
   nix.settings.trusted-users = ["nixos-calibre-web-auto"];
-
-  nix.settings.experimental-features = ["nix-command" "flakes"]; # required for nixos-rebuild --flake inside the LXC
 
   system.stateVersion = "26.05";
 }

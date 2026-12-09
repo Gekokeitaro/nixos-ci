@@ -2,9 +2,10 @@
 
 **Date**: 2026-12-06
 
-**Status**: Proposed. It becomes Accepted when the user approves it, before Phase C of session 10 is
-written; until then session 10's decision 1 — "`pi-run` as `piapi`'s only executor" — stands as
-written, unamended.
+**Status**: **Superseded on 2026-12-08** by the workspace decision "the factory's executor is a
+`task` stage over `pi-run`" (`../../../DECISIONS.md`): no `piapi` is written, `coreapi` grows the
+`task` stage and execs `pi-run`, and the option below is kept unamended as the record of the split
+that was not taken.
 
 ## Context
 
