@@ -23,6 +23,11 @@ moves to the file that owns it.
    right message, and deleting the `PI-RUNNER-OUT6` jump made the unit's `-C` assert fail.
    **What is owed is the dispatch**: until it lands, the chains live only in the kernel and a reboot
    drops them. Consoles `~/gate-b1-fence-cov-*.log`, `~/gate-b1-bpf3-*.log` on the dev host.
+   The same unit also fences the two uids that parse untrusted input: `coreapi` to
+   `192.168.18.11:8080` (llama-swap, its occupancy gate) and `pi-land` to `192.168.18.31:3000`
+   (Forgejo, its pushes), each probed as its own uid; `coreapi.service` requires `pi-fence`, so a
+   failed fence keeps the API down instead of serving a blind gate. Measured: `coreapi` reached
+   llama-swap only and stayed `/readyz` 200; `pi-land` reached Forgejo only.
 2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate

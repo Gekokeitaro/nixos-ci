@@ -50,6 +50,18 @@ probe — no global address means no destination that answers — so the unit as
 jump with `ip6tables -C`, which matches the rule rather than its printed spelling. The unit orders
 after `sshd.service`, since the loopback control is the host's own 22.
 
+**Amendment 2, 2026-12-09 — the fence is not only the run's.** The run user is the one that executes
+model-authored code, but two other uids parse untrusted input and were unfenced: `coreapi` (HTTP,
+reachable from n8n with a token) and `pi-land` (issue/PR text, plus the push token). Each now has the
+same shape — one chain per uid, reject installed first, loopback allowed — with the whole of its
+egress named in `piRunner.extraFences`: `192.168.18.11:8080` for `coreapi`, `192.168.18.31:3000` for
+`pi-land`. Each is probed as its own uid, so an address that moves fails `pi-fence` instead of
+silently cutting the actor off, and `coreapi.service` requires the unit: a fence that fails keeps the
+API down rather than leaving the occupancy gate blind and answering 202 over a running battery.
+Measured the same day: `coreapi` reached llama-swap and nothing else while `/readyz` stayed 200;
+`pi-land` reached Forgejo and nothing else; `pi-runner` kept its own chain. What remains unfenced by
+design is root (it needs everything) and the login user (it is a person).
+
 ## Rationale
 
 Netfilter works inside this container because the container owns its network namespace with

@@ -228,6 +228,16 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   `iptables -S` is what broke the previous fence once: iptables appends `--reject-with`, the
   "missing rule" fired the armed trap, the chain closed and a deploy stopped at status 4. `pi-run`
   runs the same check before it starts anything and refuses without it.
+- **Two uids are fenced beside the run user, and the same unit owns their chains.** `coreapi` parses
+  untrusted HTTP and calls llama-swap's `/running` for the occupancy gate, so `PI-FENCE-coreapi`
+  allows `192.168.18.11:8080` and nothing else; `pi-land` parses untrusted repo text and pushes to
+  Forgejo, so `PI-FENCE-pi-land` allows `192.168.18.31:3000` and nothing else. `piRunner.extraFences`
+  in `configuration.nix` carries the list, each entry gets the same v4+v6 shape and its own probe as
+  that uid (its one allowed `address:port` must answer, `1.1.1.1:53` must not), and a wrong address
+  fails the unit instead of leaving the uid open. `coreapi.service` **requires** `pi-fence`: a fence
+  that did not install keeps the API down rather than serving a blind occupancy gate that answers
+  202 over a running battery. What these chains do not cover: a hostname. The rules match addresses,
+  and DNS is closed, so a `pi-land -repo https://<name>/…` needs its IP (or a resolver added here).
 - The slice is still the run's home, but no longer a boundary: it groups the run so the lock and the
   record have one owner, and `pi-run` checks its own cgroup (`--slice=pi-runner`, hyphen or `\x2d`)
   instead of trusting the caller. A `systemd-run` without the slice is fenced by the uid anyway,

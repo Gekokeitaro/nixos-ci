@@ -100,9 +100,14 @@ in {
       description = "coreapi: the HTTP surface n8n calls to start one battery run";
       wantedBy = [ "multi-user.target" ];
       # A run needs the seeded harness and the run root; pi-run refuses loudly
-      # without them, but ordering costs nothing.
+      # without them, but ordering costs nothing. `pi-fence` is required, not only
+      # ordered: this process parses untrusted HTTP and its occupancy gate is only
+      # worth something while its own chain allows llama-swap and closes the rest —
+      # a fence that failed to install must keep the API down instead of leaving a
+      # blind gate serving 202s.
       wants = [ "pi-seed.service" ];
-      after = [ "pi-seed.service" ];
+      requires = [ "pi-fence.service" ];
+      after = [ "pi-seed.service" "pi-fence.service" ];
       # argv[0] of every plan is `pi-run`, resolved here: the wrapper first, then
       # the tools pi-run's launcher half calls under sudo's preserved PATH (sudo
       # keeps the caller's PATH through env_check; the run half sets its own).

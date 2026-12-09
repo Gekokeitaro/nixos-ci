@@ -195,7 +195,9 @@ gateway (§6).</p>
       sockets as the run user — gateway up, gateway on another port down, LAN and internet down,
       loopback open in both families.
       <em>This replaced the slice's <code>IPAddressDeny</code>, which gate B1 measured inert on this
-      LXC (2026-12-09): no BPF program can be loaded here at all.</em></td>
+      LXC (2026-12-09): no BPF program can be loaded here at all.</em> The same unit owns two more
+      chains: <code>PI-FENCE-coreapi</code> (llama-swap only, its occupancy gate) and
+      <code>PI-FENCE-pi-land</code> (Forgejo only, its pushes), each probed as its own uid.</td>
     </tr>
     <tr>
       <td><code>pi-runner.slice</code></td>

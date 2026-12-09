@@ -89,6 +89,52 @@
     '';
   };
 
+  # Fences for the uids that are not the run user but must not roam the LAN either. `coreapi` parses
+  # untrusted HTTP and needs llama-swap alone; `pi-land` parses untrusted repo text and needs Forgejo
+  # alone. One chain per entry, the same shape and the same order as the run fence, installed and
+  # probed by the same unit — probed as that uid, so a rule that only exists on paper fails the unit
+  # instead of leaving the uid open. An empty list generates nothing.
+  fenceExtra = pkgs.writeShellScript "pi-fence-extra" (
+    lib.concatMapStrings (f:
+      ''
+        chain="PI-FENCE-${f.name}"
+        uid="${f.user}"
+        gid=$(id -g "$uid")
+        chain6="''${chain}6"
+
+        iptables -w 5 -N "$chain" 2>/dev/null || iptables -w 5 -F "$chain"
+        iptables -w 5 -A "$chain" -j REJECT --reject-with icmp-port-unreachable
+        iptables -w 5 -C OUTPUT -m owner --uid-owner "$uid" -j "$chain" 2>/dev/null ||
+          iptables -w 5 -A OUTPUT -m owner --uid-owner "$uid" -j "$chain"
+        iptables -w 5 -C "$chain" -o lo -j ACCEPT 2>/dev/null ||
+          iptables -w 5 -I "$chain" 1 -o lo -j ACCEPT
+
+        ip6tables -w 5 -N "$chain6" 2>/dev/null || ip6tables -w 5 -F "$chain6"
+        ip6tables -w 5 -A "$chain6" -j REJECT --reject-with icmp6-port-unreachable
+        ip6tables -w 5 -C OUTPUT -m owner --uid-owner "$uid" -j "$chain6" 2>/dev/null ||
+          ip6tables -w 5 -A OUTPUT -m owner --uid-owner "$uid" -j "$chain6"
+        ip6tables -w 5 -C "$chain6" -o lo -j ACCEPT 2>/dev/null ||
+          ip6tables -w 5 -I "$chain6" 1 -o lo -j ACCEPT
+
+        ${lib.concatMapStrings (a: let
+            host = lib.head (lib.splitString ":" a);
+            port = lib.last (lib.splitString ":" a);
+          in ''
+            iptables -w 5 -C "$chain" -d ${host} -p tcp --dport ${port} -j ACCEPT 2>/dev/null ||
+              iptables -w 5 -I "$chain" 1 -d ${host} -p tcp --dport ${port} -j ACCEPT
+            ${pkgs.util-linux}/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --reset-env \
+              ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c 'exec 3<>/dev/tcp/${host}/${port}' 2>/dev/null ||
+              { echo "fence: $uid cannot reach ${a} — the fence now blocks its own work" >&2; exit 1; }
+          '')
+          f.allow}
+
+        ${pkgs.util-linux}/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --reset-env \
+          ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c 'exec 3<>/dev/tcp/1.1.1.1/53' 2>/dev/null &&
+          { echo "fence: $uid still reaches 1.1.1.1:53 — chain $chain is not applying" >&2; exit 1; }
+      '')
+      cfg.extraFences
+  );
+
   # What a run may have on its PATH, named here and never inherited: a unit gets systemd's
   # `defaultPath` (coreutils, findutils, grep, sed, systemd), which has no `pi`, no `node`, no
   # `flock` and no `bwrap`. Without those four a run fails in three different ways that read as
@@ -820,6 +866,27 @@ in {
       type = lib.types.str;
       description = "The one address a run may reach, and the only one the fence allows.";
     };
+
+    # Uids that are not the run user but are fenced too: `coreapi` (untrusted HTTP, llama-swap only)
+    # and `pi-land` (untrusted repo text, Forgejo only). Each entry is one chain, installed and
+    # probed by `pi-fence` as that uid; `allow` is the whole of its egress besides loopback.
+    extraFences = lib.mkOption {
+      default = [];
+      description = ''
+        Uids fenced beside the run user: `name` (the chain suffix), `user`, and `allow`, a list of
+        `address:port` the uid may still reach. An empty list disables the extra chains.
+      '';
+      type = lib.types.listOf (lib.types.submodule {
+        options = {
+          name = lib.mkOption {type = lib.types.str;};
+          user = lib.mkOption {type = lib.types.str;};
+          allow = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [];
+          };
+        };
+      });
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -967,7 +1034,7 @@ in {
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      path = [pkgs.iptables pkgs.util-linux fenceCheck];
+      path = [pkgs.iptables pkgs.util-linux pkgs.coreutils fenceCheck fenceExtra];
       script = ''
         set -eu
         chain=${chain}
@@ -1006,6 +1073,10 @@ in {
         # As the run user: the owner match is what is being tested, and root's own reachability is
         # not evidence about it.
         setpriv --reuid=pi-runner --regid=pi-runner --clear-groups --reset-env pi-fence-check
+
+        # Then the uids that are fenced beside the run user, each with its own chain and its own
+        # socket probe. Empty list, nothing to run.
+        pi-fence-extra
       '';
     };
 

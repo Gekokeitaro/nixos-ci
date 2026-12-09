@@ -134,6 +134,23 @@ in {
     extraGroups = [ "pi-runner" ];
   };
 
+  # The uids that are fenced beside the run user, each with the whole of its egress. `coreapi` calls
+  # llama-swap's `/running` for the occupancy gate and nothing else; `pi-land` clones and pushes to
+  # Forgejo and nothing else. Addresses from `INFRA.md`; a wrong one fails `pi-fence`, and `coreapi`
+  # refuses to start without it rather than run a blind gate.
+  piRunner.extraFences = [
+    {
+      name = "coreapi";
+      user = "coreapi";
+      allow = ["192.168.18.11:8080"];
+    }
+    {
+      name = "pi-land";
+      user = "pi-land";
+      allow = ["192.168.18.31:3000"];
+    }
+  ];
+
   systemd.tmpfiles.rules = [
     # The token file itself is created by hand, 0400: a secret has no business
     # in this repository.
