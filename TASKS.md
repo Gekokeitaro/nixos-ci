@@ -5,49 +5,58 @@ moves to the file that owns it.
 
 ## Pending
 
-### Next (ordered, 2026-12-07)
+### Next (ordered, 2026-12-09)
 
-1. **Verify the `nixos-pi-agent` deploy (landed 2026-12-07 18:33 UTC).** `pi` `1.7.0`, `pi-seed`,
-   `pi-catalog`, `pi-agent-sync` and `coreapi` active, `loop-police.ts` in
-   `/var/lib/pi-agent/.pi/agent/extensions/`, seeded harness `REVISION 2cddc43`. Acceptance still
-   owed: a manual `sudo pi-run … -t t07 -k 1` and a `POST /runs` leave `runs/<slug>/run.json`
-   with the same keys, and loop-police fires (`/loop-police` in a session or a
-   `loop-police:detection` line).
-2. **Verify the bench fixes on `nixos-llamaswap-rocm` (deployed 2026-12-07 17:43 UTC).** The
-   scripts on `PATH` are `8hmkrrn…` (12 files, `result-json.sh` present) and `benchapi`'s
-   `ExecStart` names the same path. Acceptance owed in a real run: a manual `bench_model.sh`
-   writes `~/bench-<model>/result.json`, a dead `spec-bench.sh` arm is reported and skipped
-   instead of scored, and `q()` prints the probe's stderr.
-3. **Done 2026-12-07 — v1.1.1 condemned, pin back on v1.1.0 (ADR 0011).** Three resets inside
-   30–45 min on v1.1.1 (page-fault clusters and a KFD ring hang, each ending in a `MODE2` reset
-   and `tg64 4.31`); the v1.1.0 pin then completed a 45-arm grid with guards 24.99–25.44 and no
-   reset, and `/props` reads `b12774-1715275`. No number from the cut v1.1.1 runs is quoted.
-   Left open: the grid's winner `48:16:48` is not served (a tuning round), `ctx-ceiling.sh` has
-   still not run since the cut, and a later llama.cpp release has to earn the bump with the same
-   A/B (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
-4. **The remaining gates** — A2 rungs 1–3, B1/B2/B3 and the `piapi` decision — then the
-   user-owned n8n credential and workflows.
+1. **Deploy the restored fence, then close gate B1.** Gate B1 measured the slice's `IPAddressDeny` to
+   be decoration: this unprivileged LXC loads no BPF program at all (`bpftool feature probe`: every
+   type `NOT available`), so runs were unfenced, and no Proxmox setting fixes it short of
+   `unprivileged: 0`, which the repository forbids. The replacement is written: `pi-fence.service`
+   holds an `OUTPUT` chain `PI-RUNNER-OUT` reached by `-m owner --uid-owner pi-runner`, two accepts
+   (loopback, `192.168.18.28:20128/tcp`) above one `REJECT`, reject installed before the jump so a
+   half-install closes the uid, and `pi-fence-check` proves it with a socket as the run user — never
+   by grepping `iptables -S`, which is what made a correct fence read as missing and stopped a deploy
+   at status 4. `pi-run` refuses to start while that check fails, and `deploy-pi-agent.yml` verifies
+   `pi-fence` is active and the check passes **before** it trusts the switch. Written and proven on
+   the host by hand on 2026-12-09: from `pi-runner`, `.28:20128` connected and `.11:8080`/`1.1.1.1:53`
+   blocked, while the login user still reached the LAN; flushing the chain made the check fail with
+   the right message. **What is owed is the dispatch**: until it lands, the chain lives only in the
+   kernel and a reboot drops it. Consoles `~/gate-b1-fence-live*.log`, `~/gate-b1-bpf3-*.log` on the
+   dev host.
+2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
+   (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
+   credential and the workflows. Until the host applies the token, the runners authenticate
+   nothing.
+3. **Verify the `nixos-pi-agent` deploy — it already landed.** The generation is from
+   2026-12-08 19:24 and the deployed `coreapi` carries `/upstream/` and the task stage; the host
+   rebooted 2026-12-09 13:07. Acceptance owed, **no new dispatch**: a manual `sudo pi-run … -t
+   t07 -k 1` and a `POST /runs` leave `runs/<slug>/run.json` with the same keys; loop-police
+   fires; two `POST /runs` with a model resident answer 202 and 202.
+4. **Run gate A2 rungs 2–3 and record B3.** B3 is met by the 2026-12-08 CORE (96 rows through
+   `pi-run`, 15 `OK`) and B2's reachability follows from it; write them down instead of leaving
+   them unmeasured, and run the two A2 rungs that still are.
+5. **Verify the bench fixes on `.11`.** `result.json` and the dead-arm report are proven live;
+   only `q()` printing a failing probe's stderr is owed, and it needs a probe that fails.
+6. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
+   spec combination, model file) and drop the three hand-typed `-ngl 99`. A push to `main`
+   restarts llama-swap, so it waits for the GPU runs.
+7. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
+   not served (a tuning round); `ctx-ceiling.sh` has not run since the cut. No number from the
+   cut v1.1.1 runs is quoted
+   (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
 
 **The pi run host and the n8n nodes (planned 2026-12-06).** The order is session 10 of
-`../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage` and `pi-run`, the `piapi`
-unit and its port, the network policy on the run unit and the `ai-tests` pin.
-`hosts/nixos-pi-agent/modules/` holds `pi-coding-agent/`, `pi-runner/` and `coreapi/`, and the
-host runs `system-19-link` (`32s0ra6iqld6hzibs9xzxxsximybl64q-…`, switched 2026-12-06 18:30):
-`pi` `1.5.2`, `pi-run`, `pi-cage` (`pi-cage pi --version` as `pi-runner` → `1.5.2`), `pi-seed`
-(`active` — the `util-linux`/`flock` fix holds), `pi-catalog`, `pi-agent-sync`, the sops key at
-`/var/lib/sops/age/keys.txt`, `pi-runner.slice` (`IPAddressDeny=0.0.0.0/0 ::/0`, normalized
-`any`; `IPAddressAllow=192.168.18.28/32 ::1/128 127.0.0.0/8`), `coreapi` `active` on 8097
-(`/var/lib/coreapi/token` 0400, written by hand) and `PI-RUNNER-OUT` absent from `iptables -S`
-are all live. The seeded harness carries `REVISION`
-`a6b8135f79e790dbe1ddc9a5498988c695a8299f` — fetchgit SRI and `pnpmDeps` both real — and the
-first real `pi-run` (`t07`, k=1, `__G`, harness `a6b8135`) plus a real `POST /runs` to coreapi
-that ended `done` in 76 s with a parsed `result` prove the whole path except the n8n side
-itself. Gate A (`pi --version` over SSH) passes from the dev host.
+`../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage`, `pi-run`, the `coreapi` unit
+and its port, the network policy on the run slice and the `ai-tests` pin. What is deployed is
+`MEMORY.md`'s row, not this file's. The first real `pi-run` (`t07`, k=1, `__G`) and a real
+`POST /runs` that ended `done` in 76 s prove the whole path except the n8n side itself; Gate A
+(`pi --version` over SSH) passes from the dev host.
 
 What is still missing or open:
-- **The gates and `piapi`.** Gate B1 (the slice's BPF filter, below), Gate A2 rungs 1–3 and
-  Gates B2/B3 are unmeasured; `piapi` exists only if gate A2's rung 3 does not already give
-  state, cancel and log. The first full CORE `k=3` through this stack is still owed.
+- **The gates.** Gate B1 (the slice's BPF filter, below) and Gate A2 rungs 2–3 are unmeasured.
+  Gate B3 is met in practice by the 2026-12-08 CORE (96 rows through `pi-run`, 15 `OK`, `exit 0`)
+  and B2's reachability follows from it, but neither is recorded as a gate. `piapi` is decided
+  out (`../DECISIONS.md` 2026-12-08): `coreapi`'s `task` stage execs `pi-run`, and the service
+  is on `.24` since 2026-12-08 19:24.
 - **`pi-run` writes one record and loads loop-police — landed and deployed (2026-12-07 18:33 UTC),
   host check owed.** Every run
   now leaves `runs/<slug>/run.json` in the `ai-tests/cmd/coreapi` `Run` shape
@@ -61,8 +70,9 @@ What is still missing or open:
   run's log).
 - **The n8n side is user-owned:** the credential and the workflows for both run APIs —
   `coreapi`'s are `../ai-tests/TASKS.md` items 11–12, benchapi's are
-  `../llama-bench-runner/TASKS.md` items 9–10 — and whether benchapi's 8098 opens to `.24`
-  (`-benchapi-url` is unset on `coreapi` while that reachability is an open decision).
+  `../llama-bench-runner/TASKS.md` items 9–10. `benchapi`'s 8098 stays reachable from n8n only
+  by decision (`../DECISIONS.md` 2026-12-08), so `-benchapi-url` stays unset and the workflows
+  serialise the two stages themselves.
 - **Two n8n defects found while reading for it — both fixed in the tree, deploy owed.**
   `N8N_RUNNERS_TASK_BROKER_URI` points at `5679` since `ea87c57`; the auth token now reaches the
   runners through the `n8n-runner-auth-env` oneshot, which rewrites the decrypted yaml secret to
@@ -71,12 +81,17 @@ What is still missing or open:
   are `:stable` on two different hosts, while n8n requires the runner image to match the main
   one.
 
-**Gate B1 is unmeasured, and the sandbox now rests on it (2026-12-06).** The network policy is
+**Gate B1 is measured and failed (2026-12-06, read 2026-12-09): the slice filter never enforced
+anything, and the fence is netfilter again.** The network policy was
 `IPAddressDeny=any` on `pi-runner.slice`; the `iptables` chain, the
-`pi-fence-check` verifier and the `ERR` trap are gone, after three bugs — two in review and one
-that stopped a deploy. Unproven until the probe runs on the host: that this LXC lets systemd attach
-the cgroup filter at all, and — measured, not assumed — that a `sudo -u pi-runner` outside the slice
-still reaches the LAN and that the gateway is open on every port rather than 20128 alone.
+`pi-fence-check` verifier and the `ERR` trap were removed after three bugs — two in review and one
+that stopped a deploy — because "one unit property" looked stronger than a chain. It was not: a unit
+inside the slice reached `.11:8080` and `1.1.1.1:53`, the same properties on a plain service changed
+nothing, and `bpftool feature probe` shows this unprivileged LXC can load no BPF program of any type.
+The chain is back as `pi-fence.service`, keyed on the uid instead of the slice, with the three bugs
+answered by design — reject before the jump, no trap to lie about the exit code, and a functional
+check (a socket as the run user) instead of a grep of `iptables -S`. See item 1 above for what is
+still owed: the dispatch.
 Two findings of the next step, from the same review: `pi-runner` had no `~/.pi/agent`, so `pi`
 started with no catalog — `pi-seed` now copies `models.json` and `settings.json` from the host's own
 config at boot — and `ai-tests/battery/bin/pi-guard` read `$HOME/.local/bin/pi`, which since 2026-12-06 is
@@ -106,12 +121,12 @@ The fence question itself is closed — the `iptables` apparatus is gone in favo
 property — and it reopens only as "which other mechanism", never as "the chain again", if gate B1
 finds that this container does not let systemd attach the filter.
 
-1. **Where `pi-run` and `piapi` live:** in `ai-tests`, pinned and copied by `nixos-ci` because a run
-   quotes the revision it executed (recommended), or vendored under
-   `hosts/nixos-pi-agent/packages/` with a second copy of the harness and its own hash.
-2. **Whether `piapi` exists at all:** gate A2's rung decides. If rung 3 (`systemd-run` + `systemctl`
-   + `journalctl`) already gives state, cancel and log, `piapi` shrinks to a shim and no service is
-   written for it.
+1. ~~**Where `pi-run` and `piapi` live:**~~ **decided 2026-12-08** — in `ai-tests`, pinned and
+   copied by `nixos-ci`, so a run quotes the revision it executed (`../DECISIONS.md`; `pi-land`
+   is packaged the same way).
+2. ~~**Whether `piapi` exists at all:**~~ **decided 2026-12-08 — no.** `coreapi`'s `task` stage
+   execs `pi-run`; `piapi` returns only if gate A2 rung 3 proves `systemd-run` + `systemctl` +
+   `journalctl` cannot carry state, cancel and log.
 3. **Whether an unguarded row passes gate A2:** a `__U` folder can never be a baseline, but A2
    measures transport. Recommended: yes for the gate and recorded as one, never quoted as a
    baseline, so a `bwrap` this LXC refuses does not block the rung.
@@ -125,17 +140,22 @@ finds that this container does not let systemd attach the filter.
    that fails when `models[0].contextWindow` widens past 65536 — the one option that stops being
    silent.
 
-**What stands between `pi-run` and the remaining gates (2026-12-06), in order.** Gate A
-(`pi --version` over SSH), the pi-seed flock fix, the harness pin (`a6b8135`, both hashes real),
-`pi-cage`, `coreapi` and the first real run are all done and verified on `system-19-link`.
-Remaining:
+**What stands between `pi-run` and the remaining gates (2026-12-06, updated 2026-12-09), in
+order.** Gate A, the pi-seed flock fix, the harness pin, `pi-cage`, `coreapi` and the first real
+run are done. The host is no longer `system-19-link`; its row is `MEMORY.md`. Remaining:
 
-1. **Gate B1** — the slice BPF probe plus the four wrapper probes in `../PLAN.md`: does this
-   container let systemd attach the cgroup filter at all, and do the `sudo -u pi-runner`
-   assumptions hold.
-2. **Gate A2 rungs 1–3, then Gates B2/B3**, and the `piapi` decision that rung 3 settles.
-3. **The n8n side** — credential and workflows (user-owned), the two runner defects above, and
-   the benchapi 8098 reachability decision for `-benchapi-url`.
+1. **Gate B1** — answered 2026-12-09: the slice filter was inert, and the fence is netfilter keyed on
+   the uid again (`pi-fence.service`), written and proven on the host by hand; the dispatch is owed
+   (item 1 at the top). The four wrapper probes held: the cgroup reads
+   `0::/pi.slice/pi-runner.slice/<unit>`, `--wait` returns the inner exit code (7), the property read
+   `any` plus the two allowances while enforcing nothing, and `flock -n 9` with fd 9 closed prints
+   `Bad file descriptor` and exits **65**, not 2 as `../PLAN.md` claimed.
+2. **The n8n side** — credential and workflows (user-owned) and the two runner defects above.
+   8098 stays n8n-only by decision.
+3. **The deploy's acceptance** — landed 2026-12-08 19:24; the `task` stage and the occupancy fix
+   are in the deployed binary, `pi-land`, its user and the loop-police capture still need the run.
+4. **Gate A2 rungs 2–3.** B3 is met by the 2026-12-08 CORE and B2's reachability follows; run the
+   two rungs and record both rather than leaving them unmeasured.
 
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
