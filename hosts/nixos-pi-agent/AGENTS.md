@@ -207,7 +207,9 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   probe`: `cgroup_skb` NOT available), so it never enforced anything. `pi-fence.service`
   (`modules/pi-runner/`) owns an `OUTPUT` chain `PI-RUNNER-OUT` reached by
   `-m owner --uid-owner pi-runner`, holding two accepts (loopback, and
-  `${piRunner.gateway}:20128/tcp`) above a single `REJECT`. Consequences that matter when editing
+  `${piRunner.gateway}:20128/tcp`) above a single `REJECT`, plus `PI-RUNNER-OUT6` in `ip6tables` —
+  this container has no global v6 but it still has `fe80::/64` on `eth0`, so the L2 neighbours the v4
+  chain closes are reachable over v6 without it. Consequences that matter when editing
   it: it covers every process of that uid, `bwrap` children included, and also a
   `sudo -u pi-runner` started *outside* the slice, which the slice property never did; it matches
   the port as well, so the gateway answers on 20128 alone; and it is installed by a unit, so a
@@ -215,9 +217,15 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
 - **Fail closed by order, and verified by a socket — do not "improve" either.** The chain holds its
   reject before anything jumps to it, so a half-finished install leaves the uid closed; the jump
   goes in before the accepts, so a dead install leaves a closed door that `pi-fence-check` turns
-  into a failed unit. `pi-fence-check` opens a connection as the run user and reads the answer:
-  the gateway must answer, `192.168.18.11:8080` and `1.1.1.1:53` must not. A verifier that greps
-  `iptables -S` is what broke the previous fleet once — iptables appends `--reject-with`, the
+  into a failed unit. `pi-fence-check` opens connections as the run user and reads the answers: the
+  gateway must answer on 20128 and not on 22 (a rule that allowed the whole address would pass a
+  port-blind check), `192.168.18.11:8080` and `1.1.1.1:53` must not, and `127.0.0.1:22` and `::1:22`
+  must (that is what proves the accepts sit above the reject and that the v6 chain left loopback
+  alone). The loopback target is the host's own `sshd`, so the unit orders after it and a host whose
+  `sshd` is down cannot start a run. IPv6 has no socket probe — with no global address there is no
+  destination that answers — so the unit asserts `PI-RUNNER-OUT6` and its jump with `ip6tables -C`,
+  which matches the rule rather than its printed spelling. A verifier that greps
+  `iptables -S` is what broke the previous fence once: iptables appends `--reject-with`, the
   "missing rule" fired the armed trap, the chain closed and a deploy stopped at status 4. `pi-run`
   runs the same check before it starts anything and refuses without it.
 - The slice is still the run's home, but no longer a boundary: it groups the run so the lock and the

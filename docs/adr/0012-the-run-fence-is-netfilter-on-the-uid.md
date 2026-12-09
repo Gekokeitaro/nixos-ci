@@ -40,6 +40,16 @@ forbids for every host. **Every run so far, the 2026-12-08 CORE included, was un
    it is no longer the boundary.
 5. The check is never a grep of `iptables -S`.
 
+**Amendment, 2026-12-09 (same day):** the coverage the first cut left out, now closed. `ip6tables`
+gets its own chain `PI-RUNNER-OUT6` (reject for the uid, loopback allowed) because this container has
+no global IPv6 but keeps `fe80::/64` on `eth0` — every L2 neighbour the v4 chain closes was still
+reachable over v6. `pi-fence-check` also proves the gateway's *port* (20128 answers, 22 does not, so
+a rule allowing the whole address cannot pass) and that loopback stays open in both families
+(`127.0.0.1:22`, `::1:22`), which is what shows the accepts sit above the reject. IPv6 has no socket
+probe — no global address means no destination that answers — so the unit asserts that chain and its
+jump with `ip6tables -C`, which matches the rule rather than its printed spelling. The unit orders
+after `sshd.service`, since the loopback control is the host's own 22.
+
 ## Rationale
 
 Netfilter works inside this container because the container owns its network namespace with

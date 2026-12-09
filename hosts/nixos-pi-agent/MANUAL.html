@@ -188,9 +188,12 @@ gateway (§6).</p>
     <tr>
       <td><code>pi-fence.service</code></td>
       <td>The fence: an <code>OUTPUT</code> chain <code>PI-RUNNER-OUT</code> reached by
-      <code>-m owner --uid-owner pi-runner</code>, two accepts (loopback, gateway:20128) above one
-      <code>REJECT</code>. Fail-closed by order: the reject exists before anything jumps to it.
-      <code>pi-fence-check</code> proves it with a socket as the run user.
+      <code>-m owner --uid-owner pi-runner</code>, two accepts (loopback, gateway on <code>20128/tcp</code>
+      alone) above one <code>REJECT</code>, plus <code>PI-RUNNER-OUT6</code> in <code>ip6tables</code>
+      because this container still has <code>fe80::/64</code> on <code>eth0</code>. Fail-closed by
+      order: the reject exists before anything jumps to it. <code>pi-fence-check</code> proves it with
+      sockets as the run user — gateway up, gateway on another port down, LAN and internet down,
+      loopback open in both families.
       <em>This replaced the slice's <code>IPAddressDeny</code>, which gate B1 measured inert on this
       LXC (2026-12-09): no BPF program can be loaded here at all.</em></td>
     </tr>

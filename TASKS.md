@@ -12,16 +12,17 @@ moves to the file that owns it.
    type `NOT available`), so runs were unfenced, and no Proxmox setting fixes it short of
    `unprivileged: 0`, which the repository forbids. The replacement is written: `pi-fence.service`
    holds an `OUTPUT` chain `PI-RUNNER-OUT` reached by `-m owner --uid-owner pi-runner`, two accepts
-   (loopback, `192.168.18.28:20128/tcp`) above one `REJECT`, reject installed before the jump so a
-   half-install closes the uid, and `pi-fence-check` proves it with a socket as the run user — never
-   by grepping `iptables -S`, which is what made a correct fence read as missing and stopped a deploy
-   at status 4. `pi-run` refuses to start while that check fails, and `deploy-pi-agent.yml` verifies
-   `pi-fence` is active and the check passes **before** it trusts the switch. Written and proven on
-   the host by hand on 2026-12-09: from `pi-runner`, `.28:20128` connected and `.11:8080`/`1.1.1.1:53`
-   blocked, while the login user still reached the LAN; flushing the chain made the check fail with
-   the right message. **What is owed is the dispatch**: until it lands, the chain lives only in the
-   kernel and a reboot drops it. Consoles `~/gate-b1-fence-live*.log`, `~/gate-b1-bpf3-*.log` on the
-   dev host.
+   (loopback, `192.168.18.28:20128/tcp`) above one `REJECT`, plus `PI-RUNNER-OUT6` in `ip6tables`
+   for the `fe80::/64` neighbours the v4 chain would leave reachable; fail-closed by order, and
+   `pi-fence-check` proves it with sockets as the run user — gateway up on 20128 and down on 22, LAN
+   and internet down, loopback up in both families. `pi-run` refuses to start while that check
+   fails, and `deploy-pi-agent.yml` verifies `pi-fence` is active and the check passes **before** it
+   trusts the switch. Written and proven on the host by hand on 2026-12-09: from `pi-runner`,
+   `.28:20128` connected and `.28:22`/`.11:8080`/`1.1.1.1:53` blocked, `127.0.0.1:22` and `::1:22`
+   open, while the login user still reached the LAN; flushing the chain made the check fail with the
+   right message, and deleting the `PI-RUNNER-OUT6` jump made the unit's `-C` assert fail.
+   **What is owed is the dispatch**: until it lands, the chains live only in the kernel and a reboot
+   drops them. Consoles `~/gate-b1-fence-cov-*.log`, `~/gate-b1-bpf3-*.log` on the dev host.
 2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate

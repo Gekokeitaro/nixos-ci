@@ -26,20 +26,29 @@
   agentDir = "${root}/.pi/agent";
 
   # The fence's own constants. The address is `piRunner.gateway` (host data, from `INFRA.md`); the
-  # port is the gateway's. The chain name is a constant because the installer, the checker and
-  # anything a person greps must agree on it.
+  # port is the gateway's. The chain names are constants because the installer, the checker and
+  # anything a person greps must agree on them. Two chains because `iptables` sees IPv4 alone: this
+  # container has no global IPv6 but it does have `fe80::/64` on `eth0`, so the L2 neighbours the
+  # v4 chain closes are still reachable over v6 without the second one.
   gatewayPort = "20128";
   chain = "PI-RUNNER-OUT";
+  chain6 = "PI-RUNNER-OUT6";
 
   # The fence, checked the only way a fence can be checked: by opening a socket as the run user and
   # reading the answer. Nothing here greps `iptables -S` — a correct fence once read as missing
   # because iptables appends `--reject-with` to what it prints, and the trap that trusted that
   # reading closed the chain and stopped a deploy at status 4.
   #
-  # Two directions, both needed: the gateway must answer or a run cannot start, and the denied
-  # destinations must not, or the uid is not fenced. `192.168.18.11:8080` is llama-swap on the LAN;
-  # `1.1.1.1:53` is the internet. A destination that happens to be down passes its check, which is
-  # why there are two.
+  # Both directions, and all four cases that can be wrong: the gateway must answer on its port and
+  # **not** on another one (a fence that allowed the whole address would pass a port-blind check);
+  # the LAN and the internet must not; and loopback must, which is what proves the accepts are above
+  # the reject rather than behind it. The loopback target is the host's own `sshd`, so a host whose
+  # `sshd` is down cannot start a run — loud and true, where a silent skip would be neither.
+  #
+  # IPv6 has no functional probe: with no global address there is no destination that answers to
+  # prove it closed, and a link-local neighbour may simply be silent. The unit asserts that chain
+  # with `ip6tables -C`, which matches the rule semantically, and `pi-fence-check` proves the v6
+  # loopback accept still works.
   fenceCheck = pkgs.writeShellApplication {
     name = "pi-fence-check";
     runtimeInputs = [pkgs.bash pkgs.coreutils];
@@ -47,6 +56,8 @@
       gateway=${cfg.gateway}
       port=${gatewayPort}
       denied=(192.168.18.11:8080 1.1.1.1:53)
+      closed_ports=("$gateway:22")
+      loopback=(127.0.0.1:22 ::1:22)
 
       fail() {
         echo "fence: NOT in place ($1)" >&2
@@ -64,7 +75,17 @@
       for d in "''${denied[@]}"; do
         probe "''${d%:*}" "''${d##*:}" && fail "$d answers: this uid is not fenced"
       done
-      echo "fence: pi-runner -> $gateway:$port, everything else refused"
+      # The gateway on any other port: the chain allows 20128 alone, and a rule that allowed the
+      # whole address would otherwise pass every check above.
+      for d in "''${closed_ports[@]}"; do
+        probe "''${d%:*}" "''${d##*:}" && fail "$d answers: the fence allows the gateway on more than $port"
+      done
+      # Loopback, both families: proves the accepts sit above the reject, and that the v6 chain did
+      # not take loopback with it.
+      for d in "''${loopback[@]}"; do
+        probe "''${d%:*}" "''${d##*:}" || fail "$d is closed: loopback must stay open inside the fence"
+      done
+      echo "fence: pi-runner -> $gateway:$port, everything else refused (loopback open, IPv6 closed but ::1)"
     '';
   };
 
@@ -939,7 +960,9 @@ in {
     systemd.services.pi-fence = {
       description = "Fence the pi-runner uid to ${cfg.gateway}:${gatewayPort}";
       wantedBy = ["multi-user.target"];
-      after = ["network.target"];
+      # `sshd` because the check's loopback positive control is the host's own 22; the fence must be
+      # installed before a run, not before the host can be logged into.
+      after = ["network.target" "sshd.service"];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -948,7 +971,9 @@ in {
       script = ''
         set -eu
         chain=${chain}
+        chain6=${chain6}
 
+        # IPv4: the chain holds its reject before the jump, and the jump before the accepts.
         iptables -w 5 -N "$chain" 2>/dev/null || iptables -w 5 -F "$chain"
         iptables -w 5 -A "$chain" -j REJECT --reject-with icmp-port-unreachable
 
@@ -961,6 +986,22 @@ in {
           iptables -w 5 -I "$chain" 1 -o lo -j ACCEPT
         iptables -w 5 -C "$chain" -d ${cfg.gateway}/32 -p tcp --dport ${gatewayPort} -j ACCEPT 2>/dev/null ||
           iptables -w 5 -I "$chain" 1 -d ${cfg.gateway}/32 -p tcp --dport ${gatewayPort} -j ACCEPT
+
+        # IPv6: the same shape, with loopback as its only accept. This container has no global v6, so
+        # nothing here names a destination — but `fe80::/64` on `eth0` puts every L2 neighbour the v4
+        # chain blocks back in reach, and that is the hole this half closes.
+        ip6tables -w 5 -N "$chain6" 2>/dev/null || ip6tables -w 5 -F "$chain6"
+        ip6tables -w 5 -A "$chain6" -j REJECT --reject-with icmp6-port-unreachable
+        ip6tables -w 5 -C OUTPUT -m owner --uid-owner pi-runner -j "$chain6" 2>/dev/null ||
+          ip6tables -w 5 -A OUTPUT -m owner --uid-owner pi-runner -j "$chain6"
+        ip6tables -w 5 -C "$chain6" -o lo -j ACCEPT 2>/dev/null ||
+          ip6tables -w 5 -I "$chain6" 1 -o lo -j ACCEPT
+
+        # The v6 half cannot be measured with a socket here (no answering v6 peer), so it is asserted
+        # with `-C`, which matches the rule itself rather than what `-S` prints — the spelling trap
+        # that made a correct rule read as missing is not in play.
+        ip6tables -w 5 -C "$chain6" -j REJECT --reject-with icmp6-port-unreachable
+        ip6tables -w 5 -C OUTPUT -m owner --uid-owner pi-runner -j "$chain6"
 
         # As the run user: the owner match is what is being tested, and root's own reachability is
         # not evidence about it.
