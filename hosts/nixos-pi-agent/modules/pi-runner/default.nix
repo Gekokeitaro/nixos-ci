@@ -69,8 +69,18 @@
       # cannot find `timeout` reports "the gateway is unreachable" — a false failure that has now
       # hidden the truth twice (a transient unit's PATH, and this very check).
       probe() { ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
+      # The gateway probe is the one that can fail on a blip — a 3 s window during a switch once did,
+      # and took the deploy and `coreapi` down with it. Retried; the denials below are not retried in
+      # that direction, because one connection is already the failure.
+      probe_retry() {
+        for _ in 1 2 3; do
+          probe "$1" "$2" && return 0
+          ${pkgs.coreutils}/bin/sleep 2
+        done
+        return 1
+      }
 
-      probe "$gateway" "$port" ||
+      probe_retry "$gateway" "$port" ||
         fail "$gateway:$port is unreachable: a run could not reach its model"
       for d in "''${denied[@]}"; do
         probe "''${d%:*}" "''${d##*:}" && fail "$d answers: this uid is not fenced"
@@ -122,8 +132,18 @@
           in ''
             iptables -w 5 -C "$chain" -d ${host} -p tcp --dport ${port} -j ACCEPT 2>/dev/null ||
               iptables -w 5 -I "$chain" 1 -d ${host} -p tcp --dport ${port} -j ACCEPT
-            ${pkgs.util-linux}/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --reset-env \
-              ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c 'exec 3<>/dev/tcp/${host}/${port}' 2>/dev/null ||
+            # Retried: the same blip that once failed the run fence's gateway probe would fail this
+            # install and, with it, the switch.
+            reachable=
+            for _ in 1 2 3; do
+              if ${pkgs.util-linux}/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --reset-env \
+                ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c 'exec 3<>/dev/tcp/${host}/${port}' 2>/dev/null; then
+                reachable=1
+                break
+              fi
+              ${pkgs.coreutils}/bin/sleep 2
+            done
+            [ -n "$reachable" ] ||
               { echo "fence: $uid cannot reach ${a} — the fence now blocks its own work" >&2; exit 1; }
           '')
           f.allow}

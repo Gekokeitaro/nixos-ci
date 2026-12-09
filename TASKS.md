@@ -44,6 +44,13 @@ moves to the file that owns it.
    `coreapi` 200, runs still fenced. **Force the mirror sync first**
    (`POST /api/v1/repos/<owner>/<repo>/mirror-sync`, or Settings → Mirror Settings → Synchronize
    now), confirm the checkout is at `b6a49ba`, then dispatch.
+   **The third dispatch landed** (`jbccaq…`, 17:33 UTC) once the mirror caught up: both fixes are
+   live, the unit installed all three fences, and `coreapi` was stopped for the switch as designed.
+   The switch still exited 4 — `fence: NOT in place (192.168.18.28:20128 is unreachable)` — a single
+   failed connect inside the 3 s window, not reproduced afterwards (the same binary answers rc 0 as
+   `pi-runner`). Because `coreapi` requires the unit it stayed down; both were started by hand at
+   17:59 and `/readyz` is 200. The probe now retries three times before failing; **that retry is in
+   the tree and not yet deployed**, so one more dispatch is owed, and it should exit 0.
 2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate
