@@ -128,9 +128,12 @@
           '')
           f.allow}
 
-        ${pkgs.util-linux}/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --reset-env \
-          ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c 'exec 3<>/dev/tcp/1.1.1.1/53' 2>/dev/null &&
-          { echo "fence: $uid still reaches 1.1.1.1:53 — chain $chain is not applying" >&2; exit 1; }
+        if ${pkgs.util-linux}/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --reset-env \
+          ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c 'exec 3<>/dev/tcp/1.1.1.1/53' 2>/dev/null; then
+          echo "fence: $uid still reaches 1.1.1.1:53 — chain $chain is not applying" >&2
+          exit 1
+        fi
+        echo "fence: $uid -> ${lib.concatStringsSep ", " f.allow}, everything else refused"
       '')
       cfg.extraFences
   );
@@ -1027,9 +1030,9 @@ in {
     systemd.services.pi-fence = {
       description = "Fence the pi-runner uid to ${cfg.gateway}:${gatewayPort}";
       wantedBy = ["multi-user.target"];
-      # `sshd` because the check's loopback positive control is the host's own 22; the fence must be
-      # installed before a run, not before the host can be logged into.
-      after = ["network.target" "sshd.service"];
+      # `sshd.socket`, not `sshd.service`: this host's sshd is socket-activated, and the check's
+      # loopback control is port 22 — the socket is what answers it.
+      after = ["network.target" "sshd.socket"];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -1071,12 +1074,13 @@ in {
         ip6tables -w 5 -C OUTPUT -m owner --uid-owner pi-runner -j "$chain6"
 
         # As the run user: the owner match is what is being tested, and root's own reachability is
-        # not evidence about it.
-        setpriv --reuid=pi-runner --regid=pi-runner --clear-groups --reset-env pi-fence-check
+        # not evidence about it. Absolute path, because `--reset-env` empties PATH before exec and
+        # setpriv then cannot find the name — that is what failed the first deploy at status 127.
+        setpriv --reuid=pi-runner --regid=pi-runner --clear-groups --reset-env ${fenceCheck}/bin/pi-fence-check
 
         # Then the uids that are fenced beside the run user, each with its own chain and its own
         # socket probe. Empty list, nothing to run.
-        pi-fence-extra
+        ${fenceExtra}
       '';
     };
 

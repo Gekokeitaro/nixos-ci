@@ -28,6 +28,16 @@ moves to the file that owns it.
    (Forgejo, its pushes), each probed as its own uid; `coreapi.service` requires `pi-fence`, so a
    failed fence keeps the API down instead of serving a blind gate. Measured: `coreapi` reached
    llama-swap only and stayed `/readyz` 200; `pi-land` reached Forgejo only.
+   **The first dispatch (2026-12-09 17:08 UTC) failed at status 127 and stopped the switch**: the
+   unit called `setpriv … --reset-env pi-fence-check` by name, and `--reset-env` empties `PATH`
+   before `execvp`, so the binary was not found. Two fixes, both now in the tree: the check is called
+   by store path, and the extras script's last test ended in a failing `&&` that made a *correct*
+   fence exit 1 — it now ends with `if … then fail`, plus its own success line. The unit also ordered
+   `After=sshd.service`, which does not exist here (sshd is socket-activated); it orders after
+   `sshd.socket`. Proven by running the rendered `ExecStart` script as root: three fences, three
+   probes, `rc=0`. **Re-dispatch owed**; until then the host is half-switched — `/run/current-system`
+   already points at the new generation while `/etc` still carries the old `coreapi.service`, and a
+   reboot before the dispatch boots a failing `pi-fence` and leaves runs unfenced.
 2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate
