@@ -12,16 +12,13 @@ moves to the file that owns it.
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate
    nothing.
-3. **Verify the `nixos-pi-agent` deploy — it already landed.** The generation is `i3wh7s7n…` (2026-12-09 18:05 UTC) and the deployed `coreapi` carries `/upstream/` and the task stage. Acceptance owed, **no new dispatch**: a manual `sudo pi-run … -t
-   t07 -k 1` and a `POST /runs` leave `runs/<slug>/run.json` with the same keys; loop-police
-   fires; two `POST /runs` with a model resident answer 202 and 202.
 
-4. **Verify the bench fixes on `.11`.** `result.json` and the dead-arm report are proven live;
+3. **Verify the bench fixes on `.11`.** `result.json` and the dead-arm report are proven live;
    only `q()` printing a failing probe's stderr is owed, and it needs a probe that fails.
-5. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
+4. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
    spec combination, model file) and drop the three hand-typed `-ngl 99`. A push to `main`
    restarts llama-swap, so it waits for the GPU runs.
-6. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
+5. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
    not served (a tuning round); `ctx-ceiling.sh` has not run since the cut. No number from the
    cut v1.1.1 runs is quoted
    (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
