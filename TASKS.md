@@ -7,68 +7,21 @@ moves to the file that owns it.
 
 ### Next (ordered, 2026-12-09)
 
-1. **Deploy the restored fence, then close gate B1.** Gate B1 measured the slice's `IPAddressDeny` to
-   be decoration: this unprivileged LXC loads no BPF program at all (`bpftool feature probe`: every
-   type `NOT available`), so runs were unfenced, and no Proxmox setting fixes it short of
-   `unprivileged: 0`, which the repository forbids. The replacement is written: `pi-fence.service`
-   holds an `OUTPUT` chain `PI-RUNNER-OUT` reached by `-m owner --uid-owner pi-runner`, two accepts
-   (loopback, `192.168.18.28:20128/tcp`) above one `REJECT`, plus `PI-RUNNER-OUT6` in `ip6tables`
-   for the `fe80::/64` neighbours the v4 chain would leave reachable; fail-closed by order, and
-   `pi-fence-check` proves it with sockets as the run user — gateway up on 20128 and down on 22, LAN
-   and internet down, loopback up in both families. `pi-run` refuses to start while that check
-   fails, and `deploy-pi-agent.yml` verifies `pi-fence` is active and the check passes **before** it
-   trusts the switch. Written and proven on the host by hand on 2026-12-09: from `pi-runner`,
-   `.28:20128` connected and `.28:22`/`.11:8080`/`1.1.1.1:53` blocked, `127.0.0.1:22` and `::1:22`
-   open, while the login user still reached the LAN; flushing the chain made the check fail with the
-   right message, and deleting the `PI-RUNNER-OUT6` jump made the unit's `-C` assert fail.
-   **What is owed is the dispatch**: until it lands, the chains live only in the kernel and a reboot
-   drops them. Consoles `~/gate-b1-fence-cov-*.log`, `~/gate-b1-bpf3-*.log` on the dev host.
-   The same unit also fences the two uids that parse untrusted input: `coreapi` to
-   `192.168.18.11:8080` (llama-swap, its occupancy gate) and `pi-land` to `192.168.18.31:3000`
-   (Forgejo, its pushes), each probed as its own uid; `coreapi.service` requires `pi-fence`, so a
-   failed fence keeps the API down instead of serving a blind gate. Measured: `coreapi` reached
-   llama-swap only and stayed `/readyz` 200; `pi-land` reached Forgejo only.
-   **The first dispatch (2026-12-09 17:08 UTC) failed at status 127 and stopped the switch**: the
-   unit called `setpriv … --reset-env pi-fence-check` by name, and `--reset-env` empties `PATH`
-   before `execvp`, so the binary was not found. Two fixes, both now in the tree: the check is called
-   by store path, and the extras script's last test ended in a failing `&&` that made a *correct*
-   fence exit 1 — it now ends with `if … then fail`, plus its own success line. The unit also ordered
-   `After=sshd.service`, which does not exist here (sshd is socket-activated); it orders after
-   `sshd.socket`. Proven by running the rendered `ExecStart` script as root: three fences, three
-   probes, `rc=0`. **Re-dispatch owed**; until then the host is half-switched — `/run/current-system`
-   already points at the new generation while `/etc` still carries the old `coreapi.service`, and a
-   reboot before the dispatch boots a failing `pi-fence` and leaves runs unfenced.
-   **Two dispatches (17:08 and 17:22 UTC) built the same stale generation `g48a22hx…`**: the Forgejo
-   mirror has not synced past `1d5601f`, so neither `3a0430e` (the two extra uids) nor `b6a49ba` (this
-   fix) was in the tree the runner checked out. Nothing was lost — host unchanged, chains in place,
-   `coreapi` 200, runs still fenced. **Force the mirror sync first**
-   (`POST /api/v1/repos/<owner>/<repo>/mirror-sync`, or Settings → Mirror Settings → Synchronize
-   now), confirm the checkout is at `b6a49ba`, then dispatch.
-   **The third dispatch landed** (`jbccaq…`, 17:33 UTC) once the mirror caught up: both fixes are
-   live, the unit installed all three fences, and `coreapi` was stopped for the switch as designed.
-   The switch still exited 4 — `fence: NOT in place (192.168.18.28:20128 is unreachable)` — a single
-   failed connect inside the 3 s window, not reproduced afterwards (the same binary answers rc 0 as
-   `pi-runner`). Because `coreapi` requires the unit it stayed down; both were started by hand at
-   17:59 and `/readyz` is 200. The probe now retries three times before failing; **that retry is in
-   the tree and not yet deployed**, so one more dispatch is owed, and it should exit 0.
+1. **Gate A2 rungs 2–3, and record B3.** B3 is met by the 2026-12-08 CORE (96 rows through `pi-run`, 15 `OK`, `exit 0`) and B2's reachability follows from it — write both down as gates instead of leaving them to inference, and run the two A2 rungs that still are (a real `pi-run task`, and the `systemd-run`/`systemctl`/`journalctl` state-cancel-log rung). Gate B1 is closed: the fence is deployed (generation `i3wh7s7n…`, 2026-12-09 18:05 UTC), `pi-fence` active with three chains, `pi-runner` to the gateway on 20128 alone, `coreapi` to llama-swap alone (and it requires the unit), `pi-land` to Forgejo alone; console logs and evidence in `MEMORY.md` and `../PLAN.md`.
 2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate
    nothing.
-3. **Verify the `nixos-pi-agent` deploy — it already landed.** The generation is from
-   2026-12-08 19:24 and the deployed `coreapi` carries `/upstream/` and the task stage; the host
-   rebooted 2026-12-09 13:07. Acceptance owed, **no new dispatch**: a manual `sudo pi-run … -t
+3. **Verify the `nixos-pi-agent` deploy — it already landed.** The generation is `i3wh7s7n…` (2026-12-09 18:05 UTC) and the deployed `coreapi` carries `/upstream/` and the task stage. Acceptance owed, **no new dispatch**: a manual `sudo pi-run … -t
    t07 -k 1` and a `POST /runs` leave `runs/<slug>/run.json` with the same keys; loop-police
    fires; two `POST /runs` with a model resident answer 202 and 202.
-4. **Run gate A2 rungs 2–3 and record B3.** B3 is met by the 2026-12-08 CORE (96 rows through
-   `pi-run`, 15 `OK`) and B2's reachability follows from it; write them down instead of leaving
-   them unmeasured, and run the two A2 rungs that still are.
-5. **Verify the bench fixes on `.11`.** `result.json` and the dead-arm report are proven live;
+
+4. **Verify the bench fixes on `.11`.** `result.json` and the dead-arm report are proven live;
    only `q()` printing a failing probe's stderr is owed, and it needs a probe that fails.
-6. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
+5. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
    spec combination, model file) and drop the three hand-typed `-ngl 99`. A push to `main`
    restarts llama-swap, so it waits for the GPU runs.
-7. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
+6. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
    not served (a tuning round); `ctx-ceiling.sh` has not run since the cut. No number from the
    cut v1.1.1 runs is quoted
    (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
@@ -173,12 +126,7 @@ finds that this container does not let systemd attach the filter.
 order.** Gate A, the pi-seed flock fix, the harness pin, `pi-cage`, `coreapi` and the first real
 run are done. The host is no longer `system-19-link`; its row is `MEMORY.md`. Remaining:
 
-1. **Gate B1** — answered 2026-12-09: the slice filter was inert, and the fence is netfilter keyed on
-   the uid again (`pi-fence.service`), written and proven on the host by hand; the dispatch is owed
-   (item 1 at the top). The four wrapper probes held: the cgroup reads
-   `0::/pi.slice/pi-runner.slice/<unit>`, `--wait` returns the inner exit code (7), the property read
-   `any` plus the two allowances while enforcing nothing, and `flock -n 9` with fd 9 closed prints
-   `Bad file descriptor` and exits **65**, not 2 as `../PLAN.md` claimed.
+1. **Gate B1 — met and deployed (2026-12-09 18:05 UTC).** The slice filter was inert and the fence is netfilter keyed on the uid: `pi-fence` owns `PI-RUNNER-OUT`/`-OUT6` for `pi-runner`, `PI-FENCE-coreapi` and `PI-FENCE-pi-land`, each probed as its own uid; `pi-run` refuses without it. The four wrapper probes held: the cgroup reads `0::/pi.slice/pi-runner.slice/<unit>`, `--wait` returns the inner exit code (7), `flock -n 9` with fd 9 closed prints `Bad file descriptor` and exits **65**, not 2 as `../PLAN.md` claimed.
 2. **The n8n side** — credential and workflows (user-owned) and the two runner defects above.
    8098 stays n8n-only by decision.
 3. **The deploy's acceptance** — landed 2026-12-08 19:24; the `task` stage and the occupancy fix
