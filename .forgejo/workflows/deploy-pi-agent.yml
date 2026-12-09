@@ -130,12 +130,20 @@ jobs:
           fi
           echo "pi-seed: active"
 
-          deny=$(systemctl show pi-runner.slice -p IPAddressDeny --value)
-          allow=$(systemctl show pi-runner.slice -p IPAddressAllow --value)
-          # systemd may report `any` or its normalized form `::/0 0.0.0.0/0`; both deny everything.
-          if [ "$deny" != "any" ] && ! { echo "$deny" | grep -q '0\.0\.0\.0/0' && echo "$deny" | grep -q '::/0'; }; then
-            echo "pi-runner.slice has IPAddressDeny='$deny': a run would reach the LAN unfenced."
+          # The fence is a chain keyed on the run uid, and the only honest check is a socket: the
+          # chain's own spelling once read as absent (`--reject-with` is appended by iptables), and
+          # gate B1 measured the slice property this replaced to be inert on this LXC. Run as
+          # `pi-runner`, because root's reachability says nothing about the owner match.
+          fence=$(systemctl is-active pi-fence || true)
+          if [ "$fence" != "active" ]; then
+            echo "pi-fence is '$fence': a run would reach the whole LAN."
+            systemctl status pi-fence --no-pager --lines=20 || true
             exit 1
           fi
-          echo "pi-runner.slice: deny=$deny allow=$allow"
+          echo "pi-fence: active"
+
+          if ! sudo -n -u pi-runner pi-fence-check; then
+            echo "::error::pi-fence-check as pi-runner failed: the uid is not fenced to the gateway."
+            exit 1
+          fi
           REMOTE

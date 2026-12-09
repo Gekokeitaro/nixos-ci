@@ -125,12 +125,14 @@
   <li><strong>A coding-agent session host.</strong> <code>pi</code> runs here with
   <code>llama-swap</code>'s models behind it, through OmniRoute. n8n can SSH in and start sessions.</li>
   <li><strong>The closed run host.</strong> The evaluation battery (<code>ai-tests</code>) runs here as
-  <code>pi-runner</code>, over a copy of <code>battery/</code> seeded from a pinned revision, in a
-  network slice that reaches OmniRoute and loopback only.</li>
+  <code>pi-runner</code>, over a copy of <code>battery/</code> seeded from a pinned revision, fenced
+  by a netfilter chain keyed on that uid to OmniRoute and loopback alone
+  (<code>pi-fence.service</code>).</li>
 </ul>
 
 <p>Nothing of its own listens. <code>sshd</code> answers on 22 — that is how n8n and the dev host get
-in. Outbound, the login user reaches the LAN and a run does not, while it is inside the slice (§6).</p>
+in. Outbound, everything reaches the LAN as usual except the run user, which the fence holds to the
+gateway (§6).</p>
 
 <div class="note">
   <p><strong>Two users, one binary.</strong> The login user <code>nixos-pi-agent</code> and the system
@@ -184,9 +186,18 @@ in. Outbound, the login user reaches the LAN and a run does not, while it is ins
       rule. Token at <code>/var/lib/coreapi/token</code> (0400, written by hand).</td>
     </tr>
     <tr>
+      <td><code>pi-fence.service</code></td>
+      <td>The fence: an <code>OUTPUT</code> chain <code>PI-RUNNER-OUT</code> reached by
+      <code>-m owner --uid-owner pi-runner</code>, two accepts (loopback, gateway:20128) above one
+      <code>REJECT</code>. Fail-closed by order: the reject exists before anything jumps to it.
+      <code>pi-fence-check</code> proves it with a socket as the run user.
+      <em>This replaced the slice's <code>IPAddressDeny</code>, which gate B1 measured inert on this
+      LXC (2026-12-09): no BPF program can be loaded here at all.</em></td>
+    </tr>
+    <tr>
       <td><code>pi-runner.slice</code></td>
-      <td>The fence: <code>IPAddressDeny=any</code> with <code>IPAddressAllow=localhost</code> and the
-      gateway. A cgroup filter — no chain to install, no verifier that can disagree.</td>
+      <td>Where a run lives — it groups the run under one cgroup and orders after
+      <code>pi-seed</code> and <code>pi-fence</code>. It is no longer the boundary; the uid is.</td>
     </tr>
     <tr>
       <td><code>/run/pi-agent/run.lock</code></td>
@@ -217,7 +228,7 @@ in. Outbound, the login user reaches the LAN and a run does not, while it is ins
     <tr><td><code>settings.json</code></td><td>written by <code>pi-agent-sync</code></td><td>written by <code>pi-seed</code></td></tr>
     <tr><td>Harness</td><td>—</td><td><code>/var/lib/pi-agent/harness/battery</code>, a copy</td></tr>
     <tr><td>Runs</td><td>—</td><td><code>/var/lib/pi-agent/runs</code></td></tr>
-    <tr><td>Network</td><td>the LAN</td><td>OmniRoute and loopback, once inside the slice</td></tr>
+    <tr><td>Network</td><td>the LAN</td><td>the gateway on 20128 and loopback: the chain matches the uid</td></tr>
   </tbody>
 </table>
 
@@ -291,9 +302,9 @@ sudo -u pi-runner flock -n /run/pi-agent/run.lock true  # is a battery in flight
 
 <h2 id="run">6. A run</h2>
 
-<p>A battery is whatever starts <strong>inside <code>pi-runner.slice</code></strong>, and
-<code>pi-run</code> is the only supported way to start one. It re-execs itself into the slice, takes
-the lock, writes the meta and then runs the battery:</p>
+<p>Everything <code>pi-runner</code> runs is fenced, wherever it runs; <code>pi-run</code> is the only
+supported way to start a battery because it takes the lock, writes the record and re-execs into
+<code>pi-runner.slice</code> — and it refuses to start while <code>pi-fence-check</code> fails:</p>
 
 <pre><code>sudo pi-run --model "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL" -t t07 -k 1
 #   → /var/lib/pi-agent/meta/&lt;stamp&gt;/meta.json
@@ -305,25 +316,29 @@ the lock, writes the meta and then runs the battery:</p>
 <code>run.sh</code> unchanged. The meta sits apart from the rows until the run id lands with the
 harness pin — naming a run's folder needs a harness that can be told where to write.</p>
 
-<p>What the slice gives, and what it does not:</p>
+<p>What the fence covers, and what it does not. It is a netfilter chain keyed on the uid
+(<code>pi-fence.service</code>), because this LXC can load no BPF program at all — gate B1 measured
+that on 2026-12-09, when the slice's <code>IPAddressDeny</code> was found to enforce nothing.</p>
 
 <table>
   <thead><tr><th>Covers</th><th>Does not cover</th></tr></thead>
   <tbody>
     <tr>
-      <td>Every process below the slice, <code>bwrap</code> included: the kernel applies the filter to
-      the cgroup.</td>
-      <td><strong>The uid.</strong> <code>sudo -u pi-runner</code> outside the slice reaches the whole
-      LAN.</td>
+      <td>The whole uid: every process of <code>pi-runner</code>, <code>bwrap</code> children
+      included, and a <code>sudo -u pi-runner</code> started outside the slice.</td>
+      <td><strong>Root.</strong> The chain matches a uid, so anything running as another user — the
+      login user, <code>pi-land</code>, <code>coreapi</code> — is unfenced.</td>
     </tr>
     <tr>
-      <td>Addresses: OmniRoute and loopback.</td>
-      <td><strong>Ports.</strong> The gateway is reachable on every port, not just 20128.</td>
+      <td>Address and port: the gateway on <code>20128/tcp</code> and loopback.</td>
+      <td><strong>Names.</strong> It matches addresses, so a run must use the IP, not a hostname
+      that resolves to something else.</td>
     </tr>
     <tr>
-      <td>Nothing to install: one unit property.</td>
-      <td><strong>Existence.</strong> If this container refuses the BPF program, the unit fails with
-      <code>Failed to set up cgroup network filters</code> — a run with no fence at all.</td>
+      <td>The order is the guarantee: reject before the jump, so a half-install closes the uid.</td>
+      <td><strong>Persistence.</strong> Rules live in the kernel, so a reboot drops them until
+      <code>pi-fence</code> runs again — and <code>pi-fence-check</code> is what a run asks
+      before it starts.</td>
     </tr>
   </tbody>
 </table>
@@ -374,8 +389,8 @@ a branch: the revision is what a run's <code>meta.json</code> quotes.</p>
 
 <h3>Change the endpoint</h3>
 <p>OmniRoute's address lives in <code>config/models.json</code> and in
-<code>piRunner.gateway</code> — the slice allows that one address. Move it in both or the fence blocks
-the catalog.</p>
+<code>piRunner.gateway</code> — the fence allows that one address on 20128. Move it in both or the
+chain blocks the catalog.</p>
 
 <h2 id="limits">8. Limits and traps</h2>
 
@@ -388,10 +403,10 @@ the catalog.</p>
   battery file <code>100644</code> and the store serves them <code>0444</code>, so the seed runs
   <code>chmod +x</code> on <code>battery/bin/*</code>; <code>pi-run</code> then checks <code>-f</code>
   on the files <code>run.sh</code> sources and <code>-x</code> on <code>pi-guard</code> alone.</li>
-  <li><strong>The slice is a boundary only if the run starts in it.</strong> A
-  <code>systemd-run</code> without <code>--slice=pi-runner</code>, or a unit without
-  <code>Slice=</code>, runs unfenced and nothing warns — which is why <code>pi-run</code> reads its
-  own cgroup instead of trusting the caller.</li>
+  <li><strong>The uid is the boundary, and the slice is where a run lives.</strong> A
+  <code>systemd-run</code> without <code>--slice=pi-runner</code> is still fenced, because the chain
+  matches the user — but it skips the lock's grouping and the record's owner, which is why
+  <code>pi-run</code> reads its own cgroup instead of trusting the caller.</li>
   <li><strong>Manual deployment.</strong> The automatic workflow covers
   <code>nixos-llamaswap-rocm</code> only; this host is applied by hand.</li>
 </ul>
@@ -431,9 +446,10 @@ the catalog.</p>
       <td>Both are the caller's bug. The lock is not the slice's job.</td>
     </tr>
     <tr>
-      <td><code>Failed to set up cgroup network filters</code></td>
-      <td>This container does not let systemd attach a BPF program: the run has no fence.</td>
-      <td>Stop. That is gate B1, not a configuration detail.</td>
+      <td><code>pi-fence-check</code> says “NOT in place”</td>
+      <td>The chain, the jump or an accept is missing: <code>systemctl status pi-fence</code> names
+      the install, and <code>systemctl restart pi-fence</code> rebuilds it.</td>
+      <td>Stop. A run started now reaches the whole LAN.</td>
     </tr>
   </tbody>
 </table>
@@ -449,8 +465,8 @@ the catalog.</p>
     <td>The wrapped binary, the login user's directories and settings, the secret,
     <code>pi-catalog</code>.</td></tr>
     <tr><td><code>modules/pi-runner/</code></td>
-    <td>The <code>pi-runner</code> account, its directories, <code>pi-seed</code>, and the slice's
-    network policy.</td></tr>
+    <td>The <code>pi-runner</code> account, its directories, <code>pi-seed</code>, the
+    <code>pi-fence</code> chain and <code>pi-fence-check</code>.</td></tr>
     <tr><td><code>modules/catalog/</code></td>
     <td><code>pi-render-catalog</code>: the one script both services call, with its five checks.</td></tr>
     <tr><td><code>config/models.json</code>, <code>config/settings.json</code></td>

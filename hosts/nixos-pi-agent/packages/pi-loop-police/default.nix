@@ -1,5 +1,5 @@
 # pi-loop-police: the loop detector the harness already classifies (`loops.js`'s
-# `blocked` state). The run user cannot install it from npm — the slice allows the
+# `blocked` state). The run user cannot install it from npm — the fence allows the
 # gateway and nothing else — so the npm tarball is unpacked into the store and the
 # module copies it into each user's `~/.pi/agent/extensions/`, which pi discovers.
 #

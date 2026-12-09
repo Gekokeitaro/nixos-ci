@@ -1,14 +1,14 @@
 # The closed run host's contract: who a run is, where its writes go, what it may reach, and the one
 # command that starts one.
 #
-# `pi-run` is the only supported entry point, because the fence is a property of the slice a run
-# starts in and not of the uid that owns it: a `sudo -u pi-runner bash run.sh` outside the slice
-# reaches the whole LAN. The script therefore has two roles in one file — launcher when it is outside
-# the slice, the run itself when it is inside — so the privileged part is one line in one place
-# instead of a second binary somebody has to remember to use.
+# `pi-run` is the only supported entry point: it takes the lock, seeds the run's record and re-execs
+# itself inside `pi-runner.slice`, so the privileged part is one line in one place instead of a second
+# binary somebody has to remember to use. The fence itself is `pi-fence.service`, which matches the
+# uid in netfilter — not a cgroup filter, which this unprivileged LXC cannot enforce (gate B1,
+# 2026-12-09) — so a `sudo -u pi-runner` command is fenced too, slice or no slice.
 #
 # What it does not do is decide how a run is *transported*: gate A2 of session 10 picks that (SSH,
-# an HTTP surface), and `pi-run` is what any of those call. `piapi` is still unwritten.
+# an HTTP surface), and `pi-run` is what any of those call.
 {
   config,
   lib,
@@ -24,6 +24,49 @@
   # `pi-runner`'s own `~/.pi/agent`. The run user is not the login user, and without these two
   # files `pi` starts with no provider and no model: a battery would die before it opens a socket.
   agentDir = "${root}/.pi/agent";
+
+  # The fence's own constants. The address is `piRunner.gateway` (host data, from `INFRA.md`); the
+  # port is the gateway's. The chain name is a constant because the installer, the checker and
+  # anything a person greps must agree on it.
+  gatewayPort = "20128";
+  chain = "PI-RUNNER-OUT";
+
+  # The fence, checked the only way a fence can be checked: by opening a socket as the run user and
+  # reading the answer. Nothing here greps `iptables -S` — a correct fence once read as missing
+  # because iptables appends `--reject-with` to what it prints, and the trap that trusted that
+  # reading closed the chain and stopped a deploy at status 4.
+  #
+  # Two directions, both needed: the gateway must answer or a run cannot start, and the denied
+  # destinations must not, or the uid is not fenced. `192.168.18.11:8080` is llama-swap on the LAN;
+  # `1.1.1.1:53` is the internet. A destination that happens to be down passes its check, which is
+  # why there are two.
+  fenceCheck = pkgs.writeShellApplication {
+    name = "pi-fence-check";
+    runtimeInputs = [pkgs.bash pkgs.coreutils];
+    text = ''
+      gateway=${cfg.gateway}
+      port=${gatewayPort}
+      denied=(192.168.18.11:8080 1.1.1.1:53)
+
+      fail() {
+        echo "fence: NOT in place ($1)" >&2
+        exit 1
+      }
+      # A refused connection answers at once; a dropped one waits out the timeout, which is why the
+      # chain rejects instead of dropping: a closed door must read as closed, not as a slow model.
+      # Absolute paths on purpose: the unit runs this with `setpriv --reset-env`, and a probe that
+      # cannot find `timeout` reports "the gateway is unreachable" — a false failure that has now
+      # hidden the truth twice (a transient unit's PATH, and this very check).
+      probe() { ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
+
+      probe "$gateway" "$port" ||
+        fail "$gateway:$port is unreachable: a run could not reach its model"
+      for d in "''${denied[@]}"; do
+        probe "''${d%:*}" "''${d##*:}" && fail "$d answers: this uid is not fenced"
+      done
+      echo "fence: pi-runner -> $gateway:$port, everything else refused"
+    '';
+  };
 
   # What a run may have on its PATH, named here and never inherited: a unit gets systemd's
   # `defaultPath` (coreutils, findutils, grep, sed, systemd), which has no `pi`, no `node`, no
@@ -49,6 +92,7 @@
       # package, so the same two binaries are named here instead of assumed.
       ripgrep
       fd
+      fenceCheck # the run refuses to start without a working fence
     ]
   );
 
@@ -81,7 +125,8 @@
         "  task runs one phase of one factory task instead of a battery: same slice, same" \
         "  lock, same cage; done is the phase's handoff file on disk when pi exits 0." \
         "" \
-        "  The run has to happen inside pi-runner.slice: the fence is the slice, not the uid."
+        "  The run happens inside pi-runner.slice and refuses to start while pi-fence-check fails:" \
+        "  the fence is a netfilter chain keyed on the run uid, not on the slice."
     }
 
     # Read by both roles: the launcher turns it into the unit's hard limit, the run strips it before
@@ -156,16 +201,21 @@
 
     # ---- the run itself -----------------------------------------------------
     in_slice ||
-      die "refusing to run outside pi-runner.slice: that run would reach the whole LAN"
+      die "refusing to run outside pi-runner.slice: the lock, the run's record and its unit live there"
     [ "$(id -un)" = pi-runner ] || die "expected to run as pi-runner, got $(id -un)"
 
     # Explicit, not inherited: see runPath above.
     export PATH=${runPath}
     export HOME=$root
     # The login user's `pi` is a wrapper that sets these two; the run gets the raw package, so they
-    # are set here. Telemetry would reach for an address the slice denies, and a version check that
+    # are set here. Telemetry would reach for an address the fence refuses, and a version check that
     # cannot connect is a delay before the first token, which reads as a slow model.
     export PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1
+
+    # The fence before anything else opens a socket: a run without it is a run with the whole LAN in
+    # reach, and nothing downstream would notice. The check opens a socket as this uid, so it cannot
+    # pass on a rule that only exists on paper (`systemctl status pi-fence` when it fails).
+    pi-fence-check || die "the network fence is not in place: sudo systemctl restart pi-fence"
 
     # How to stop this run from its record. The launcher names the transient unit and hands it down,
     # because the cgroup path escapes what a unit name carries and a name derived from it would be
@@ -259,8 +309,8 @@
       # The task dir is the run folder: work/ is what the phase authors (pi-land applies it
       # onto the clone), handoff/ its document, sessions/ and tmp/ the cage's writable dirs,
       # and clone/ the read-only repository the phase reads. The clone itself is prepped
-      # outside the slice — the fence reaches only OmniRoute, so nothing in here can fetch
-      # it — and its absence is a refusal that names the missing step.
+      # outside the slice — pi-land is the privileged actor, not a run — and its absence is a
+      # refusal that names the missing step.
       task_dir=$root/work/$task
       [ -d "$task_dir" ] ||
         die "no task dir $task_dir: nothing prepped task '$task' yet"
@@ -735,8 +785,9 @@ in {
     };
 
     # Files copied into the run user's ~/.pi/agent/extensions/, the directory `pi`
-    # discovers on its own. A copy rather than `-e`: the slice cannot reach npm, and
-    # the cage sees the seeded agent dir, so no flag has to reach run.sh.
+    # discovers on its own. A copy rather than `-e`: npm from a run is a dependency on the
+    # network the sandbox is meant to deny, and the cage sees the seeded agent dir, so no
+    # flag has to reach run.sh.
     extensions = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [];
@@ -746,7 +797,7 @@ in {
     # Host data, not module data: `INFRA.md` owns the addresses, so the module is told this one.
     gateway = lib.mkOption {
       type = lib.types.str;
-      description = "The one address a run may reach, as `IPAddressAllow` takes it.";
+      description = "The one address a run may reach, and the only one the fence allows.";
     };
   };
 
@@ -763,10 +814,12 @@ in {
 
     # Installed for root: `pi-run` is run with `sudo`, and the launcher half re-execs inside the
     # slice from there. Never setuid — the privilege stays in the `systemd-run` line. `pi-cage`
-    # sits beside it for the same reason: gate B1 probes it as `sudo -u pi-runner pi-cage …`.
+    # sits beside it for the same reason: gate B1 probes it as `sudo -u pi-runner pi-cage …`, and
+    # `pi-fence-check` for `sudo -u pi-runner pi-fence-check`.
     environment.systemPackages = [
       piRun
       piCage
+      fenceCheck
     ];
 
     systemd.tmpfiles.rules = [
@@ -870,33 +923,63 @@ in {
       '';
     };
 
-    # The network half of the sandbox, as a property of a slice. `IPAddressDeny` is a cgroup filter
-    # the kernel applies to every process below that cgroup, `bwrap` included: nothing to install, no
-    # chain to order, no verifier that can disagree. systemd documents this exact pattern — deny on a
-    # higher slice, allow per service — so the fence is one unit and invents nothing: a run is
-    # whatever starts with `Slice=pi-runner`, and `pi-run` is the only command that starts one. The
-    # iptables chain this replaces cost three bugs in two reviews and a half-applied deploy
-    # (`../../AGENTS.md`).
+    # The fence, as netfilter rather than a slice property: this unprivileged LXC can load no BPF
+    # program at all (gate B1, 2026-12-09: `bpftool feature probe` — `cgroup_skb` NOT available), so
+    # `IPAddressDeny` on the slice was decoration. These rules live in the container's own network
+    # namespace, which it owns, so they need no privilege it lacks — and they key on the uid, so they
+    # cover `bwrap` children and a `sudo -u pi-runner` started outside the slice alike.
+    #
+    # Fail closed by order, not by a trap: the chain holds its single reject before anything jumps to
+    # it, so a failure half way leaves the uid closed rather than open. The jump goes in before the
+    # accepts for the same reason — a dead install then leaves a closed door, and `pi-fence-check`
+    # turns that into a failed unit with a name in it instead of a silent one.
+    #
+    # It is a service of its own and not `networking.firewall.extraCommands` because these are OUTPUT
+    # rules, and tying them to `firewall.enable` would switch the sandbox off with the input policy.
+    systemd.services.pi-fence = {
+      description = "Fence the pi-runner uid to ${cfg.gateway}:${gatewayPort}";
+      wantedBy = ["multi-user.target"];
+      after = ["network.target"];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      path = [pkgs.iptables pkgs.util-linux fenceCheck];
+      script = ''
+        set -eu
+        chain=${chain}
+
+        iptables -w 5 -N "$chain" 2>/dev/null || iptables -w 5 -F "$chain"
+        iptables -w 5 -A "$chain" -j REJECT --reject-with icmp-port-unreachable
+
+        iptables -w 5 -C OUTPUT -m owner --uid-owner pi-runner -j "$chain" 2>/dev/null ||
+          iptables -w 5 -A OUTPUT -m owner --uid-owner pi-runner -j "$chain"
+
+        # Inserted above the reject; the order between the two accepts does not matter. Loopback stays
+        # open because `pi` and node open local sockets even when every model id is an address.
+        iptables -w 5 -C "$chain" -o lo -j ACCEPT 2>/dev/null ||
+          iptables -w 5 -I "$chain" 1 -o lo -j ACCEPT
+        iptables -w 5 -C "$chain" -d ${cfg.gateway}/32 -p tcp --dport ${gatewayPort} -j ACCEPT 2>/dev/null ||
+          iptables -w 5 -I "$chain" 1 -d ${cfg.gateway}/32 -p tcp --dport ${gatewayPort} -j ACCEPT
+
+        # As the run user: the owner match is what is being tested, and root's own reachability is
+        # not evidence about it.
+        setpriv --reuid=pi-runner --regid=pi-runner --clear-groups --reset-env pi-fence-check
+      '';
+    };
+
     systemd.slices."pi-runner" = {
-      description = "Where a battery runs, closed to everything but ${cfg.gateway}";
+      description = "Where a battery runs, after the fence and the seed";
       # `wants`, not `requires`: `Requires=` propagates the stop, so restarting the seed — which every
       # harness-pin change does — would stop the slice and take a run in flight with it, and an eight
       # hour battery is not worth losing to a dependency that was meant to protect it. Ordering stays,
-      # so the first boot still finds both trees in place.
-      wants = ["pi-seed.service"];
-      after = ["pi-seed.service"];
-      # What replaces the missing guarantee is the unit that starts a run, not this one: `pi-run`
-      # checks the seeded tree before it starts anything (`-f` on the files the battery sources and
-      # `-x` on `bin/pi-guard`) and refuses the run instead of the slice silently accepting one
-      # without a harness. A failed seed is still visible elsewhere — `systemctl is-failed pi-seed`,
-      # which gate B1 reads.
-      sliceConfig = {
-        IPAddressDeny = "any";
-        # `localhost` is the symbolic name for 127.0.0.0/8 and ::1/128. Loopback stays open because
-        # `pi` and node open local sockets even when every model id is an address, and a closed
-        # loopback fails in ways that read as a model fault.
-        IPAddressAllow = ["localhost" cfg.gateway];
-      };
+      # so the first boot still finds both trees in place and the fence installed.
+      wants = ["pi-seed.service" "pi-fence.service"];
+      after = ["pi-seed.service" "pi-fence.service"];
+      # No `IPAddressDeny` here. It was the fence until 2026-12-09, when gate B1 measured it inert on
+      # this LXC (no cgroup BPF at all), and a boundary that reads as configured while enforcing
+      # nothing is worse than none. The slice remains because `pi-run` is the only way in and it
+      # identifies its own cgroup; the fence is `pi-fence.service`, keyed on the uid.
     };
   };
 }

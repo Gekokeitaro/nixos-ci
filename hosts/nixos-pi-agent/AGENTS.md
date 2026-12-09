@@ -9,8 +9,11 @@ inference to an OpenAI-compatible endpoint served by `nixos-omniroute`. The
 `nixos-n8n` key is authorized, so n8n can SSH in and launch sessions.
 
 It is also the closed run host: the evaluation battery runs here as `pi-runner`,
-over a copy of `ai-tests/battery` seeded from a pinned revision, with its network
-fenced to OmniRoute by uid (`modules/pi-runner/`). Address: [INFRA.md](../../INFRA.md).
+over a copy of `ai-tests/battery` seeded from a pinned revision, fenced by a
+netfilter chain keyed on that uid — to OmniRoute alone (`modules/pi-runner/`).
+The slice is where a run lives, not what fences it: gate B1 measured the cgroup
+filter it used to carry to be inert on this LXC (2026-12-09).
+Address: [INFRA.md](../../INFRA.md).
 
 ## Services & ports
 
@@ -22,9 +25,11 @@ token is `/var/lib/coreapi/token` (0400, written by hand) loaded with
 `LoadCredential`. Port ownership: [INFRA.md](../../INFRA.md).
 
 The agent connects outbound to OmniRoute at the endpoint listed in
-[INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid may reach
-that one address and loopback, nothing else; the
-policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the input firewall.
+[INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid reaches
+that one address on 20128 and loopback, nothing else: `pi-fence.service` holds an
+`OUTPUT` chain keyed on `-m owner --uid-owner pi-runner`, and `pi-fence-check`
+proves it with a socket. A cgroup filter (`IPAddressDeny`) does not work here —
+this unprivileged LXC can load no BPF program (gate B1, 2026-12-09).
 
 ## Dependencies
 
@@ -52,7 +57,7 @@ policy is `IPAddressDeny`/`IPAddressAllow` on the `pi-runner` slice, not the inp
   `$HOME/.pi/agent` is overlaid onto a tmpfs. Gate B1 probes it as
   `sudo -u pi-runner pi-cage pi --version`; `PI_CAGE_ROOT` moves the whole cage.
 - `pi-loop-police` — the loop detector `loops.js` classifies as `blocked`. The run user
-  cannot reach npm through the slice, so `packages/pi-loop-police` unpacks the npm
+  cannot reach npm through the fence, so `packages/pi-loop-police` unpacks the npm
   tarball into the store (no dependencies, no build) and `piRunner.extensions` /
   `piCodingAgent.extensions` copy it into each user's `~/.pi/agent/extensions/`,
   the directory `pi` discovers on start. No `-e` flag and no npm install.
@@ -196,31 +201,35 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   root, it refuses; inside the slice as anything but `pi-runner`, it refuses. The lock at
   `/run/pi-agent/run.lock` is its too: `run.sh` only takes an `flock` on fd 9 if the caller opened
   it, so two runs in parallel are the caller's bug, not the slice's.
-- **The network fence is a cgroup filter in the unit that runs the battery**, not a rule in
-  netfilter. `pi-runner.slice` carries `IPAddressDeny=any` with `IPAddressAllow=localhost
-  192.168.18.28`, which is the pattern systemd documents (deny on a higher slice, allow where it
-  belongs); the kernel applies it to every process below the slice, `bwrap` included, and there is
-  nothing to install and no verifier to run. Until 2026-12-06 this was an `iptables` chain plus a
-  `pi-fence-check` verifier plus an `ERR` trap, and that cost three bugs — two found in review, one
-  that failed a deploy — to enforce what one unit property states. The slice also pulls
-  `pi-seed.service` (`Requires=` and `After=`), so nothing lands in it before the harness and the
-  catalog exist.
-- **What the filter does not cover, and gate B1 measures.** It covers the unit, not the
-  uid: a `sudo -u pi-runner` command started outside the slice reaches the whole LAN.
-  It matches addresses, not ports: the gateway is reachable on every port, where the
-  chain allowed `tcp/20128` alone. And it exists only if this container lets systemd
-  attach a BPF program — a unit that fails with `Failed to set up cgroup network filters`
-  has no fence at all. The probe is in `../../PLAN.md` (gate B1).
-- The slice is a boundary only if the run is started inside it: a `systemd-run` without
-  `--slice=pi-runner`, or a unit with no `Slice=`, runs unfenced and nothing warns. `pi-run` is
-  therefore the only supported way in, and it checks its own cgroup instead of trusting the caller —
-  in either spelling cgroupfs may choose, since systemd escapes the hyphen of a slice name as
-  `\x2d` on some versions.
+- **The network fence is a netfilter chain keyed on the run uid**, and it is the only fence: the
+  slice property that preceded it (`IPAddressDeny`/`IPAddressAllow`) was measured inert on
+  2026-12-09 by gate B1 — this unprivileged LXC can load no BPF program at all (`bpftool feature
+  probe`: `cgroup_skb` NOT available), so it never enforced anything. `pi-fence.service`
+  (`modules/pi-runner/`) owns an `OUTPUT` chain `PI-RUNNER-OUT` reached by
+  `-m owner --uid-owner pi-runner`, holding two accepts (loopback, and
+  `${piRunner.gateway}:20128/tcp`) above a single `REJECT`. Consequences that matter when editing
+  it: it covers every process of that uid, `bwrap` children included, and also a
+  `sudo -u pi-runner` started *outside* the slice, which the slice property never did; it matches
+  the port as well, so the gateway answers on 20128 alone; and it is installed by a unit, so a
+  reboot drops it until the unit runs.
+- **Fail closed by order, and verified by a socket — do not "improve" either.** The chain holds its
+  reject before anything jumps to it, so a half-finished install leaves the uid closed; the jump
+  goes in before the accepts, so a dead install leaves a closed door that `pi-fence-check` turns
+  into a failed unit. `pi-fence-check` opens a connection as the run user and reads the answer:
+  the gateway must answer, `192.168.18.11:8080` and `1.1.1.1:53` must not. A verifier that greps
+  `iptables -S` is what broke the previous fleet once — iptables appends `--reject-with`, the
+  "missing rule" fired the armed trap, the chain closed and a deploy stopped at status 4. `pi-run`
+  runs the same check before it starts anything and refuses without it.
+- The slice is still the run's home, but no longer a boundary: it groups the run so the lock and the
+  record have one owner, and `pi-run` checks its own cgroup (`--slice=pi-runner`, hyphen or `\x2d`)
+  instead of trusting the caller. A `systemd-run` without the slice is fenced by the uid anyway,
+  which is why the slice stopped being load-bearing.
 - `.forgejo/workflows/deploy-pi-agent.yml` deploys this host, and **only by dispatch**: it has no
   `push` trigger, because the switch restarts `pi-seed` and, when this module changes, the slice a
   battery lives in. It refuses while a `pi-run-*` unit is active, and verifies after the switch that
-  `pi-seed` is active and the slice still reads `IPAddressDeny=any`. A key cannot authorise itself,
-  so the first deployment of this host is manual, from the parent repository.
+  `pi-seed` is active, that `pi-fence` is `active`, and that `sudo -n -u pi-runner pi-fence-check`
+  passes. A key cannot authorise itself, so the first deployment of this host is manual, from the
+  parent repository.
 
 ## Modification guide
 
@@ -280,7 +289,8 @@ sudo pi-run task --task sandbox --phase implement --role implementer \
 one phase of one task in the same slice, the same `/run/pi-agent/run.lock` and the same
 cage as a battery — there is no `run.sh` and no verdict line. The task dir is
 `/var/lib/pi-agent/work/<task>/`, laid out once by `sudo pi-land prep -task <id> -repo <url>`
-(`pi-land`'s `prep` verb, outside the slice because the fence reaches only OmniRoute):
+(`pi-land`'s `prep` verb, outside the slice so the run's policy does not reach it and because the
+land step is a privileged actor, not a run):
 `clone/` (the repo on branch `task/<task>`, read-only inside the cage), `work/` (what the phase
 authors; `pi-land` applies it onto the clone), `handoff/` (the phase's document, the fourth
 writable cage dir via `SANDBOX_HANDOFF`), `sessions/`, `tmp/`, and an optional `brief.md` the

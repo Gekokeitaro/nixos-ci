@@ -87,14 +87,15 @@ in {
     ];
   };
 
-  # The run host's own contract: the uid the cage runs as, its directories, the harness copy and
-  # the network fence. `pi-run` and `pi-cage` are in place; `piapi` waits on gate A2's rung.
+  # The run host's own contract: the uid the cage runs as, its directories, the harness copy, the
+  # netfilter fence keyed on that uid, and the launcher. `pi-run` and `pi-cage` are in place; `piapi`
+  # waits on gate A2's rung.
   piRunner = {
     enable = true;
     harnessSource = aiTestsHarness;
     harnessRev = aiTestsRev;
     # The same catalog, and its own settings: a run has no use for the interactive extensions, and
-    # the `packages` list would send `pi` to npm from inside a fence that only allows the gateway.
+    # the `packages` list would send `pi` to npm from a uid the fence holds to the gateway alone.
     # The catalog's key is spliced in by the seed, so a run does not depend on another home either.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.run.json;
