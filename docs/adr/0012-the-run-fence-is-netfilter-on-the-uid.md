@@ -50,6 +50,15 @@ probe — no global address means no destination that answers — so the unit as
 jump with `ip6tables -C`, which matches the rule rather than its printed spelling. The unit orders
 after `sshd.service`, since the loopback control is the host's own 22.
 
+**Amendment 3, 2026-12-09 — replies, or the fence answers nobody.** `-m owner` matches the uid of
+the socket a packet belongs to, so a *response* to a connection the uid accepted also travels the
+chain — and the REJECT killed it. `coreapi`, fenced, accepted the SYN from n8n and never answered:
+the SYN-ACK left with `coreapi`'s uid, hit the chain, and was refused. The symptom was a timeout at
+`.24:8097` from `.22`, with `curl` from the host itself returning 200 because loopback is allowed;
+every earlier acceptance test went over loopback, which is why it looked healthy for hours. Each
+chain now starts with `-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT`, asserted with `-C` in
+the unit, and the allowlist is about who the uid may dial, not about who may dial it.
+
 **Amendment 2, 2026-12-09 — the fence is not only the run's.** The run user is the one that executes
 model-authored code, but two other uids parse untrusted input and were unfenced: `coreapi` (HTTP,
 reachable from n8n with a token) and `pi-land` (issue/PR text, plus the push token). Each now has the

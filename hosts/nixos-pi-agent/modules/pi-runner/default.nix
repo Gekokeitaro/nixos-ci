@@ -114,6 +114,9 @@
 
         iptables -w 5 -N "$chain" 2>/dev/null || iptables -w 5 -F "$chain"
         iptables -w 5 -A "$chain" -j REJECT --reject-with icmp-port-unreachable
+        # Replies to connections this uid accepted, before anything else: `-m owner` matches the
+        # socket's uid, so without this the uid answers nobody (the 2026-12-09 n8n timeout).
+        iptables -w 5 -I "$chain" 1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
         iptables -w 5 -C OUTPUT -m owner --uid-owner "$uid" -j "$chain" 2>/dev/null ||
           iptables -w 5 -A OUTPUT -m owner --uid-owner "$uid" -j "$chain"
         iptables -w 5 -C "$chain" -o lo -j ACCEPT 2>/dev/null ||
@@ -121,10 +124,13 @@
 
         ip6tables -w 5 -N "$chain6" 2>/dev/null || ip6tables -w 5 -F "$chain6"
         ip6tables -w 5 -A "$chain6" -j REJECT --reject-with icmp6-port-unreachable
+        ip6tables -w 5 -I "$chain6" 1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
         ip6tables -w 5 -C OUTPUT -m owner --uid-owner "$uid" -j "$chain6" 2>/dev/null ||
           ip6tables -w 5 -A OUTPUT -m owner --uid-owner "$uid" -j "$chain6"
         ip6tables -w 5 -C "$chain6" -o lo -j ACCEPT 2>/dev/null ||
           ip6tables -w 5 -I "$chain6" 1 -o lo -j ACCEPT
+        iptables -w 5 -C "$chain" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+        ip6tables -w 5 -C "$chain6" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 
         ${lib.concatMapStrings (a: let
             host = lib.head (lib.splitString ":" a);
@@ -1067,6 +1073,14 @@ in {
         iptables -w 5 -N "$chain" 2>/dev/null || iptables -w 5 -F "$chain"
         iptables -w 5 -A "$chain" -j REJECT --reject-with icmp-port-unreachable
 
+        # Replies first, and this is the rule that was missing. `-m owner` matches the uid of the
+        # socket a packet comes from, so a *response* to a connection the uid accepted travels this
+        # chain too: without this line `coreapi` answers nothing from the LAN (measured 2026-12-09,
+        # n8n timing out on `.24:8097` while `curl` from the host itself worked, because loopback was
+        # allowed). `ESTABLISHED,RELATED` keeps the allowlist about *who a uid may dial*, not about
+        # who may dial it.
+        iptables -w 5 -I "$chain" 1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
         iptables -w 5 -C OUTPUT -m owner --uid-owner pi-runner -j "$chain" 2>/dev/null ||
           iptables -w 5 -A OUTPUT -m owner --uid-owner pi-runner -j "$chain"
 
@@ -1082,6 +1096,7 @@ in {
         # chain blocks back in reach, and that is the hole this half closes.
         ip6tables -w 5 -N "$chain6" 2>/dev/null || ip6tables -w 5 -F "$chain6"
         ip6tables -w 5 -A "$chain6" -j REJECT --reject-with icmp6-port-unreachable
+        ip6tables -w 5 -I "$chain6" 1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
         ip6tables -w 5 -C OUTPUT -m owner --uid-owner pi-runner -j "$chain6" 2>/dev/null ||
           ip6tables -w 5 -A OUTPUT -m owner --uid-owner pi-runner -j "$chain6"
         ip6tables -w 5 -C "$chain6" -o lo -j ACCEPT 2>/dev/null ||
@@ -1092,6 +1107,12 @@ in {
         # that made a correct rule read as missing is not in play.
         ip6tables -w 5 -C "$chain6" -j REJECT --reject-with icmp6-port-unreachable
         ip6tables -w 5 -C OUTPUT -m owner --uid-owner pi-runner -j "$chain6"
+
+        # The reply rule is asserted on both families: it is the one whose absence makes a fenced
+        # service answer nobody, and nothing on this host can tell that apart from a healthy fence
+        # over loopback. Cheap, semantic, and it fails the unit instead of the caller.
+        iptables -w 5 -C "$chain" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+        ip6tables -w 5 -C "$chain6" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 
         # As the run user: the owner match is what is being tested, and root's own reachability is
         # not evidence about it. Absolute path, because `--reset-env` empties PATH before exec and

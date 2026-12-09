@@ -214,6 +214,12 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   `sudo -u pi-runner` started *outside* the slice, which the slice property never did; it matches
   the port as well, so the gateway answers on 20128 alone; and it is installed by a unit, so a
   reboot drops it until the unit runs.
+- **Replies are allowed before the allowlist, and that line is the fence's most load-bearing one.**
+  `-m owner` matches the uid of the socket a packet comes from, so a *response* to a connection the
+  uid accepted travels the same chain. Without `-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT`
+  first, a fenced service answers nobody from the LAN — measured 2026-12-09: `coreapi` timed out for
+  n8n at `.24:8097` while `curl` from the host itself returned 200, because loopback is allowed and
+  hid the fault. The unit asserts the rule with `-C` on both families.
 - **Fail closed by order, and verified by a socket — do not "improve" either.** The chain holds its
   reject before anything jumps to it, so a half-finished install leaves the uid closed; the jump
   goes in before the accepts, so a dead install leaves a closed door that `pi-fence-check` turns
