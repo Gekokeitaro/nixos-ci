@@ -57,8 +57,10 @@ What is still missing or open:
   runners through the `n8n-runner-auth-env` oneshot, which rewrites the decrypted yaml secret to
   `/run/n8n-runner-auth.env` in `KEY=value` shape for `environmentFiles` (the image has no
   `_FILE` support). Until the host applies it the runners still have no token. Both OCI images
-  are `:stable` on two different hosts, while n8n requires the runner image to match the main
-  one.
+  were `:stable` on two different hosts while n8n requires the runner image to match the main one:
+  **pinned to one value since 2026-12-09** (`common/n8n-version.nix` → `2.38.7`, which is what both
+  hosts were already running), so a bump is one line instead of two pulls that drift. Both hosts
+  still need their own `nixos-rebuild switch`.
 
 **Gate B1 is measured and failed (2026-12-06, read 2026-12-09): the slice filter never enforced
 anything, and the fence is netfilter again.** The network policy was

@@ -91,8 +91,10 @@ the unused `nixos-runner` (`docker`) runner and Podman removed). The rest
 **n8n and its runners are both `:stable` and match only by luck.** Read on 2026-12-09:
 `docker.io/n8nio/n8n:2.38.7` on `.22` (digest `ed31254f…`) and `docker.io/n8nio/runners:2.38.7` on
 `.23` (digest `8a3d06d4…`) — same version, different images, pulled independently on two hosts. n8n
-refuses a runner whose version differs, and nothing in the repository pins either tag (`TASKS.md`
-item 2), so the next `:stable` rebuild on one host alone breaks the pair.
+refuses a runner whose version differs, and nothing pinned either tag until 2026-12-09, so a
+`:stable` rebuild on one host alone would have broken the pair. **Pinned since 2026-12-09**:
+`common/n8n-version.nix` holds `2.38.7` and both hosts read it, so the two cannot drift; each host
+still needs its own switch for the pin to be live.
 
 **benchapi on `nixos-llamaswap-rocm`** (deployed 2026-12-05 from pin `540f23a`, active): unit `benchapi`, user
 `nixos-llamaswap-rocm` / group `users`, `ExecStart` `benchapi -addr 0.0.0.0:8098 -bin /nix/store/…-llama-bench-runner-scripts/bin`

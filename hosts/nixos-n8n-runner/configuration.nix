@@ -5,6 +5,8 @@
 }: let
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
+  # Shared with the n8n host: n8n rejects a runner whose version differs (common/n8n-version.nix).
+  n8nVersion = (import ../../common/n8n-version.nix).version;
 in {
   imports = [../../common];
 
@@ -58,7 +60,7 @@ in {
   };
 
   virtualisation.oci-containers.containers.n8n-task-runners = {
-    image = "docker.io/n8nio/runners:stable";
+    image = "docker.io/n8nio/runners:${n8nVersion}";
 
     environment = {
       N8N_RUNNERS_TASK_BROKER_URI = "http://192.168.18.22:5679";

@@ -5,6 +5,8 @@
 }: let
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
+  # Shared with the runner host: n8n rejects a runner whose version differs (common/n8n-version.nix).
+  n8nVersion = (import ../../common/n8n-version.nix).version;
 in {
   imports = [
     ../../common
@@ -44,7 +46,7 @@ in {
   environment.systemPackages = basePackages {inherit pkgs;};
 
   virtualisation.oci-containers.containers.n8n = {
-    image = "docker.io/n8nio/n8n:stable";
+    image = "docker.io/n8nio/n8n:${n8nVersion}";
 
     environment = {
       GENERIC_TIMEZONE = "Europe/Madrid";
