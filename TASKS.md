@@ -144,12 +144,12 @@ which package the container runs (`n8n-nodes-forgejo` 0.2.0 has
 `issue_label`/`pull_request_label`), plus the `needs-human`/`approved` label pair on each target
 repo.
 
-One finding of the 2026-12-06 review remains open, not blocking gate A:
+One finding of the 2026-12-06 review is closed: the OmniRoute key was rotated (user, 2026-12-09) and
+needs nothing else.
 
-- **Rotate the OmniRoute key.** `config/models.json` is public with `"apiKey": ""`, and
-  `secrets/pi-agent.yaml` already holds only `pi-api-key` (`2026-12-06T11:26:46Z`). What is left
-  is rotating the OmniRoute key itself, because the old one is in this repository's history and was
-  printed to a terminal while the flip was being built.
+- ~~**Rotate the OmniRoute key.**~~ `config/models.json` is public with `"apiKey": ""`, and
+  `secrets/pi-agent.yaml` holds only `pi-api-key`; the old key is dead, so nothing in the history is
+  live. No further rotation is owed.
 
 **URGENT — DEPLOYED (2026-12-05 09:23 UTC), 13 BASE LOADS GREEN (09:39 UTC), INKLING OWED.**
 The mount is now one directory per publisher and model, plus `_shared/` for the files more than one
