@@ -87,7 +87,12 @@ deliberate inventory for later trials, not garbage, and it is not tracked as a t
 `nixos-ci` runs the `ci` (`host:host`) runner (applied at `system-32-link`, with
 the unused `nixos-runner` (`docker`) runner and Podman removed). The rest
 (`nixos-n8n`, `nixos-n8n-runner`, `nixos-omniroute`, `nixos-postgresql`,
-`nixos-hindsight`, `nixos-calibre-wa`) records no state here.
+`nixos-hindsight`, `nixos-calibre-wa`) records no state here, with one exception worth measuring:
+**n8n and its runners are both `:stable` and match only by luck.** Read on 2026-12-09:
+`docker.io/n8nio/n8n:2.38.7` on `.22` (digest `ed31254f…`) and `docker.io/n8nio/runners:2.38.7` on
+`.23` (digest `8a3d06d4…`) — same version, different images, pulled independently on two hosts. n8n
+refuses a runner whose version differs, and nothing in the repository pins either tag (`TASKS.md`
+item 2), so the next `:stable` rebuild on one host alone breaks the pair.
 
 **benchapi on `nixos-llamaswap-rocm`** (deployed 2026-12-05 from pin `540f23a`, active): unit `benchapi`, user
 `nixos-llamaswap-rocm` / group `users`, `ExecStart` `benchapi -addr 0.0.0.0:8098 -bin /nix/store/…-llama-bench-runner-scripts/bin`
