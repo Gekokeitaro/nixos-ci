@@ -38,6 +38,12 @@ moves to the file that owns it.
    probes, `rc=0`. **Re-dispatch owed**; until then the host is half-switched — `/run/current-system`
    already points at the new generation while `/etc` still carries the old `coreapi.service`, and a
    reboot before the dispatch boots a failing `pi-fence` and leaves runs unfenced.
+   **Two dispatches (17:08 and 17:22 UTC) built the same stale generation `g48a22hx…`**: the Forgejo
+   mirror has not synced past `1d5601f`, so neither `3a0430e` (the two extra uids) nor `b6a49ba` (this
+   fix) was in the tree the runner checked out. Nothing was lost — host unchanged, chains in place,
+   `coreapi` 200, runs still fenced. **Force the mirror sync first**
+   (`POST /api/v1/repos/<owner>/<repo>/mirror-sync`, or Settings → Mirror Settings → Synchronize
+   now), confirm the checkout is at `b6a49ba`, then dispatch.
 2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
    (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
    credential and the workflows. Until the host applies the token, the runners authenticate
