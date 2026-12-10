@@ -566,7 +566,14 @@
       # code that says "pi finished, the document did not".
       run_state=done
       run_error=
-      if [ "$rc" -eq 0 ] && [ ! -f "$task_dir/$handoff" ]; then
+      # A truncation is a state of its own: pi exits non-zero when its output cap cuts the
+      # answer, so without this the record would say "failed" and hide the cause. `pi-land`
+      # refuses to land a "degenerated" record (DECISIONS.md, 2026-12-08, D5), and the console
+      # is the only place the sentence survives — pi writes no verdict for a task.
+      if grep -q -e 'Response was truncated' -e 'the model reached its output token limit' "$console" 2>/dev/null; then
+        run_state=degenerated
+        run_error="degenerated: pi stopped at its output token limit; the phase is not landable; console $console"
+      elif [ "$rc" -eq 0 ] && [ ! -f "$task_dir/$handoff" ]; then
         run_state=failed
         run_error="no handoff: $task_dir/$handoff does not exist; the phase ended without its document"
         rc=4
