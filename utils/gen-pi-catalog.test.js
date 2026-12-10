@@ -50,3 +50,36 @@ test("an alias entry is never read as a base", () => {
   const out = buildCatalog(staticCatalog, served).providers["llama-swap"];
   assert.equal(out.models.filter((m) => m.id === "llamacpp/Model A:implementer").length, 1);
 });
+
+test("maxTokens travels from the base to its variants, and is absent when the base has none", () => {
+  const withCap = {
+    providers: {
+      "llama-swap": {
+        ...staticCatalog.providers["llama-swap"],
+        models: [{ id: "llamacpp/Model A", reasoning: true, contextWindow: 65536, maxTokens: 4096 }],
+      },
+    },
+  };
+  const out = buildCatalog(withCap, served).providers["llama-swap"];
+  assert.equal(out.models[0].maxTokens, 4096);
+  assert.equal(out.models[1].maxTokens, 4096);
+  const plain = buildCatalog(staticCatalog, served).providers["llama-swap"];
+  assert.equal("maxTokens" in plain.models[0], false);
+});
+
+test("a variant already in the file is not a base: a second run is idempotent", () => {
+  const already = {
+    providers: {
+      "llama-swap": {
+        ...staticCatalog.providers["llama-swap"],
+        models: [
+          { id: "llamacpp/Model A", reasoning: true, contextWindow: 65536 },
+          { id: "llamacpp/Model A:implementer", reasoning: true, contextWindow: 65536 },
+        ],
+      },
+    },
+  };
+  const out = buildCatalog(already, served).providers["llama-swap"];
+  assert.equal(out.models.filter((m) => m.id === "llamacpp/Model A:implementer").length, 1);
+  assert.equal(out.models.some((m) => m.id === "llamacpp/Model A:implementer:implementer"), false);
+});

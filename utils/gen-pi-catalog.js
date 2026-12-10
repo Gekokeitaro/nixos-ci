@@ -12,12 +12,21 @@ function buildCatalog(staticCatalog, served) {
   const models = [];
   for (const base of provider.models) {
     const name = base.id.replace(/^llamacpp\//, "");
-    models.push({ id: base.id, reasoning: !!base.reasoning, contextWindow: base.contextWindow });
+    // The file holds the generated variants too; only a bare id is a base, or a second
+    // run would append every alias again.
+    if (name.includes(":")) continue;
+    const extra = base.maxTokens ? { maxTokens: base.maxTokens } : {};
+    models.push({ id: base.id, reasoning: !!base.reasoning, contextWindow: base.contextWindow, ...extra });
     const s = servedBases.get(name);
     if (!s) continue;
     for (const alias of (s.meta.llamaswap.aliases || [])) {
       if (!alias.startsWith(name + ":")) continue;
-      models.push({ id: "llamacpp/" + alias, reasoning: !!base.reasoning, contextWindow: base.contextWindow });
+      models.push({
+        id: "llamacpp/" + alias,
+        reasoning: !!base.reasoning,
+        contextWindow: base.contextWindow,
+        ...extra,
+      });
     }
   }
   return { providers: { "llama-swap": { ...provider, models } } };
