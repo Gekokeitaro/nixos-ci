@@ -5,16 +5,21 @@ moves to the file that owns it.
 
 ## Pending
 
-### Next (ordered, 2026-12-09)
+### Next (ordered, 2026-12-10)
 
-1. **Gate A2 rungs 2–3, and record B3.** Rung 2 is done (2026-12-09, generation `w9qn0ibm…`, harness `13f4aaa…`): `pi-land prep` cloned `WitchyRepo/pi-factory-sandbox` on branch `task/sandbox` with the layout `brief.md`/`clone`/`handoff`/`sessions`/`tmp`/`work` all `pi-runner`, and `pi-run task --task sandbox --phase plan --role planner` exited 0 in 92 s with `handoff/plan.md` written and `run.json` `stage=task state=done`; during the phase the fence held (`192.168.18.31:3000` blocked — a run does not talk to Forgejo — and the gateway reachable). B3 is met by the 2026-12-08 CORE (96 rows through `pi-run`, 15 `OK`, `exit 0`) and B2's reachability follows from it — write both down as gates instead of leaving them to inference, and run the two A2 rungs that still are (a real `pi-run task`, and the `systemd-run`/`systemctl`/`journalctl` state-cancel-log rung). Gate B1 is closed: the fence is deployed (generation `i3wh7s7n…`, 2026-12-09 18:05 UTC), `pi-fence` active with three chains, `pi-runner` to the gateway on 20128 alone, `coreapi` to llama-swap alone (and it requires the unit), `pi-land` to Forgejo alone; console logs and evidence in `MEMORY.md` and `../PLAN.md`. **Rung 2 hit two blockers on 2026-12-09**, both independent of the fence: (a) `git` is not on `sudo`'s `secure_path` on this host — it lives in the login user's profile — so `sudo pi-land prep` died at `git check-ref-format` (fixed in the tree: `git` joins `environment.systemPackages`, dispatch owed); (b) `prep` attaches the Forgejo token only to `https://` remotes (`cloneEnv`, `ai-tests cmd/pi-land/prep.go`), and Forgejo on `.31:3000` serves **http only** (`https` answers `wrong version number`), so a private clone could not authenticate. **Both fixed**: `git` is in the host's `environment.systemPackages`, and `ai-tests` `13f4aaa` makes `cloneEnv` attach the token to `http://` as well (`go test ./cmd/pi-land ./cmd/coreapi` green). One `deploy-pi-agent` dispatch picks both up — the workflow bumps the `aiTests` pin to that commit — and then rung 2 is a `prep` plus one phase. `pi-land`'s token is in place (`/var/lib/pi-land/token`, 0400 `pi-land:pi-land`, 40 chars) and sees exactly `WitchyRepo/pi-factory-sandbox`. The n8n webhook was exercised from outside on 2026-12-09: `POST http://192.168.18.22:5678/webhook-test/coreapi-core` answers 200 and starts the workflow. **The timeout that followed was the fence, not the credential**: `coreapi` accepted the SYN and its SYN-ACK was refused by `PI-FENCE-coreapi`, because `-m owner` matches the socket's uid and the chain only allowed new connections to llama-swap. Every chain now accepts `RELATED,ESTABLISHED` first; measured after the fix, `.22 → .24:8097/readyz` is 200 and `/runs` with a bad token is 401. **n8n reached the API on 2026-12-09 20:06 UTC**: the workflow's `POST /runs` answered `401 {"code":"unauthorized","message":"missing or malformed Authorization header"}`, which is the transport working and the header wrong — `withToken` wants exactly `Bearer <token>` (`cmd/coreapi/server.go:377`), so the Header Auth credential's *value* must carry the scheme, not only the token. The live reply rules were patched by hand — **the dispatch that makes them permanent is owed**. **The path is proven end to end (2026-12-09 20:12 UTC)**: with the credential's value carrying the scheme, the webhook's `POST /runs` was accepted and run `20261209T201258Z-f6e294` ended `done`, `exit 0`, in 81 s with a verdict, `slug`, `unit` and `log_bytes` — `0 ERR_API`, `0 ERR_EVAL`; the row was a `FAIL` because that test body carried `timeout: 5`. What is left on that side is to **activate** the workflow (test mode arms one call at a time) and, in this repo, the dispatch.
-2. **The n8n side — the factory's hard blocker, user-owned.** Apply the two runner fixes
-   (`N8N_RUNNERS_TASK_BROKER_URI` and the auth-token env file) and matching OCI images, then the
-   credential and the workflows. Until the host applies the token, the runners authenticate
-   nothing.
-
-3. **Verify the bench fixes on `.11`.** `result.json` and the dead-arm report are proven live;
-   only `q()` printing a failing probe's stderr is owed, and it needs a probe that fails.
+1. **Activate the n8n workflow; make its reply rules permanent.** The credential and the transport
+   are done: with `Bearer ` in the value, the webhook's `POST /runs` was accepted and run
+   `20261209T201258Z-f6e294` ended `done` in 81 s (`0 ERR_API`, `0 ERR_EVAL`; the `FAIL` row was
+   the test body's `timeout: 5`). Remaining: activate the workflow (test mode arms one call) and
+   the dispatch that makes the live reply rules permanent.
+2. **Verify the bench fixes on `.11`.** `result.json` and the dead-arm report are proven; the
+   2026-12-09 23:51 switch deployed the new pin (`GET /models` answers 401 without auth on
+   loopback) and its scripts. Still owed: `q()` printing a failing probe's stderr, and one
+   `GET /models` from `.22` with the token.
+3. **Ship `coreapi`'s lost update.** `ai-tests 9fe1c4e` makes `Save` a compare-and-swap on a
+   version token and has the runner re-read the version when a poll moved the record; it is not
+   deployed yet, so it rides the next `deploy-pi-agent` dispatch. Verify the deployed binary keeps
+   the final state when a poll fills `Unit` (the old failure read `state = "running", want done`).
 4. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
    spec combination, model file) and drop the three hand-typed `-ngl 99`. A push to `main`
    restarts llama-swap, so it waits for the GPU runs.
@@ -31,11 +36,15 @@ and its port, the network policy on the run slice and the `ai-tests` pin. What i
 (`pi --version` over SSH) passes from the dev host.
 
 What is still missing or open:
-- **The gates.** Gate B1 (the slice's BPF filter, below) and Gate A2 rungs 2–3 are unmeasured.
-  Gate B3 is met in practice by the 2026-12-08 CORE (96 rows through `pi-run`, 15 `OK`, `exit 0`)
-  and B2's reachability follows from it, but neither is recorded as a gate. `piapi` is decided
+- **The gates.** Gate B1 is closed (the uid fence, 2026-12-09). Gate A2 rungs 2–3 are met on
+  2026-12-10: rung 2 is `prep -refresh` plus one phase on harness `facf73b` (`exit 0`, 96 s,
+  `handoff/plan.md`, `run.json` `stage=task state=done`, run `20261210T084411Z`), and rung 3 ran
+  `systemd-run` (state with `MainPID`, a duplicate unit name refused, `journalctl` lines),
+  `systemctl stop` and `--collect` (`LoadState=not-found`). Gate B3 is met by the 2026-12-08 CORE
+  (96 rows through `pi-run`, 15 `OK`, `exit 0`); Gate B2 is met by `pi-fence-check` as `pi-runner`
+  (gateway up on 20128, LAN and internet down) and by that CORE's absence of `ERR_API`. `piapi` is decided
   out (`../DECISIONS.md` 2026-12-08): `coreapi`'s `task` stage execs `pi-run`, and the service
-  is on `.24` since 2026-12-08 19:24.
+  is on `.24` since 2026-12-09 20:05.
 - **`pi-run` writes one record and loads loop-police — landed and deployed (2026-12-07 18:33 UTC),
   host check owed.** Every run
   now leaves `runs/<slug>/run.json` in the `ai-tests/cmd/coreapi` `Run` shape
@@ -68,8 +77,8 @@ What is still missing or open:
   hosts were already running), so a bump is one line instead of two pulls that drift. Both hosts
   still need their own `nixos-rebuild switch`.
 
-**Gate B1 is measured and failed (2026-12-06, read 2026-12-09): the slice filter never enforced
-anything, and the fence is netfilter again.** The network policy was
+**Gate B1: the slice filter was inert (measured 2026-12-06, read 2026-12-09); closed by the uid
+fence.** The network policy was
 `IPAddressDeny=any` on `pi-runner.slice`; the `iptables` chain, the
 `pi-fence-check` verifier and the `ERR` trap were removed after three bugs — two in review and one
 that stopped a deploy — because "one unit property" looked stronger than a chain. It was not: a unit
@@ -127,17 +136,15 @@ finds that this container does not let systemd attach the filter.
    that fails when `models[0].contextWindow` widens past 65536 — the one option that stops being
    silent.
 
-**What stands between `pi-run` and the remaining gates (2026-12-06, updated 2026-12-09), in
-order.** Gate A, the pi-seed flock fix, the harness pin, `pi-cage`, `coreapi` and the first real
-run are done. The host is no longer `system-19-link`; its row is `MEMORY.md`. Remaining:
+**What stands between `pi-run` and the remaining gates (2026-12-10), in order.** Gate A, the
+pi-seed flock fix, the harness pin, `pi-cage`, `coreapi`, the first real run and Gate B1
+(2026-12-09 18:05) are done. Remaining:
 
-1. **Gate B1 — met and deployed (2026-12-09 18:05 UTC).** The slice filter was inert and the fence is netfilter keyed on the uid: `pi-fence` owns `PI-RUNNER-OUT`/`-OUT6` for `pi-runner`, `PI-FENCE-coreapi` and `PI-FENCE-pi-land`, each probed as its own uid; `pi-run` refuses without it. The four wrapper probes held: the cgroup reads `0::/pi.slice/pi-runner.slice/<unit>`, `--wait` returns the inner exit code (7), `flock -n 9` with fd 9 closed prints `Bad file descriptor` and exits **65**, not 2 as `../PLAN.md` claimed.
-2. **The n8n side** — credential and workflows (user-owned) and the two runner defects above.
-   8098 stays n8n-only by decision.
-3. **The deploy's acceptance** — landed 2026-12-08 19:24; the `task` stage and the occupancy fix
-   are in the deployed binary, `pi-land`, its user and the loop-police capture still need the run.
-4. **Gate A2 rungs 2–3.** B3 is met by the 2026-12-08 CORE and B2's reachability follows; run the
-   two rungs and record both rather than leaving them unmeasured.
+1. **Gate A2 rungs 2–3.** Rung 2 ran once and its two blockers are cleared on the host; a
+   `deploy-pi-agent` dispatch to HEAD (`facf73b`) is owed, then `prep` plus one phase, then the
+   `systemd-run`/`systemctl`/`journalctl` rung. B3 is met by the 2026-12-08 CORE and B2 follows.
+2. **The n8n side** — activate the workflow and make its reply rules permanent. 8098 stays
+   n8n-only by decision.
 
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
@@ -146,7 +153,8 @@ token outside the cage, and the human merges behind `pi:approved` while any agen
 pin with its own `pi-land` user and `/var/lib/pi-land` (token file still user-owned, 0400 by
 hand), `/var/lib/pi-agent/work/` created 0770 for the task clones, and the loop-police
 `HOOK_CMD` capture (`packages/pi-loop-capture` + `loop-police.json` beside the extension) —
-all deploy-owed, none live until the host switches. Still open: the Forgejo side of the loop —
+packaged and live since the 2026-12-09 20:05 switch; the capture still needs a degenerate session
+to fire. Still open: the Forgejo side of the loop —
 which package the container runs (`n8n-nodes-forgejo` 0.2.0 has
 **no** trigger node, so the receiver is n8n's `Webhook` node and the subscription must carry
 `issue_label`/`pull_request_label`), plus the `needs-human`/`approved` label pair on each target
