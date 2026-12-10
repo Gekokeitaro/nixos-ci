@@ -16,6 +16,13 @@
   modelSets = lib.mapAttrsToList
     (name: _: import (./. + "/${name}") {inherit llama-server modelLib;})
     modelFiles;
+
+  models = lib.foldl' lib.attrsets.unionOfDisjoint {} modelSets;
+
+  # Poka-yoke: the same rules the library states, applied to every entry. A failure
+  # is a list of the offending ids, so the deploy stops at evaluation, not at a load.
+  problems = lib.concatLists (lib.mapAttrsToList modelLib.checkModel models);
 in
-  # Poka-yoke: two files with the same model id break evaluation.
-  lib.foldl' lib.attrsets.unionOfDisjoint {} modelSets
+  if problems == []
+  then models
+  else throw ("llama-swap model poka-yoke:\n" + lib.concatStringsSep "\n" problems)
