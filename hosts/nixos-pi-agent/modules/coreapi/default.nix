@@ -85,6 +85,18 @@ in {
             command = piRun;
             options = [ "NOPASSWD" ];
           }
+          # A cancel must stop the transient unit it created: killing the
+          # systemd-run client leaves pi-run running inside it (measured
+          # 2026-12-10). The unit name is the glob's suffix, never a bare
+          # systemctl; the code calls these two paths exactly.
+          {
+            command = "/run/current-system/sw/bin/systemctl stop pi-run-*";
+            options = [ "NOPASSWD" ];
+          }
+          {
+            command = "/run/current-system/sw/bin/systemctl stop pi-task-*";
+            options = [ "NOPASSWD" ];
+          }
         ];
       }
     ];
