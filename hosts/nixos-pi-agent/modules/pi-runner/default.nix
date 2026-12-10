@@ -423,9 +423,11 @@
       # work/ is per-phase scratch and the wipe must wait for the lock: a file a
       # dead phase left behind must not ride into the next phase's land, but
       # wiping before the lock would delete the files a live phase is writing.
-      # sessions/, tmp/ and handoff/ stay — they are evidence and the phase's
-      # own outputs, not leftovers.
+      # sessions/, tmp/ and the other phases' handoffs stay — they are evidence.
       find "$task_dir/work" -mindepth 1 -delete
+      # This phase's own handoff is not evidence: a re-run must rewrite it, or the
+      # done check passes on the document an earlier attempt left behind.
+      rm -f "$task_dir/$handoff"
 
       # Only pi-guard is needed from the harness — there is no run.sh — but it lives in the
       # seeded tree, so a missing seed still fails loudly here.
