@@ -283,6 +283,14 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
   `/////`, `????`. Detection is not this host's: `pi-loop-police` on `nixos-pi-agent` aborts the
   stream, trims the repetition and injects a recovery message; `ai-tests/battery/loops.js` classes
   the row `blocked`.
+- **A second shape, measured 2026-12-10 (Gemma 4 12B).** A factory `implement` phase on
+  `Unsloth Gemma 4 12B QAT UD Q4_K_XL:implementer` produced **no filler**: one turn ran to 9,841
+  decoded tokens and climbing (`n_remain 6543` of `max_tokens 16384`, ~7 t/s) with no tool call,
+  `pi-loop-police` stayed silent (the text was not repetitive) and `loops.js` read `unclear` — pi
+  flushes a turn only when it closes, and the phase's 1800 s cap cut it first (exit 124, empty
+  `work/`, no handoff). So the Gemma family's failure is a **single max-token thinking turn**; the
+  brake is the phase cap and the evidence is the slot (`is_processing`, `n_decoded`), not the
+  session. Run `20261210T193433Z-bf00af`; the detection gap is an `ai-tests/TASKS.md` item.
 - **Three causes, and only two are recoverable without a redeploy.** (a) the garbage is in the
   client's history and every request re-reads it — fixed in the client; (b) the slot's KV cache or
   a restored checkpoint is dirty — fixed on the server; (c) the GGUF or the backend produces garbage
