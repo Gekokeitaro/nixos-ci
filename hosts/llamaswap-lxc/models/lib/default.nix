@@ -298,21 +298,22 @@ in {
 
   # Poka-yoke for the rules a hand edit can break without any other signal: a window
   # outside the 32k..256k policy, a speculative knob with no family in `--spec-type`,
-  # a model path that is not the mount's shape, and a second `-ngl 99` copied into a
-  # `cmd` that already takes `deviceArgs`. `models/default.nix` applies this to every
-  # entry and fails evaluation with the list, so a deploy stops before the load.
-  # `filters` carries request parameters, never `--spec-*`: those are server flags.
+  # a model path that is not `/models/<folder>/<name>.gguf`, and a second `-ngl 99`
+  # copied into a `cmd` that already takes `deviceArgs`. `models/default.nix` applies
+  # this to every entry and fails evaluation with the list, so a deploy stops before
+  # the load. `filters` carries request parameters, never `--spec-*`: those are
+  # server flags.
   checkModel = id: cfg: let
     cmd = lib.replaceStrings ["\n" "\t"] [" " " "] (cfg.cmd or "");
     match1 = re: let m = builtins.match re cmd; in if m == null then null else lib.head m;
     ctx = let m = match1 ".*--ctx-size ([0-9]+).*"; in if m == null then null else lib.toInt m;
-    model = match1 ".*--model (/models/[^ ]+\\.gguf).*";
+    model = match1 ".*--model (/models/[^/ ]+/[^/ ]+\\.gguf).*";
     specType = let m = match1 ".*--spec-type ([^ ]+).*"; in if m == null then "" else m;
     filters = builtins.toJSON (cfg.filters or {});
   in
     (lib.optional (ctx == null) "${id}: cmd has no --ctx-size")
     ++ (lib.optional (ctx != null && (ctx < 32768 || ctx > 262144)) "${id}: --ctx-size ${toString ctx} is outside the 32768..262144 policy")
-    ++ (lib.optional (model == null) "${id}: --model is not an absolute /models/*.gguf path")
+    ++ (lib.optional (model == null) "${id}: --model is not /models/<folder>/<name>.gguf")
     ++ (lib.optional (builtins.length (lib.splitString "-ngl 99" cmd) != 2) "${id}: cmd must carry -ngl 99 exactly once (use modelLib.deviceArgs, not a copy)")
     ++ (lib.optional (lib.hasInfix "--spec-draft-" cmd && !(lib.hasInfix "draft-" specType)) "${id}: a --spec-draft-* knob with no draft family in --spec-type")
     ++ (lib.optional (lib.hasInfix "--spec-ngram-" cmd && !(lib.hasInfix "ngram-" specType)) "${id}: a --spec-ngram-* knob with no ngram-mod in --spec-type")
