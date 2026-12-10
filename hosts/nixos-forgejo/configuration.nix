@@ -75,6 +75,11 @@ in {
       service.DISABLE_REGISTRATION = true;
       actions.ENABLED = true;
 
+      # A webhook target must pass Forgejo's allowlist, whose default (`external`)
+      # blocks RFC 1918 addresses: a delivery to the n8n host on .22 never leaves
+      # this container (the factory's event door). Name the host, not `private`.
+      webhook.ALLOWED_HOST_LIST = "192.168.18.22";
+
       server = {
         # Port the internal Forgejo HTTP server listens on.
         # Nginx or another reverse proxy can forward here if HTTPS is wanted.
