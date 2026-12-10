@@ -12,15 +12,10 @@ moves to the file that owns it.
    `20261209T201258Z-f6e294` ended `done` in 81 s (`0 ERR_API`, `0 ERR_EVAL`; the `FAIL` row was
    the test body's `timeout: 5`). Remaining: activate the workflow (test mode arms one call) and
    the dispatch that makes the live reply rules permanent.
-2. **Ship `coreapi`'s unit fix.** The CAS is deployed (`ai-tests 5566d27`, 2026-12-10 12:45) and
-   verified: 367 polls over a `t07` run left it `done`, never `running`. That run exposed a second
-   defect — `unit` read `pi-run-…service;.service`, and `systemctl stop` on it fails — fixed in
-   `ai-tests e826317` (the parser stops at the invocation id). It rides the next
-   `deploy-pi-agent` dispatch; then `GET /runs/{id}` must return `…-<pid>.service`.
-3. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
+2. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
    spec combination, model file) and drop the three hand-typed `-ngl 99`. A push to `main`
    restarts llama-swap, so it waits for the GPU runs.
-4. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
+3. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
    not served (a tuning round); `ctx-ceiling.sh` has not run since the cut. No number from the
    cut v1.1.1 runs is quoted
    (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
