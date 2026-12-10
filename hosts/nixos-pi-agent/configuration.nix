@@ -170,6 +170,12 @@ in {
       sshKeys.poposOct2024
       sshKeys.nixosCiMay2026
       sshKeys.nixosN8nSep2026
+      # The factory's own key for n8n, generated on the n8n host on 2026-12-10 without a
+      # passphrase: the shared `nixosN8nSep2026` key is passphrase-protected, and a service
+      # cannot answer the prompt (`ssh-keygen -y` asks for it). Literal instead of
+      # `common/ssh-keys.nix` because a change under `common/` deploys the GPU host and the
+      # gateway, and a key is no reason to restart two production services.
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDVA4Ut9sg9/Q78Ki4aQSwtvtF7wmizHkkdRLCGCXQIz n8n factory DEC 2026"
       # The dev host's key. Without it the run host can only be reached from n8n, so the first
       # measurement of gate A (a `pi --version` from here) is refused.
       sshKeys.pablo
