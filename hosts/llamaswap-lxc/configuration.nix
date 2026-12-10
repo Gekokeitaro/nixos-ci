@@ -37,10 +37,10 @@
 
   llamaBenchRunner = pkgs.fetchgit {
     url = "https://gitlab.com/Gekokeitaro/llama-bench-runner.git";
-    rev = "c55d7e67ac951b65fb2d49d7e363bc435c11f50f";
+    rev = "d44a2b9bdab6661fac65d51fa6dcb8590141a650";
     # No submodules, which is what update-llama-bench-runner assumes when prefetching.
     fetchSubmodules = false;
-    hash = "sha256-y/pkkPN1OU7VLLdwRglO/RQrq3FpZcSMef0KaE/3VLQ=";
+    hash = "sha256-rKoH53UY1vQ6aXcEMgkZChun6waBXgFcRFThta6hWmU=";
   };
 
   # The repo's scripts, packaged in bin/ (read-only store).
