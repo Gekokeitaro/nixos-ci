@@ -7,15 +7,21 @@ moves to the file that owns it.
 
 ### Next (ordered, 2026-12-10)
 
-1. **Activate the n8n workflow; make its reply rules permanent.** The credential and the transport
-   are done: with `Bearer ` in the value, the webhook's `POST /runs` was accepted and run
-   `20261209T201258Z-f6e294` ended `done` in 81 s (`0 ERR_API`, `0 ERR_EVAL`; the `FAIL` row was
-   the test body's `timeout: 5`). Remaining: activate the workflow (test mode arms one call) and
-   the dispatch that makes the live reply rules permanent.
-2. **Nix poka-yoke, one push after measurement.** Assert in `models/lib/default.nix` (ctx range,
-   spec combination, model file) and drop the three hand-typed `-ngl 99`. A push to `main`
-   restarts llama-swap, so it waits for the GPU runs.
-3. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
+1. **The n8n reply rules of the LLM-eval workflow.** The event door is active and M1 closed
+   (2026-12-10); what the hand-patching note owed is the *forms* workflow: its live Code nodes were
+   edited in the instance, and the repo's `coreapi.json` is the generator. Export the live
+   workflow, fold the patches into `gen-core-workflows.js`, regenerate, re-import.
+2. **Cancel still leaves the systemd unit running.** `coreapi` marks `cancelled` but the
+   `pi-task-*` unit kept running (2026-12-10: run `20261210T163857Z-4f3d79`, 19 min more, stopped by
+   hand). The code fix — stop the unit on cancel, `ai-tests` — and this repo's sudoers rule for
+   `systemctl stop pi-run-* pi-task-*` as the `coreapi` user both land, then one dispatch.
+3. **Before the loop is safe unattended:** the degeneration state is decided and not coded; `prep`
+   is manual per task (the event does not run it); any label change with `pi:approved` still set
+   re-fires the phase; `pi:needs-human` does nothing visible (a Forgejo comment needs a credential).
+4. **Nix poka-yoke — landed, nothing owed here.** The asserts are in `main` (`55eae9e`,
+   `edf5856`) and the ROCm switch after them succeeded; the three `-ngl 99` the audit named are
+   bench comments, not `cmd`.
+5. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
    not served (a tuning round); `ctx-ceiling.sh` has not run since the cut. No number from the
    cut v1.1.1 runs is quoted
    (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
@@ -36,18 +42,16 @@ What is still missing or open:
   (96 rows through `pi-run`, 15 `OK`, `exit 0`); Gate B2 is met by `pi-fence-check` as `pi-runner`
   (gateway up on 20128, LAN and internet down) and by that CORE's absence of `ERR_API`. `piapi` is decided
   out (`../DECISIONS.md` 2026-12-08): `coreapi`'s `task` stage execs `pi-run`, and the service
-  is on `.24` since 2026-12-09 20:05.
-- **`pi-run` writes one record and loads loop-police — landed and deployed (2026-12-07 18:33 UTC),
-  host check owed.** Every run
+  is on `.24` (last switch 2026-12-10 12:53).
+- **`pi-run` writes one record and loads loop-police — landed and deployed; host check done
+  2026-12-09.** Every run
   now leaves `runs/<slug>/run.json` in the `ai-tests/cmd/coreapi` `Run` shape
   (`{plan,run}`), manual or API, so the rows no longer depend on how the run was
   launched; `pi-loop-police` 1.14.1 is unpacked into the store and copied into each
   user's `~/.pi/agent/extensions/`, which `pi` discovers (the slice cannot reach npm),
   with `extensions` recorded in `meta.json`. The login user gets the same copy through
-  `piCodingAgent.extensions`. Both land on the next `deploy-pi-agent` dispatch: verify a manual `sudo pi-run`
-  and a `POST /runs` leave the same `run.json` keys, and that a loop is caught with the
-  extension loaded (`/loop-police` in a session, or a `loop-police:detection` line in a
-  run's log).
+  `piCodingAgent.extensions`. Verified 2026-12-09: a manual `sudo pi-run` and a `POST /runs`
+  leave the same `run.json` keys; a `loop-police:detection` still needs a degenerate session.
 - **The n8n side is user-owned:** the credential and the workflows for both run APIs —
   `coreapi`'s are `../ai-tests/TASKS.md` items 11–12, benchapi's are
   `../llama-bench-runner/TASKS.md` items 9–10. `benchapi`'s 8098 stays reachable from n8n only
@@ -128,15 +132,14 @@ finds that this container does not let systemd attach the filter.
    that fails when `models[0].contextWindow` widens past 65536 — the one option that stops being
    silent.
 
-**What stands between `pi-run` and the remaining gates (2026-12-10), in order.** Gate A, the
-pi-seed flock fix, the harness pin, `pi-cage`, `coreapi`, the first real run and Gate B1
-(2026-12-09 18:05) are done. Remaining:
+**What stands between `pi-run` and the remaining gates (2026-12-10).** Gate A, the pi-seed
+flock fix, the harness pin, `pi-cage`, `coreapi`, the first real run, Gate B1 (12-09) and Gate A2
+rungs 2–3 (12-10) are done; the harness is `e826317` and the CAS is deployed. Remaining:
 
-1. **Gate A2 rungs 2–3.** Rung 2 ran once and its two blockers are cleared on the host; a
-   `deploy-pi-agent` dispatch to HEAD (`facf73b`) is owed, then `prep` plus one phase, then the
-   `systemd-run`/`systemctl`/`journalctl` rung. B3 is met by the 2026-12-08 CORE and B2 follows.
-2. **The n8n side** — activate the workflow and make its reply rules permanent. 8098 stays
+1. **The n8n side** — activate the workflow and make its reply rules permanent. 8098 stays
    n8n-only by decision.
+2. **Outside the gates:** a `loop-police:detection` needs a degenerate session, and `pi-land`'s
+   land verb (push + PR) has not been exercised.
 
 The factory's shape is decided (`../PLAN.md`, session 10, 2026-12-06): a phase is a new `pi`
 session with `handoff/<phase>.md`, agents stop at the pull request, `pi-land` holds the scoped push
