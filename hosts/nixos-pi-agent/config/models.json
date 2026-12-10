@@ -34,6 +34,11 @@
           "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp",
           "reasoning": true,
           "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2",
+          "reasoning": true,
+          "contextWindow": 65536
         }
       ]
     }
