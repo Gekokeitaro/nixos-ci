@@ -11,17 +11,13 @@ moves to the file that owns it.
    (2026-12-10); what the hand-patching note owed is the *forms* workflow: its live Code nodes were
    edited in the instance, and the repo's `coreapi.json` is the generator. Export the live
    workflow, fold the patches into `gen-core-workflows.js`, regenerate, re-import.
-2. **Cancel still leaves the systemd unit running.** `coreapi` marks `cancelled` but the
-   `pi-task-*` unit kept running (2026-12-10: run `20261210T163857Z-4f3d79`, 19 min more, stopped by
-   hand). The code fix — stop the unit on cancel, `ai-tests` — and this repo's sudoers rule for
-   `systemctl stop pi-run-* pi-task-*` as the `coreapi` user both land, then one dispatch.
-3. **Before the loop is safe unattended:** the degeneration state is decided and not coded; `prep`
+2. **Before the loop is safe unattended:** the degeneration state is decided and not coded (circumstantial: Gemma 4 is the susceptible family, no deterministic repro); `prep`
    is manual per task (the event does not run it); any label change with `pi:approved` still set
    re-fires the phase; `pi:needs-human` does nothing visible (a Forgejo comment needs a credential).
-4. **Nix poka-yoke — landed, nothing owed here.** The asserts are in `main` (`55eae9e`,
+3. **Nix poka-yoke — landed, nothing owed here.** The asserts are in `main` (`55eae9e`,
    `edf5856`) and the ROCm switch after them succeeded; the three `-ngl 99` the audit named are
    bench comments, not `cmd`.
-5. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
+4. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
    not served (a tuning round); `ctx-ceiling.sh` has not run since the cut. No number from the
    cut v1.1.1 runs is quoted
    (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
