@@ -347,17 +347,21 @@ n8n has two surfaces on this host, both already in place:
   launches a phase — knobs `task`, `phase`, `role`, `client_id`, `issue`,
   `timeout`; `GET /runs/{id}` polls it. This is the only way a phase starts.
 - **SSH as `nixos-pi-agent`** (key `nixosN8nSep2026`; wheel is NOPASSWD): the
-  `pi-land` verbs run as `sudo pi-land …` — the binary is in
-  `environment.systemPackages` precisely so sudo's secure_path finds it.
+  `pi-land` binary is in `environment.systemPackages` so sudo's secure_path finds it.
+  **Two users, on purpose:** `prep` runs as root — it clones and then chowns the
+  task tree to `pi-land`/`pi-runner` so the cage can write — and every verb that
+  touches the clone afterwards (`sync`, `comment`, the land) runs **as `pi-land`**:
+  git refuses a repository owned by another user (`detected dubious ownership`),
+  so `sudo pi-land sync` fails where `sudo -u pi-land pi-land sync` works.
 
 The order a task lives by, as n8n commands:
 
 ```bash
 sudo pi-land prep -task <id> -repo https://<forgejo>/<owner>/<repo> -brief <criteria.md>
-sudo pi-land sync  -task <id> -n <issue-or-pr>          # refresh issue.md/pr.md
-curl -X POST http://127.0.0.1:8097/runs …               # or the .22 address, stage task
-sudo pi-land comment -task <id> -n <N> -file handoff/<phase>.md
-sudo pi-land -task <id> -clone /var/lib/pi-agent/work/<id>/clone -phase <phase> \
+sudo -u pi-land pi-land sync  -task <id> -n <issue-or-pr>   # refresh issue.md/pr.md
+curl -X POST http://127.0.0.1:8097/runs …                   # or the .22 address, stage task
+sudo -u pi-land pi-land comment -task <id> -n <N> -file handoff/<phase>.md
+sudo -u pi-land pi-land -task <id> -clone /var/lib/pi-agent/work/<id>/clone -phase <phase> \
   -branch task/<id> -issue <N> -forgejo http://<forgejo>/api/v1
 # add -reopen only when the branch's last PR was closed unmerged and a new one is wanted
 ```
