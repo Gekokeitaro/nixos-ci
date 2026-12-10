@@ -11,7 +11,67 @@
           "contextWindow": 65536
         },
         {
+          "id": "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:implementer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:instruct",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:integrator",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:planner",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:reviewer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL:supervisor",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
           "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL:reviewer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL:supervisor",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL:implementer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL:instruct",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL:integrator",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL:planner",
           "reasoning": true,
           "contextWindow": 65536
         },
@@ -21,7 +81,47 @@
           "contextWindow": 65536
         },
         {
+          "id": "llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp:reviewer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp:supervisor",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp:implementer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp:instruct",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp:integrator",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp:planner",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
           "id": "llamacpp/Prism ML Ternary Bonsai 2 9B Q2_0",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Prism ML Ternary Bonsai 2 9B Q2_0:coding",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Prism ML Ternary Bonsai 2 9B Q2_0:instruct",
           "reasoning": true,
           "contextWindow": 65536
         },
@@ -36,7 +136,67 @@
           "contextWindow": 65536
         },
         {
+          "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp:supervisor",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp:implementer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp:instruct",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp:integrator",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp:planner",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp:reviewer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
           "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2:reviewer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2:supervisor",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2:implementer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2:instruct",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2:integrator",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2:planner",
           "reasoning": true,
           "contextWindow": 65536
         }

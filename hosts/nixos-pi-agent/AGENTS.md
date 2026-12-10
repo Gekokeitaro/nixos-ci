@@ -106,9 +106,11 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   `~/.pi/agent/extensions/` on boot; `piRunner.extensions` does the same for the run user.
 - `models.json`: one provider named `llama-swap` whose `baseUrl` points to
   OmniRoute (`192.168.18.28:20128` in [INFRA.md](../../INFRA.md)) with a single
-  slash. The API is `openai-completions`. Four live ids, each capped below the
-  window its model file serves: a `contextWindow` larger than the server's makes
-  `pi` plan a prompt that cannot be sent.
+  slash. The API is `openai-completions`. The catalogue carries every base id plus the role
+  variants the server advertises (39 ids today), each capped below the window its model file
+  serves: a `contextWindow` larger than the server's makes `pi` plan a prompt that cannot be
+  sent. It is generated from the served `/v1/models` with
+  `node utils/gen-pi-catalog.js <url>`; the base list in the file owns order, flags and windows.
 
   **Every id is capped at 65536 (decided 2026-12-06), and the cap is below the
   served window on purpose.** The server still serves 163840 and 262144; the
@@ -120,8 +122,11 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   - `llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp` (65536; serves 65536)
   - `llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp` (65536; serves 65536)
 
-  The catalog lists the bare ids; a run passes any client id `pi` accepts,
-  role variants included, so `--model "llamacpp/…:implementer"` needs no entry.
+  The catalogue lists the bare ids **and** their role variants (generated, see above): pi 1.7.0
+  answered `Model "…:implementer" not found` for the 35B even with its base listed (2026-12-10),
+  so the variant is an exact entry instead of relying on the fallback. The generated entries copy
+  the base's `contextWindow` and `reasoning`, which is the cap the fallback intended; `pi-run` and
+  `coreapi` still compare the id before the colon.
 
   **Why a variant still gets the 64k cap (read in `pi`'s source, 2026-12-06).** A variant is not
   a catalog entry and never was: `--model "…:implementer"` misses the exact lookup, `implementer`
