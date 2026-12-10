@@ -845,6 +845,105 @@
 
     exec ${cfg.harnessSource}/battery/bin/pi-guard "$@"
   '';
+
+  # The factory cycle: the roles in sequence, the handoffs travelling through the issue and the
+  # pull request. The human gate is a separate run — `plan` ends with the planner's and the
+  # supervisor's documents posted on the issue; `build` starts only after the human applies
+  # `pi:approved`, and the merge stays human too.
+  piCycle = pkgs.writeShellScriptBin "pi-cycle" ''
+    set -euo pipefail
+    export PATH=/run/current-system/sw/bin:/run/wrappers/bin:$PATH
+
+    root=${root}
+    piRun=/run/current-system/sw/bin/pi-run
+    piLand=/run/current-system/sw/bin/pi-land
+    sudo=/run/wrappers/bin/sudo
+
+    usage() {
+      echo "usage: pi-cycle plan|build -task <id> [-issue <n>] [-model <base client id>] [-max-runtime <s>]" >&2
+      exit 2
+    }
+    [ $# -ge 2 ] || usage
+    mode=$1; shift
+    case "$mode" in plan|build) ;; *) usage;; esac
+    task= issue= model='llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2' max=1800
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -task) task=''${2:?}; shift 2;;
+        -issue) issue=''${2:?}; shift 2;;
+        -model) model=''${2:?}; shift 2;;
+        -max-runtime) max=''${2:?}; shift 2;;
+        *) usage;;
+      esac
+    done
+    [ -n "$task" ] || usage
+    [ -n "$issue" ] || issue=$task
+
+    task_dir=$root/work/$task
+    clone=$task_dir/clone
+    [ -d "$clone" ] || {
+      echo "pi-cycle: no clone at $clone: run 'sudo pi-land prep' first" >&2
+      exit 1
+    }
+    remote=$($sudo -u pi-land git -C "$clone" remote get-url origin)
+    api=$(printf '%s' "$remote" | sed -E 's#^(https?://[^/]+)/.*#\1/api/v1#')
+    [ "$api" != "$remote" ] || {
+      echo "pi-cycle: cannot derive the Forgejo API from $remote" >&2
+      exit 1
+    }
+
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    log=$HOME/pi-cycle-$task-$stamp.log
+    exec > >(tee -a "$log") 2>&1
+
+    pr=
+    phase() {
+      local p=$1 r=$2
+      echo "== $p ($r) on $model:$r"
+      "$piRun" task --task "$task" --phase "$p" --role "$r" --model "$model:$r" \
+        --issue "$issue" --max-runtime "$max" --handoff "handoff/$p.md"
+    }
+    land() {
+      local p=$1 out
+      out=$($sudo -u pi-land "$piLand" -task "$task" -clone "$clone" -phase "$p" \
+        -branch "task/$task" -issue "$issue" -forgejo "$api" 2>&1) || {
+        echo "$out"
+        return 1
+      }
+      echo "$out"
+      pr=$(printf '%s\n' "$out" | sed -n 's#.*/pulls/\([0-9][0-9]*\).*#\1#p' | tail -1)
+    }
+    sync_n() { $sudo -u pi-land "$piLand" sync -task "$task" -n "$1"; }
+    note() { $sudo -u pi-land "$piLand" comment -task "$task" -n "$1" -file "handoff/$2.md"; }
+    has_work() { [ -n "$(find "$task_dir/work" -mindepth 1 -print -quit)" ]; }
+
+    if [ "$mode" = plan ]; then
+      sync_n "$issue"
+      phase plan planner
+      note "$issue" plan
+      sync_n "$issue"
+      phase supervise supervisor
+      note "$issue" supervise
+      echo "== plan ready on issue #$issue: read it, then apply pi:approved and run 'pi-cycle build -task $task'"
+      exit 0
+    fi
+
+    sync_n "$issue"
+    phase implement implementer
+    land implement
+    [ -n "$pr" ] || {
+      echo "pi-cycle: the land named no pull request" >&2
+      exit 1
+    }
+    sync_n "$pr"
+    phase review reviewer
+    note "$pr" review
+    sync_n "$pr"
+    phase integrate integrator
+    if has_work; then land integrate; fi
+    note "$pr" integrate
+    echo "== build ready: pull request #$pr; the handoffs are in the thread and the merge is human"
+  '';
 in {
   options.piRunner = {
     enable = lib.mkEnableOption "the pi runner account, its directories and its network policy";
@@ -938,6 +1037,7 @@ in {
     environment.systemPackages = [
       piRun
       piCage
+      piCycle
       fenceCheck
     ];
 
