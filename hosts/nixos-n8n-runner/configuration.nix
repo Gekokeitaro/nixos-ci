@@ -38,10 +38,12 @@ in {
     };
   };
 
-  # The runners image has no _FILE support and --env-file wants KEY=value, but the
-  # sops yaml decrypts to "key: value". This oneshot rewrites it into env-file shape;
-  # it runs after the secrets land and before the container. A token rotation needs
-  # `systemctl restart n8n-runner-auth-env podman-n8n-task-runners` by hand.
+  # The secret is already an env-file line (`N8N_RUNNERS_AUTH_TOKEN=…`), which is what
+  # `environmentFiles` wants; it is copied, never reshaped. The previous version looked for
+  # `key: value` with sed, matched nothing, and wrote an EMPTY token: the broker answers the
+  # grant-token request with 400, the launcher retries for a minute and the container dies, so
+  # every Code node in n8n times out with no runner to execute it.
+  # A token rotation needs `systemctl restart n8n-runner-auth-env podman-n8n-task-runners`.
   systemd.services.n8n-runner-auth-env = {
     description = "Write the n8n runner auth token as a KEY=value env file";
     wantedBy = [ "multi-user.target" ];
@@ -53,8 +55,16 @@ in {
     };
     script = ''
       set -euo pipefail
-      token="$(sed -n 's/^n8n_runner_auth_token:[[:space:]]*//p' ${config.sops.secrets.n8n_runner_auth_token.path})"
-      printf 'N8N_RUNNERS_AUTH_TOKEN=%s\n' "$token" > /run/n8n-runner-auth.env
+      src=${config.sops.secrets.n8n_runner_auth_token.path}
+      IFS= read -r line < "$src" || true
+      case $line in
+        N8N_RUNNERS_AUTH_TOKEN=?*) ;;
+        *)
+          echo "the runner secret is not an N8N_RUNNERS_AUTH_TOKEN= line: the container would start with an empty token" >&2
+          exit 1
+          ;;
+      esac
+      cat "$src" > /run/n8n-runner-auth.env
       chmod 0444 /run/n8n-runner-auth.env
     '';
   };
