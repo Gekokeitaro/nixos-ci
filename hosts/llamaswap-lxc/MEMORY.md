@@ -291,6 +291,12 @@ minutes. Refining the roles one at a time is session 8b of the workspace `PLAN.m
   `work/`, no handoff). So the Gemma family's failure is a **single max-token thinking turn**; the
   brake is the phase cap and the evidence is the slot (`is_processing`, `n_decoded`), not the
   session. Run `20261210T193433Z-bf00af`; the detection gap is an `ai-tests/TASKS.md` item.
+- **Probe 2026-12-10 20:42 (maxTokens 4096, reverted).** The cap closed the turn and pi flushed a
+  **12,106-char thinking block**: it read the clone (already on the merged `task/3`) and analysed
+  the ghost that was already there for thousands of tokens, ending mid-sentence. pi treats the
+  truncation as fatal (`Response was truncated: the model reached its output token limit`, exit 1),
+  so the phase failed with no handoff: the cap captures the thought but is not a serving setting.
+  Run `20261210T204240Z-41231c`, session `2026-12-10T20-42-43-634Z_task-3-implement-…jsonl`.
 - **Three causes, and only two are recoverable without a redeploy.** (a) the garbage is in the
   client's history and every request re-reads it — fixed in the client; (b) the slot's KV cache or
   a restored checkpoint is dirty — fixed on the server; (c) the GGUF or the backend produces garbage
