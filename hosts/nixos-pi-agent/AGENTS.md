@@ -344,6 +344,12 @@ phase's session for degeneration afterwards:
 `node /var/lib/pi-agent/harness/battery/loops.js -s /var/lib/pi-agent/work/<task>/sessions`
 prints one class per `.jsonl` — the dir mixes every phase's logs, so each file is its own row.
 
+**The phase prompts are shell inside a Nix indented string.** A shell expansion is written
+`''${var}`; a bare `${var}` is Nix interpolation, and the build dies with `undefined variable` at
+evaluation — a dispatch that never reaches the host (2026-12-11, the wiki sentence). `$var` without
+braces is safe. There is no `nix` on the dev host, so this is caught by the dispatch, not by a test:
+read the line you added as Nix before pushing.
+
 ### Operating the factory from n8n
 
 n8n has two surfaces on this host, both already in place:
