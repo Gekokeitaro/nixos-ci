@@ -621,7 +621,31 @@
         return "''${PIPESTATUS[0]}"
       }
       set +e
-      run_pi "$sid"
+      # A phase is done when its handoff is on disk. pi writes the document and can then spend half
+      # an hour producing the closing message — nothing reads it, and the lock it holds is the
+      # factory's one run. A short grace lets the model finish its sentence, then the phase stops;
+      # the unit's exit takes the cage with it, and the state says done because the document exists.
+      run_with_watch() {
+        run_pi "$1" &
+        pi_pid=$!
+        while kill -0 "$pi_pid" 2>/dev/null; do
+          if [ -s "$task_dir/$handoff" ]; then
+            sleep 20
+            if kill -0 "$pi_pid" 2>/dev/null; then
+              kill -TERM "$pi_pid" 2>/dev/null
+              sleep 5
+              kill -KILL "$pi_pid" 2>/dev/null
+              printf 'pi-run: the handoff is on disk; pi stopped after writing it\n' | tee -a "$console"
+              wait "$pi_pid" 2>/dev/null
+              return 0
+            fi
+            break
+          fi
+          sleep 5
+        done
+        wait "$pi_pid"
+      }
+      run_with_watch "$sid"
       rc=$?
       set -e
 
@@ -634,7 +658,7 @@
         sid="$sid-r2"
         echo "pi-run: the gateway closed with a keepalive completion; retrying the phase once (session $sid)" | tee -a "$console"
         set +e
-        run_pi "$sid"
+        run_with_watch "$sid"
         rc=$?
         set -e
       fi
