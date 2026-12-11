@@ -523,13 +523,13 @@
           brief="$brief This phase is a design dialogue, not a document: do not rewrite the specification. Answer with what you understand, where you disagree and why, two or three options with their cost, your recommendation, and the decision you need from the human. Write that answer as the handoff. Only when the human's latest comment closes the debate, write the agreed specification to $task_dir/work/SPEC.md — goal, scope, out of scope, acceptance criteria, interfaces, files touched, tests and decisions — and make the handoff a one-line pointer to it."
           ;;
         implement)
-          brief="$brief Read SPEC.md in the clone first when it exists: it wins over the thread. Change only what it asks, and write the handoff as what you changed, what you left out and why."
+          brief="$brief Read the specification first: it is the newest comment on the issue that begins with Specification, and it wins over the earlier discussion. There is no SPEC.md in the clone. Change only what it asks, and write the handoff as what you changed, what you left out and why."
           ;;
         review)
-          brief="$brief Read SPEC.md and the change: judge it against the acceptance criteria, name each finding with its file and line, and do not touch the code you review."
+          brief="$brief Read the specification in the issue thread and the change: judge it against the acceptance criteria, name each finding with its file and line, and do not touch the code you review."
           ;;
         integrate)
-          brief="$brief Read SPEC.md and the pull request: consolidate what was approved, respect the dependencies, and write under work/ only when a change is actually needed."
+          brief="$brief Read the specification in the issue thread and the pull request: consolidate what was approved, respect the dependencies, and write under work/ only when a change is actually needed."
           ;;
       esac
       # The conversation files `pi-land sync` drops into the task dir: issue.md
