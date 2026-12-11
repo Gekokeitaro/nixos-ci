@@ -508,6 +508,33 @@
 
       write_meta running ""
 
+      # The task record goes down before pi starts. A phase killed by the unit's backstop writes
+      # nothing after this, so without it `pi-land` would read the previous phase's `done` and land
+      # a half-finished tree; with it the record says `running` and the land refuses.
+      if jq -n \
+        --arg id "$stamp" \
+        --arg stage task \
+        --arg created "$started" \
+        --arg started "$started" \
+        --arg slug "task-$task-$phase" \
+        --arg unit "$unit" \
+        '{
+          plan: {argv: [], env: []},
+          run: {
+            id: $id, stage: $stage, state: "running", created: $created,
+            started: $started, ended: null, duration_s: 0, exit: null,
+            verdict: null, result: null, slug: $slug,
+            unit: (if $unit == "" then null else $unit end),
+            log_bytes: 0,
+            error: null
+          }
+        }' >"$task_dir/.run.json.$$"; then
+        mv -f "$task_dir/.run.json.$$" "$task_dir/run.json"
+      else
+        echo "pi-run: could not write the running record in $task_dir/run.json" >&2
+        rm -f "$task_dir/.run.json.$$"
+      fi
+
       # The brief names what the phase must produce; brief.md in the task dir, dropped by the
       # prep step, carries the issue's acceptance criteria because the cage cannot fetch them.
       brief="You are the $role for task \"$task\", phase \"$phase\"."
