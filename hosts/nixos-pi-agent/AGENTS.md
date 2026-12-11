@@ -336,7 +336,9 @@ bounded to the newest 30 comments with the full thread beside it as `*-full.md` 
 appended to the prompt; `pi-land comment -task <id> -n <N> -file handoff/<phase>.md`
 carries a phase's handoff back onto the thread. `pi-run task` refuses a task whose `clone/` is missing. Done is the handoff file: `pi` exits, `pi-run` checks
 `$task_dir/$handoff` (default `handoff/<phase>.md`), exits 0 only when it exists — a missing
-one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir.
+one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir. A phase
+the cap closes **after** its handoff is on disk is `done`, not `failed`: the document is the
+contract, and pi can spend minutes producing its closing message after writing it.
 Under the lock, before pi starts, `work/` is emptied: it is per-phase scratch, and a file a
 dead phase left behind must not ride into the next phase's land. The same scratch is bounded
 at the filesystem level by `systemd.tmpfiles.rules`: `work/<task>/work` empties on every

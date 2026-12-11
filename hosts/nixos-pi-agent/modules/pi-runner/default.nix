@@ -662,6 +662,18 @@
         run_state=failed
         run_error="no handoff: $task_dir/$handoff does not exist; the phase ended without its document"
         rc=4
+      # The cap is not the phase's verdict. pi writes its document and can spend minutes producing
+      # the closing message; timeout(1) answers 124 and systemd's backstop 137. A non-empty handoff
+      # is the contract — `pi-run task` exits 0 only when it exists — so the phase is done.
+      elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        if [ -s "$task_dir/$handoff" ]; then
+          run_state=done
+          rc=0
+          printf 'pi-run: the cap closed pi after the handoff was written; the phase is done\n' | tee -a "$console"
+        else
+          run_state=failed
+          run_error="the cap closed the phase before its handoff: $task_dir/$handoff is missing or empty"
+        fi
       elif [ "$rc" -ne 0 ]; then
         run_state=failed
       fi
