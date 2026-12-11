@@ -275,6 +275,13 @@
         # The run gets its own `timeout` inside; this is the backstop for a process that ignores
         # TERM — a minute above it, so the inner kill normally wins and the row still closes.
         props=()
+        # A task phase's files are edited afterwards by `pi-land`, which shares the `pi-runner`
+        # group: without the group-writable bit a SPEC.md the model wrote cannot be appended to,
+        # and the close that splits an issue would fail after creating it. Battery runs keep the
+        # default umask; nothing outside the run writes their rows.
+        if [ "''${1:-}" = "task" ]; then
+          props+=("--property=UMask=0002")
+        fi
         cap=$(scan_max_runtime "$@")
         # A malformed value is left alone here: the run refuses it with a message that names the
         # flag, and arithmetic on it would exit with bash's own complaint instead.
