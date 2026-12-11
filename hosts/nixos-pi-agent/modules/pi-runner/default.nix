@@ -566,6 +566,10 @@
           brief="$brief Read the specification, the pull request and the reviewer's findings. Consolidate what was approved and respect the dependencies. Answer every reviewer finding in the handoff as a short table — finding, then 'fixed' with the file and line, or 'not fixed' with the reason — and say plainly when you changed nothing and why. Write under work/ only when a change is actually needed."
           ;;
       esac
+      # Nothing here decides a question on the human's behalf: the agents propose, the human
+      # decides. A phase that cannot proceed writes the question to work/BLOCKED.md and stops; the
+      # run ends failed (exit 5) and the failure note quotes the question on the thread.
+      brief="$brief If you cannot proceed without a human decision, do not take it: write the question to $task_dir/work/BLOCKED.md and stop. The run will end and the question will be asked on the thread."
       # The conversation files `pi-land sync` drops into the task dir: issue.md
       # for an issue thread, pr.md for a pull request's (body, comments and
       # review comments). They are read-only inputs — the agent replies through
@@ -600,11 +604,18 @@
       # code that says "pi finished, the document did not".
       run_state=done
       run_error=
+      # A phase that cannot decide does not invent an answer: it writes work/BLOCKED.md and stops.
+      # The state is failed so nothing lands, and the question is what the failure note quotes;
+      # 5 is the code that says "the phase asks the human".
+      if [ -f "$task_dir/work/BLOCKED.md" ]; then
+        run_state=failed
+        run_error="the phase asks the human: $(head -c 600 "$task_dir/work/BLOCKED.md" | tr '\n' ' ')"
+        rc=5
       # A truncation is a state of its own: pi exits non-zero when its output cap cuts the
       # answer, so without this the record would say "failed" and hide the cause. `pi-land`
       # refuses to land a "degenerated" record (DECISIONS.md, 2026-12-08, D5), and the console
       # is the only place the sentence survives — pi writes no verdict for a task.
-      if grep -q -e 'Response was truncated' -e 'the model reached its output token limit' "$console" 2>/dev/null; then
+      elif grep -q -e 'Response was truncated' -e 'the model reached its output token limit' "$console" 2>/dev/null; then
         run_state=degenerated
         run_error="degenerated: pi stopped at its output token limit; the phase is not landable; console $console"
       elif [ "$rc" -eq 0 ] && [ ! -f "$task_dir/$handoff" ]; then
