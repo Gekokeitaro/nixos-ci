@@ -77,6 +77,18 @@ jobs:
             exit 1
           fi
 
+      # A loaded model holds the RAM a switch needs on the shared Proxmox host, and this host's
+      # earlier OOM (`pnpmDeps` killed) is what it looks like when it runs out. Free it first:
+      # llama-swap unloads on GET /unload (measured 2026-12-11; POST answers 405). A refused
+      # unload is a warning, never a stop — the model host may be down, and then nothing is loaded.
+      - name: Unload the model
+        run: |
+          if curl -fsS --max-time 10 http://192.168.18.11:8080/unload; then
+            echo "llama-swap: models unloaded"
+          else
+            echo "::warning::could not unload the models; the switch may run short of memory"
+          fi
+
       # The aiTests pin lags behind every time the ai-tests repository gains
       # commits. It is updated here, before building: the new rev ends up in
       # the job log, because this change is not committed. The command exits 1

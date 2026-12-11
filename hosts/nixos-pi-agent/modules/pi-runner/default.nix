@@ -606,18 +606,38 @@
         SANDBOX_TMP=$task_dir/tmp \
         SANDBOX_HANDOFF=$task_dir/handoff
       sid="task-$task-$phase-$(date -u +%Y%m%dT%H%M%SZ)"
+      # One invocation, so a retry is the same command with another session. PIPESTATUS is read
+      # inside the function, right after the pipeline: outside, it belongs to the function call.
+      run_pi() {
+        if [ -n "$max_runtime" ]; then
+          timeout --kill-after=30 "$max_runtime" bash "$harness/battery/bin/pi-guard" \
+            --print --session-id "$1" --session-dir "$task_dir/sessions" -nc \
+            --model "$model" "$brief" 2>&1 | tee -a "$console"
+        else
+          bash "$harness/battery/bin/pi-guard" \
+            --print --session-id "$1" --session-dir "$task_dir/sessions" -nc \
+            --model "$model" "$brief" 2>&1 | tee -a "$console"
+        fi
+        return "''${PIPESTATUS[0]}"
+      }
       set +e
-      if [ -n "$max_runtime" ]; then
-        timeout --kill-after=30 "$max_runtime" bash "$harness/battery/bin/pi-guard" \
-          --print --session-id "$sid" --session-dir "$task_dir/sessions" -nc \
-          --model "$model" "$brief" 2>&1 | tee -a "$console"
-      else
-        bash "$harness/battery/bin/pi-guard" \
-          --print --session-id "$sid" --session-dir "$task_dir/sessions" -nc \
-          --model "$model" "$brief" 2>&1 | tee -a "$console"
-      fi
-      rc=''${PIPESTATUS[0]}
+      run_pi "$sid"
+      rc=$?
       set -e
+
+      # OmniRoute closes a slow stream with a `chatcmpl-keepalive` completion (measured 2026-12-11:
+      # 62 s of reasoning, then a stop with usage 0 and responseModel "keepalive"). pi reads it as
+      # the phase's final answer, writes nothing and exits 0. That is a gateway fault, not the
+      # phase's, and one fresh session is the whole remedy; the retry is named in the console.
+      if [ "$rc" -eq 0 ] && [ ! -f "$task_dir/$handoff" ] &&
+        grep -qs '"responseModel":"keepalive"' "$task_dir/sessions/"*"$sid"*.jsonl; then
+        sid="$sid-r2"
+        echo "pi-run: the gateway closed with a keepalive completion; retrying the phase once (session $sid)" | tee -a "$console"
+        set +e
+        run_pi "$sid"
+        rc=$?
+        set -e
+      fi
 
       # done is the handoff file, not the exit code alone: pi can exit 0 without writing it.
       # A missing handoff turns the exit non-zero so the service reads failed, and 4 is the
