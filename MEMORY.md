@@ -86,7 +86,11 @@ deliberate inventory for later trials, not garbage, and it is not tracked as a t
 `n8n-factory` key without a passphrase as the credential `pi-agent .24` (id `piagent024cred01`, host
 `.24`, user `nixos-pi-agent`); its public half sits in `/home/nixos-pi-agent/.ssh/authorized_keys`
 because sshd reads `%h/.ssh/authorized_keys`, and it is declared in the host's `configuration.nix`
-so the next dispatch makes it permanent — `ssh -i` from `.22` already answers `hostname` |
+so the next dispatch makes it permanent — `ssh -i` from `.22` already answers `hostname`. **Owed
+(2026-12-11):** the host runs a `pi-land`/`pi-run` from before `ai-tests 22acb5b` (PR review sync,
+`comment -spec`, symlink refusals, token out of argv) and `c8a1962` (the `running` task record) and
+before `nixos-ci 4ff6c38` (that record); push both, bump `aiTestsRev`, dispatch `deploy-pi-agent`,
+then import the 101-node door |
 
 `nixos-forgejo` hosts Forgejo with Actions active and registration closed. **The factory's bot
 exists (2026-12-10):** user `pi-bot` (id 3, not admin), collaborator with write on
