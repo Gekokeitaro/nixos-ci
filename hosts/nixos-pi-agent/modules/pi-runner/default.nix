@@ -572,14 +572,14 @@
       # Living documentation: each phase leaves its typed section for the wiki. It is a mirror with
       # links, never a second spec and never a decision channel.
       case "$phase" in
-        plan) doc='## Plan — the problem in two sentences, the outcome in one, the acceptance examples, scope and non-goals. Link the specification; do not repeat it.' ;;
-        implement) doc='## What changed — the behaviour delta and the files in plain language; then ## Run and verify — the exact commands, the output or exit code you observed, and the log. State facts, not intentions.' ;;
-        review) doc='## Review — the verdict, the evidence (command, test or PR line), the residual risk. Link each finding; do not restate the specification.' ;;
-        integrate) doc='## Use it — invocation, configuration, inputs and outputs, limits; then ## Decisions — accepted decisions only, one line each with a link, and mark a superseded one. Operational facts only.' ;;
-        supervise) doc='## Status — the current phase, the next action and its owner, what you verified and what you could not. Index, do not summarise the rest of the page.' ;;
+        plan) doc='## At a glance — the first sentence says what this is and where it stands; then the problem in two sentences, the outcome in one, the acceptance examples, scope and non-goals. Link the specification; do not repeat it.' ;;
+        implement) doc='## What changed — the behaviour delta and the files in plain language; then ## Run, verify, recover — prerequisites, numbered commands, the output or exit code you observed, what to do if it fails, the rollback, and when to stop. Facts, not intentions.' ;;
+        review) doc='## Review — the verdict in the first line, then the evidence (command, test or PR line) and the residual risk. Link each finding; do not restate the specification.' ;;
+        integrate) doc='## Use it — invocation, configuration, inputs and outputs, limits, and what it does not do; then ## Decisions — accepted decisions only, one line each with a link, and mark a superseded one; then ## Related — at most five scented links (a durable page or another task).' ;;
+        supervise) doc='## Status — the current phase, the next action and its owner, what you verified and what you could not. Run the page check: a cold reader must name the system, the task and the prerequisite; no copied spec, no smuggled decision, no link labelled "here".' ;;
         *) doc='## Notes — what a human would need to know.' ;;
       esac
-      brief="$brief Finally, write $task_dir/work/wiki.md for a human who will develop, understand and use this later: ${doc} Link the issue, the specification and the pull request instead of copying them; never record a decision there, and never write a promise in the future tense."
+      brief="$brief Finally, write $task_dir/work/wiki.md for a human who will develop, understand and use this later: ${doc} Write for a junior who has never seen this project and for someone coming back in six months: sentences under twenty words, active voice, present tense, one idea per paragraph, an acronym expanded the first time, and a project term linked to the Glossary. Keep each section under its cap (At a glance 180 words, What changed and Run, verify, recover 220 together, Review 120, Use it and Decisions 200, Status 80) and the whole file under 700: the wiki is a map, not a bible. Link the issue, the specification and the pull request instead of copying them, and in the text link only where the reader must go — a Glossary term or a durable page — at most five links. Never record a decision there, and never write a promise in the future tense."
       # Nothing here decides a question on the human's behalf: the agents propose, the human
       # decides. A phase that cannot proceed writes the question to work/BLOCKED.md and stops; the
       # run ends failed (exit 5) and the failure note quotes the question on the thread.
