@@ -580,7 +580,7 @@
         review) doc='## Review — the verdict in the first line, then the evidence (command, test or PR line) and the residual risk. Link each finding; do not restate the specification.' ;;
         integrate) doc='## Use it — invocation, configuration, inputs and outputs, limits, and what it does not do; then ## Decisions — accepted decisions only, one line each with a link, and mark a superseded one; then ## Related — at most five scented links (a durable page or another task).' ;;
         supervise) doc='## Status — the current phase, the next action and its owner, what you verified and what you could not. Run the page check: a cold reader must name the system, the task and the prerequisite; no copied spec, no smuggled decision, no link labelled "here".' ;;
-        curate) doc='' ;;
+        curate) doc="" ;;
         *) doc='## Notes — what a human would need to know.' ;;
       esac
       [ -n "$doc" ] &&
