@@ -565,6 +565,9 @@
         integrate)
           brief="$brief Read the specification, the pull request and the reviewer's findings. Consolidate what was approved and respect the dependencies. Answer every reviewer finding in the handoff as a short table — finding, then 'fixed' with the file and line, or 'not fixed' with the reason — and say plainly when you changed nothing and why. Write under work/ only when a change is actually needed."
           ;;
+        supervise)
+          brief="$brief This phase is a reading, not a change: do not edit code, do not open or close issues, do not approve or merge anything. Read the issue thread, the specification and the pull request thread, and answer the human's question only from what you can verify. Write the handoff in exactly these sections: '## What I read'; '## Traceability', one line per acceptance criterion with the evidence that meets it or the gap; '## Handoff gaps', naming the role and the artefact it did not deliver; '## Open questions for the human'; '## What I could not verify'. End with: this is a reading, not an approval; the merge is yours."
+          ;;
       esac
       # Nothing here decides a question on the human's behalf: the agents propose, the human
       # decides. A phase that cannot proceed writes the question to work/BLOCKED.md and stops; the
