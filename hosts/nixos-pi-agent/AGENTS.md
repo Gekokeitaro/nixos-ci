@@ -72,8 +72,9 @@ this unprivileged LXC can load no BPF program (gate B1, 2026-12-09).
   hand) and joins `pi-runner` for the task clones under
   `/var/lib/pi-agent/work/` (0770). Its verbs: `prep` lays out a task dir,
   the default lands a phase, `sync` pulls an issue/PR thread into the task
-  dir as `issue.md`/`pr.md` and `comment` posts a file back onto it — the
-  factory's only conversation channel with the repo.
+  dir as `issue.md`/`pr.md`, `comment` posts a file back onto it, and `issue`
+  opens a new issue from a file the phase wrote (first line the title) — the
+  split gesture, since the cage cannot reach Forgejo.
 - `ai-tests` pinned by revision and SRI in `configuration.nix` (`pkgs.fetchgit`) and
   packaged by `packages/ai-tests-harness` into `battery/` plus the `node_modules`
   (`jsdom`, `@earendil-works/pi-ai`) that `run.sh` resolves through `NODE_PATH`, with
