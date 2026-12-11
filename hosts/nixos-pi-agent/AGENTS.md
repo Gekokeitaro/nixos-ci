@@ -350,6 +350,19 @@ evaluation — a dispatch that never reaches the host (2026-12-11, the wiki sent
 braces is safe. There is no `nix` on the dev host, so this is caught by the dispatch, not by a test:
 read the line you added as Nix before pushing.
 
+### The curator
+
+`--role curator` with `--phase curate` is the one phase that is not a task: it maintains the wiki's
+four durable pages (`Architecture`, `How to Run`, `Decisions`, `Glossary`) and never a task page.
+The cage still has no network, so the pages reach it as files: `pi-land wiki -task _curator -export
+wiki` writes them into `$task_dir/wiki/` — a sibling of `work/`, because `pi-run` empties `work/`
+under its lock before the phase starts — and the phase writes the pages it changes under
+`$task_dir/work/wiki/`. The door publishes each one with `pi-land wiki -page <Title> -file
+work/wiki/<Title>.md`. It runs only while the factory is idle (no running or queued run, no open
+issue with `pi:plan` or `pi:approved`), has no issue and no branch, and decides nothing: a decision
+is appended, a replaced one is marked `Superseded by`, and a page past its review date gets a
+`Review due` line.
+
 ### Operating the factory from n8n
 
 n8n has two surfaces on this host, both already in place:

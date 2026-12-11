@@ -395,8 +395,8 @@
       [[ "$phase" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] ||
         die "--phase must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, got '$phase'"
       case "$role" in
-        planner|implementer|integrator|reviewer|supervisor) ;;
-        *) die "--role must be one of planner, implementer, integrator, reviewer, supervisor; got '$role'";;
+        planner|implementer|integrator|reviewer|supervisor|curator) ;;
+        *) die "--role must be one of planner, implementer, integrator, reviewer, supervisor, curator; got '$role'";;
       esac
       [ -z "$issue" ] || [[ "$issue" =~ ^[0-9]+$ ]] ||
         die "--issue must be a positive integer, got '$issue'"
@@ -568,6 +568,9 @@
         supervise)
           brief="$brief This phase is a reading, not a change: do not edit code, do not open or close issues, do not approve or merge anything. Read the issue thread, the specification and the pull request thread, and answer the human's question only from what you can verify. Write the handoff in exactly these sections: '## What I read'; '## Traceability', one line per acceptance criterion with the evidence that meets it or the gap; '## Handoff gaps', naming the role and the artefact it did not deliver; '## Open questions for the human'; '## What I could not verify'. End with: this is a reading, not an approval; the merge is yours."
           ;;
+        curate)
+          brief="$brief This phase is maintenance of the durable wiki pages, not a change to the code: do not edit the clone, do not open or close issues, do not approve or merge anything. The pages the wiki has are materialized at $task_dir/wiki/ — a page the wiki does not have yet is absent from it. Read every one before writing. Then write, under $task_dir/work/wiki/, only the pages that must change, each as a full page: copy the existing text, keep every section a reader relies on, and add or correct the minimum. A decision is appended, never rewritten; a replaced decision gets 'Superseded by <the newer one>'; the glossary grows only with terms the project now uses; 'How to Run' changes only when a command or a dependency changed; 'Architecture' only when a boundary or a data flow changed. A page past its review date gets a line '> **Review due:** <date>' at the top. If nothing must change, write nothing. Write the handoff as what you changed page by page, and what you checked and could not verify."
+          ;;
       esac
       # Living documentation: each phase leaves its typed section for the wiki. It is a mirror with
       # links, never a second spec and never a decision channel.
@@ -577,9 +580,11 @@
         review) doc='## Review — the verdict in the first line, then the evidence (command, test or PR line) and the residual risk. Link each finding; do not restate the specification.' ;;
         integrate) doc='## Use it — invocation, configuration, inputs and outputs, limits, and what it does not do; then ## Decisions — accepted decisions only, one line each with a link, and mark a superseded one; then ## Related — at most five scented links (a durable page or another task).' ;;
         supervise) doc='## Status — the current phase, the next action and its owner, what you verified and what you could not. Run the page check: a cold reader must name the system, the task and the prerequisite; no copied spec, no smuggled decision, no link labelled "here".' ;;
+        curate) doc='' ;;
         *) doc='## Notes — what a human would need to know.' ;;
       esac
-      brief="$brief Finally, write $task_dir/work/wiki.md for a human who will develop, understand and use this later: ''${doc} Write for a junior who has never seen this project and for someone coming back in six months: sentences under twenty words, active voice, present tense, one idea per paragraph, an acronym expanded the first time, and a project term linked to the Glossary. Keep each section under its cap (At a glance 180 words, What changed and Run, verify, recover 220 together, Review 120, Use it and Decisions 200, Status 80) and the whole file under 700: the wiki is a map, not a bible. Link the issue, the specification and the pull request instead of copying them, and in the text link only where the reader must go — a Glossary term or a durable page — at most five links. Never record a decision there, and never write a promise in the future tense."
+      [ -n "$doc" ] &&
+        brief="$brief Finally, write $task_dir/work/wiki.md for a human who will develop, understand and use this later: ''${doc} Write for a junior who has never seen this project and for someone coming back in six months: sentences under twenty words, active voice, present tense, one idea per paragraph, an acronym expanded the first time, and a project term linked to the Glossary. Keep each section under its cap (At a glance 180 words, What changed and Run, verify, recover 220 together, Review 120, Use it and Decisions 200, Status 80) and the whole file under 700: the wiki is a map, not a bible. Link the issue, the specification and the pull request instead of copying them, and in the text link only where the reader must go — a Glossary term or a durable page — at most five links. Never record a decision there, and never write a promise in the future tense."
       # Nothing here decides a question on the human's behalf: the agents propose, the human
       # decides. A phase that cannot proceed writes the question to work/BLOCKED.md and stops; the
       # run ends failed (exit 5) and the failure note quotes the question on the thread.
