@@ -260,6 +260,11 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   `pi-seed` is active, that `pi-fence` is `active`, and that `sudo -n -u pi-runner pi-fence-check`
   passes. A key cannot authorise itself, so the first deployment of this host is manual, from the
   parent repository.
+- **Build on `nixos-ci`, never on this host.** The LXC has 16 GiB and a direct `nixos-rebuild` died
+  with SIGKILL while building `ai-tests-harness`'s `pnpmDeps` (2026-12-11). The workflow already
+  builds remotely (`--target-host`); a manual deploy does the same from `.10` with the runner's
+  deploy key, so the host only receives store paths and activates them. A switch that starts
+  building here is a mistake, not a slow host.
 
 ## Modification guide
 
