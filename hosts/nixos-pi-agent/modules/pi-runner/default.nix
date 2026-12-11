@@ -563,7 +563,7 @@
           brief="$brief Read the specification in the issue thread and the change: judge it against the acceptance criteria, name each finding with its file and line, and do not touch the code you review."
           ;;
         integrate)
-          brief="$brief Read the specification in the issue thread and the pull request: consolidate what was approved, respect the dependencies, and write under work/ only when a change is actually needed."
+          brief="$brief Read the specification, the pull request and the reviewer's findings. Consolidate what was approved and respect the dependencies. Answer every reviewer finding in the handoff as a short table — finding, then 'fixed' with the file and line, or 'not fixed' with the reason — and say plainly when you changed nothing and why. Write under work/ only when a change is actually needed."
           ;;
       esac
       # The conversation files `pi-land sync` drops into the task dir: issue.md
