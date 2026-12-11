@@ -18,13 +18,13 @@
   # revision GitLab does not have fails the fetch on rebuild.
   # `nix-prefetch-git` (command in this host's AGENTS.md) prints the SRI for the next bump.
   # Paste rev and hash together; never one of them.
-  aiTestsRev = "77c65ab879db820b7aca25249ad1ac4dd568239b";
+  aiTestsRev = "e13cc6903966b9d7e1ac7a82bbe76ac8d5118f54";
   aiTests = pkgs.fetchgit {
     url = "https://gitlab.com/Gekokeitaro/ai-tasks-tests.git";
     rev = aiTestsRev;
     # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
     fetchSubmodules = false;
-    hash = "sha256-vFVoLkRDkOEvh5/CrrusLBAwREe8BGN/fq9hQrsVh1E=";
+    hash = "sha256-J9dIPRuYkoL8PSaHUKOWVnAFCeFZ0r0rSixOwaqT254=";
   };
 
   # The runnable harness: `battery/` plus the `node_modules` (jsdom, pi-ai) `run.sh` resolves
