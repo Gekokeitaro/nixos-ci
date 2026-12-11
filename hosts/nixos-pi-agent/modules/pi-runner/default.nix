@@ -524,13 +524,14 @@
         --arg created "$started" \
         --arg started "$started" \
         --arg slug "task-$task-$phase" \
+        --arg phase "$phase" \
         --arg unit "$unit" \
         '{
           plan: {argv: [], env: []},
           run: {
             id: $id, stage: $stage, state: "running", created: $created,
             started: $started, ended: null, duration_s: 0, exit: null,
-            verdict: null, result: null, slug: $slug,
+            verdict: null, result: null, phase: $phase, slug: $slug,
             unit: (if $unit == "" then null else $unit end),
             log_bytes: 0,
             error: null
@@ -560,7 +561,7 @@
           brief="$brief Read the specification first: it is the newest comment on the issue that begins with Specification, and it wins over the earlier discussion. There is no SPEC.md in the clone. Change only what it asks, and write the handoff as what you changed, what you left out and why."
           ;;
         review)
-          brief="$brief Read the specification in the issue thread and the change: judge it against the acceptance criteria, name each finding with its file and line, and do not touch the code you review."
+          brief="$brief Read the specification in the issue thread and the change: judge it against the acceptance criteria, name each finding with its file and line, and do not touch the code you review — write only the handoff and work/wiki.md, and a change you would make goes in the handoff as a finding, never into work/."
           ;;
         integrate)
           brief="$brief Read the specification, the pull request and the reviewer's findings. Consolidate what was approved and respect the dependencies. Answer every reviewer finding in the handoff as a short table — finding, then 'fixed' with the file and line, or 'not fixed' with the reason — and say plainly when you changed nothing and why. Write under work/ only when a change is actually needed."
@@ -664,6 +665,7 @@
         --argjson duration "$(( $(date -u +%s) - started_epoch ))" \
         --argjson exit "$rc" \
         --arg slug "$slug" \
+        --arg phase "$phase" \
         --arg unit "$unit" \
         --argjson log_bytes "$(wc -c <"$console" | tr -d ' ')" \
         --arg error "$run_error" \
@@ -673,7 +675,7 @@
           run: {
             id: $id, stage: $stage, state: $state, created: $created,
             started: $started, ended: $ended, duration_s: $duration, exit: $exit,
-            verdict: null, result: null, slug: $slug,
+            verdict: null, result: null, phase: $phase, slug: $slug,
             unit: (if $unit == "" then null else $unit end),
             log_bytes: $log_bytes,
             error: (if $error == "" then null else $error end)
