@@ -11,20 +11,20 @@
   # has no `.git`, so `git rev-parse` there would answer `unknown` — and the harness package bakes
   # it into `battery/REVISION`.
   #
-  # `9f4dccd` carries the merge gate's review sync, `comment -spec`, the symlink refusals and the
+  # `b09be9a` carries the merge gate's review sync, `comment -spec`, the symlink refusals and the
   # token out of git's argv (`ai-tests`, 2026-12-11); its fetchgit SRI was taken with
   # `nix-prefetch-git` on `nixos-ci`. `packages/ai-tests-harness`'s `pnpmDeps` hash still holds:
   # `pnpm-lock.yaml` did not change since `a6b8135`. The pin still has to stay fetchable — a
   # revision GitLab does not have fails the fetch on rebuild.
   # `nix-prefetch-git` (command in this host's AGENTS.md) prints the SRI for the next bump.
   # Paste rev and hash together; never one of them.
-  aiTestsRev = "9f4dccdb48b94f38b14db068e2bf187a41032099";
+  aiTestsRev = "b09be9abbbdda7505f103f49286f5b4cf68a7854";
   aiTests = pkgs.fetchgit {
     url = "https://gitlab.com/Gekokeitaro/ai-tasks-tests.git";
     rev = aiTestsRev;
     # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
     fetchSubmodules = false;
-    hash = "sha256-9A4nRyT6Aq4pG7ZsTa87RsSdewjMQh9iikXK3EbDzOY=";
+    hash = "sha256-D0XIpk3z8rsWDlXfhYWB82OcTnh68J+/P2ziOlRiUak=";
   };
 
   # The runnable harness: `battery/` plus the `node_modules` (jsdom, pi-ai) `run.sh` resolves

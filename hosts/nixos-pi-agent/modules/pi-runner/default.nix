@@ -569,6 +569,17 @@
           brief="$brief This phase is a reading, not a change: do not edit code, do not open or close issues, do not approve or merge anything. Read the issue thread, the specification and the pull request thread, and answer the human's question only from what you can verify. Write the handoff in exactly these sections: '## What I read'; '## Traceability', one line per acceptance criterion with the evidence that meets it or the gap; '## Handoff gaps', naming the role and the artefact it did not deliver; '## Open questions for the human'; '## What I could not verify'. End with: this is a reading, not an approval; the merge is yours."
           ;;
       esac
+      # Living documentation: each phase leaves its typed section for the wiki. It is a mirror with
+      # links, never a second spec and never a decision channel.
+      case "$phase" in
+        plan) doc='## Plan — the problem in two sentences, the outcome in one, the acceptance examples, scope and non-goals. Link the specification; do not repeat it.' ;;
+        implement) doc='## What changed — the behaviour delta and the files in plain language; then ## Run and verify — the exact commands, the output or exit code you observed, and the log. State facts, not intentions.' ;;
+        review) doc='## Review — the verdict, the evidence (command, test or PR line), the residual risk. Link each finding; do not restate the specification.' ;;
+        integrate) doc='## Use it — invocation, configuration, inputs and outputs, limits; then ## Decisions — accepted decisions only, one line each with a link, and mark a superseded one. Operational facts only.' ;;
+        supervise) doc='## Status — the current phase, the next action and its owner, what you verified and what you could not. Index, do not summarise the rest of the page.' ;;
+        *) doc='## Notes — what a human would need to know.' ;;
+      esac
+      brief="$brief Finally, write $task_dir/work/wiki.md for a human who will develop, understand and use this later: ${doc} Link the issue, the specification and the pull request instead of copying them; never record a decision there, and never write a promise in the future tense."
       # Nothing here decides a question on the human's behalf: the agents propose, the human
       # decides. A phase that cannot proceed writes the question to work/BLOCKED.md and stops; the
       # run ends failed (exit 5) and the failure note quotes the question on the thread.
