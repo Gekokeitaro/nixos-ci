@@ -650,10 +650,11 @@
       set -e
 
       # OmniRoute closes a slow stream with a `chatcmpl-keepalive` completion (measured 2026-12-11:
-      # 62 s of reasoning, then a stop with usage 0 and responseModel "keepalive"). pi reads it as
-      # the phase's final answer, writes nothing and exits 0. That is a gateway fault, not the
-      # phase's, and one fresh session is the whole remedy; the retry is named in the console.
-      if [ "$rc" -eq 0 ] && [ ! -f "$task_dir/$handoff" ] &&
+      # 62 s of reasoning, then a stop with usage 0 and responseModel "keepalive"), and its
+      # keepalive can also starve pi's 300 s stream-idle limit: "Stream produced no non-ping SSE
+      # event within 300000ms". Both are gateway faults, not the phase's, and one fresh session is
+      # the whole remedy; the retry is named in the console.
+      if [ ! -f "$task_dir/$handoff" ] &&
         grep -qs '"responseModel":"keepalive"' "$task_dir/sessions/"*"$sid"*.jsonl; then
         sid="$sid-r2"
         echo "pi-run: the gateway closed with a keepalive completion; retrying the phase once (session $sid)" | tee -a "$console"
