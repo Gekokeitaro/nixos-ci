@@ -1,5 +1,8 @@
 name: deploy-omniroute
 
+permissions:
+  contents: read
+
 on:
   push:
     branches:

@@ -1,0 +1,33 @@
+name: check
+
+# Evaluates both nixosConfigurations without building or switching. A broken
+# expression fails here, on the pull request, instead of at a deploy or at the
+# hourly mirror sync that arrives as a push to main. The `llamaswap-rocm`
+# branch is the `nixos-rebuild test` arm, so it is checked too; main is not,
+# because its push already deploys and a deploy evaluates the same tree.
+on:
+  pull_request:
+  push:
+    branches: [llamaswap-rocm]
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    name: evaluate both hosts
+    runs-on: host
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Evaluate nixos-llamaswap-rocm
+        run: nix eval --raw .#nixosConfigurations.nixos-llamaswap-rocm.config.system.build.toplevel.drvPath
+
+      - name: Evaluate nixos-pi-agent
+        run: nix eval --raw .#nixosConfigurations.nixos-pi-agent.config.system.build.toplevel.drvPath

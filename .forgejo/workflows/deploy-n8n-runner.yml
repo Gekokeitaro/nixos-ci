@@ -1,5 +1,8 @@
 name: deploy-n8n-runner
 
+permissions:
+  contents: read
+
 # `nixos-n8n-runner` hosts the ephemeral task runners that execute n8n Code
 # nodes. The switch restarts the runner container, which kills any Code task
 # in flight — tasks are seconds-to-minutes, unlike a battery, but a dispatch

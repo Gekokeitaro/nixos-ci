@@ -1,5 +1,8 @@
 name: deploy-pi-agent
 
+permissions:
+  contents: read
+
 # `nixos-pi-agent` is the closed run host, and its switch is not like the llama-swap
 # one: it restarts `pi-seed` and, whenever the run module changes, the slice a battery
 # lives in. A push trigger would therefore kill hours of work with nobody deciding to,

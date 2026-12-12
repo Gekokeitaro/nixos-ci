@@ -1,5 +1,8 @@
 name: deploy-llamaswap
 
+permissions:
+  contents: read
+
 # One file for both llama-swap hosts. **The file name is an API contract**: n8n
 # dispatches `deploy-llamaswap.yml` through
 # `POST /repos/{owner}/{repo}/actions/workflows/{workflowfilename}/dispatches`,

@@ -1,5 +1,8 @@
 name: deploy-n8n
 
+permissions:
+  contents: read
+
 # `nixos-n8n` runs the automation itself. The switch restarts the n8n
 # container, which kills every workflow execution in flight — including one
 # waiting on a battery or a form — so this workflow has no push trigger: run
