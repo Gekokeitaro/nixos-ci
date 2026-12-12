@@ -15,6 +15,5 @@ in {
       --temp .6 --top-p 0.95 --top-k 20 --repeat-penalty 1.1
       --chat-template-kwargs '{"enable_thinking":false}'
     '';
-    ttl = 600;
   };
 }

@@ -41,7 +41,5 @@ in {
         default = modelLib.profiles.thinking // {presence_penalty = 0.0;};
       }
     );
-
-    ttl = 600;
   };
 }

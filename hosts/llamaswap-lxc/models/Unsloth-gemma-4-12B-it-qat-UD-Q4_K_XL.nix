@@ -42,7 +42,6 @@ in {
     cmd = cardCmd;
 
     filters = commonFilters;
-    ttl = 600;
   };
 
   # The speculative preset, measured 2026-11-24 at the card's sampling. The two-family combination
@@ -62,6 +61,5 @@ in {
     '';
 
     filters = commonFilters;
-    ttl = 600;
   };
 }

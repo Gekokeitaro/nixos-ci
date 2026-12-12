@@ -36,6 +36,5 @@ in {
         presence_penalty = 0.0;
       }) modelLib.profiles.roles
     );
-    ttl = 600;
   };
 }

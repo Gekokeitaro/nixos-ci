@@ -21,6 +21,20 @@
     dry_penalty_last_n = 2048;
   };
 
+  # The served constants every entry inherits unless it writes its own.
+  # `ttl` is llama-swap's idle window: ten minutes, so loaded is not in use.
+  defaults = {
+    ttl = 600;
+  };
+
+  # The window limits a deploy must respect, owned here so the range check and
+  # its message read the same numbers: below 32k the working set does not fit,
+  # past 256k the models lose information retrieval.
+  policy = {
+    floor = 32768;
+    ceiling = 262144;
+  };
+
   # What the five role profiles hold equal, so no role can invalidate the spec preset
   # its `cmd` drafts with. `top_p` is 0.95 from `thinking`/`coding` instead of 0.8 from
   # `instruct`/`agent`: the reference's measured default id is `thinking`, so the roles
@@ -163,6 +177,8 @@
     hash = "sha256-5XaEuuQVYhGlVHPFpjvpdqQFo3q1vlrg5avx31NJxLI=";
   };
 in {
+  inherit defaults policy;
+
   # Host invariants: offload every layer to the GPU, flash attention, one slot and
   # the Jinja chat template. Every model on this host carries them.
   deviceArgs = ''
@@ -312,7 +328,7 @@ in {
     filters = builtins.toJSON (cfg.filters or {});
   in
     (lib.optional (ctx == null) "${id}: cmd has no --ctx-size")
-    ++ (lib.optional (ctx != null && (ctx < 32768 || ctx > 262144)) "${id}: --ctx-size ${toString ctx} is outside the 32768..262144 policy")
+    ++ (lib.optional (ctx != null && (ctx < policy.floor || ctx > policy.ceiling)) "${id}: --ctx-size ${toString ctx} is outside the ${toString policy.floor}..${toString policy.ceiling} policy")
     ++ (lib.optional (model == null) "${id}: --model is not /models/<folder>/<name>.gguf")
     ++ (lib.optional (builtins.length (lib.splitString "-ngl 99" cmd) != 2) "${id}: cmd must carry -ngl 99 exactly once (use modelLib.deviceArgs, not a copy)")
     ++ (lib.optional (lib.hasInfix "--spec-draft-" cmd && !(lib.hasInfix "draft-" specType)) "${id}: a --spec-draft-* knob with no draft family in --spec-type")

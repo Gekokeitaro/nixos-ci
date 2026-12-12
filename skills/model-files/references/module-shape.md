@@ -28,8 +28,9 @@ Three layers, one owner each. A value lives in exactly one of them.
 
 `models/lib/default.nix` is a plain attrset, not a function and not a builder. It
 returns text fragments and attrsets; the model file interpolates them into its own
-`{ "id" = { name; cmd; filters; ttl; }; }` and stays readable as a llama-swap
-entry. `models/default.nix` imports it with `import ./lib` and passes it to every
+`{ "id" = { name; cmd; filters; ttl?; }; }` and stays readable as a llama-swap
+entry. `ttl` is optional: `models/default.nix` applies `modelLib.defaults.ttl`
+(600) unless the entry sets its own. `models/default.nix` imports it with `import ./lib` and passes it to every
 file as `modelLib`. `lib/` is a directory, and `isModelFile` only accepts regular
 files, so the library is invisible to the merge.
 
@@ -41,7 +42,7 @@ files, so the library is invisible to the merge.
     name = "Model Id";
     cmd = "...";
     filters = ...;
-    ttl = 600;
+    # ttl is optional: the merge applies modelLib.defaults.ttl (600) when absent.
   };
 }
 ```
@@ -116,7 +117,7 @@ carries the majority or measured value, never a proof about another GGUF.
 - Format flags that change the wire protocol: `--reasoning-preserve`,
   `--reasoning-format`, `--reasoning-effort`, `--chat-template-kwargs`.
 - The speculative preset and its knobs.
-- `ttl`, and the header comments.
+- `ttl` when it must differ from the default, and the header comments.
 
 ## Where each flag goes
 
@@ -222,7 +223,6 @@ in {
     cmd = commonCmd;
 
     filters = commonFilters;
-    ttl = 600; # Seconds the model stays loaded before llama-swap unloads it.
   };
 
   "Model Id MTP" = {
@@ -234,7 +234,6 @@ in {
     '';
 
     filters = commonFilters;
-    ttl = 600;
   };
 }
 ```

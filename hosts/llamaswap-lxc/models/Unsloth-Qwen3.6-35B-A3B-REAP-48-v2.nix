@@ -64,7 +64,5 @@ in {
         implementer = modelLib.profiles.roles.implementer // {repeat_penalty = 1.05;};
       }
     );
-
-    ttl = 600;
   };
 }

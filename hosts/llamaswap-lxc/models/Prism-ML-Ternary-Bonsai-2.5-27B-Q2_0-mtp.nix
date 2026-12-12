@@ -29,6 +29,5 @@ in {
       -b 256 -ub 128 -ctk f16 -ctv f16
       --ctx-size 32768
     '';
-    ttl = 600;
   };
 }

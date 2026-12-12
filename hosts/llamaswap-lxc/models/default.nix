@@ -17,7 +17,11 @@
     (name: _: import (./. + "/${name}") {inherit llama-server modelLib;})
     modelFiles;
 
-  models = lib.foldl' lib.attrsets.unionOfDisjoint {} modelSets;
+  # The library owns the constants every entry shares: `ttl` is applied here, and a
+  # model file that needs another value still overrides it with `//`.
+  models = lib.mapAttrs
+    (_: cfg: {ttl = modelLib.defaults.ttl;} // cfg)
+    (lib.foldl' lib.attrsets.unionOfDisjoint {} modelSets);
 
   # Poka-yoke: the same rules the library states, applied to every entry. A failure
   # is a list of the offending ids, so the deploy stops at evaluation, not at a load.

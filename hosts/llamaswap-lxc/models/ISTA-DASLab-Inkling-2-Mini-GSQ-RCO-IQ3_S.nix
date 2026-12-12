@@ -26,6 +26,5 @@ in {
       -b 256 -ub 128 -ctk q8_0 -ctv q8_0
       --ctx-size 32768
     '';
-    ttl = 600;
   };
 }

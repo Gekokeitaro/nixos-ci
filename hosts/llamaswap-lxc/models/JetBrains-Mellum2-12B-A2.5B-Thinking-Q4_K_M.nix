@@ -13,6 +13,5 @@ in {
       --ctx-size 65536
       --temp 0.6 --top-p 0.95 --top-k 20
     '';
-    ttl = 600;
   };
 }

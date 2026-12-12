@@ -44,6 +44,5 @@ in {
         top_p = 0.95;
       }) modelLib.profiles.roles
     );
-    ttl = 600;
   };
 }

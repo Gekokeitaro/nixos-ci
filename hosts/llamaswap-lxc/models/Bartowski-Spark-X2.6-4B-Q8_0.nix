@@ -38,7 +38,5 @@ in {
     # `:instruct` changes meaning here: it used to be `noThink` alone and is now the
     # library's role — same closed thinking block, at the role's 0.7.
     filters = modelLib.mkFilters modelLib.profiles.roles;
-
-    ttl = 600;
   };
 }
