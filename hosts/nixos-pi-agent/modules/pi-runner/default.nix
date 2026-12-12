@@ -629,7 +629,7 @@
         run_pi "$1" &
         pi_pid=$!
         while kill -0 "$pi_pid" 2>/dev/null; do
-          if [ -s "$task_dir/$handoff" ]; then
+          if [ -s "$task_dir/$handoff" ] && [ -s "$task_dir/work/wiki.md" ]; then
             sleep 20
             if kill -0 "$pi_pid" 2>/dev/null; then
               kill -TERM "$pi_pid" 2>/dev/null
