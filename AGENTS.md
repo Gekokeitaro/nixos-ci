@@ -67,9 +67,8 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 │   │   ├── default.nix        # Aggregates modules: nvf + sops-nix.
 │   │   ├── nvf/
 │   │   └── sops-nix/
-│   ├── secrets/
-│   │   └── postgresql-shared.yaml  # Shared DB passwords (n8n, hindsight).
-│   └── secrets.yaml
+│   └── secrets/
+│       └── postgresql-shared.yaml  # Shared DB passwords (n8n, hindsight).
 ├── evals/                     # Trigger fixtures, one JSON per skill (see SKILLS.md).
 ├── hosts/
 │   ├── llamaswap-lxc/         # llama-swap + llama-cpp (GPU)

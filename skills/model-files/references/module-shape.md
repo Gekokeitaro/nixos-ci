@@ -260,6 +260,7 @@ the library or in the host `AGENTS.md`.
 ## Archive
 
 ```bash
+mkdir -p hosts/llamaswap-lxc/models/archived
 git mv hosts/llamaswap-lxc/models/<file>.nix hosts/llamaswap-lxc/models/archived/<file>.nix
 ```
 

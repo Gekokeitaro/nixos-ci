@@ -101,5 +101,5 @@ surface only at deploy.
 
 ## Archive a model
 
-Move the file to `models/archived/`. It stays in the repository for reference, is
-no longer served, and needs no other edit.
+Move the file to `models/archived/`, creating that directory first (`mkdir -p`). It
+stays in the repository for reference, is no longer served, and needs no other edit.
