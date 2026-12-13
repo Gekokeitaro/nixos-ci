@@ -4,7 +4,7 @@ pkgs.writeShellApplication {
   runtimeInputs = with pkgs; [coreutils gawk git gnused jq nix-prefetch-git];
   text = ''
     REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-    TARGET_FILE="$REPO_ROOT/hosts/llamaswap-lxc/configuration.nix"
+    TARGET_FILE="$REPO_ROOT/hosts/llamaswap-lxc/modules/bench-runner.nix"
     REPO_URL="https://gitlab.com/Gekokeitaro/llama-bench-runner.git"
     BRANCH="main"
 
@@ -13,8 +13,8 @@ pkgs.writeShellApplication {
       exit 1
     fi
 
-    # The pin lives in the host's llamaBenchRunner block; it is read from there so
-    # the command stays correct if the file gains other fetchgit calls.
+    # The pin lives in the host's llamaBenchRunner block, now in modules/bench-runner.nix;
+    # it is read from there so the command stays correct if the file gains other fetchgit calls.
     read_pin() {
       sed -n '/llamaBenchRunner = pkgs.fetchgit/,/};/s/.*'"$1"' = "\([^"]*\)".*/\1/p' "$TARGET_FILE"
     }
