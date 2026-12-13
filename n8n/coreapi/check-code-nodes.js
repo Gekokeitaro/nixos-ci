@@ -608,7 +608,7 @@ checkConnectionShape("curator", cu);
 // 12. A data table with no rows emits nothing, and n8n skips the whole branch: the plan died at
 // `Tareas` with an empty factory_tasks before Prep. `alwaysOutputData` is a NODE property — inside
 // `parameters` n8n drops it on import without a word — and every table feeding a branch needs it.
-function tableFeedsDecision(name, w) {
+function checkTableFeedsDecision(name, w) {
   const bad = [];
   for (const [from, byType] of Object.entries(w.connections || {})) {
     const node = w.nodes.find((n) => n.name === from);
@@ -621,9 +621,9 @@ function tableFeedsDecision(name, w) {
   }
   ok(name + ": table nodes feeding a branch always emit an item", bad.length === 0, bad.join("; "));
 }
-tableFeedsDecision("door", fw);
-tableFeedsDecision("reconcile", rc);
-tableFeedsDecision("curator", cu);
+checkTableFeedsDecision("door", fw);
+checkTableFeedsDecision("reconcile", rc);
+checkTableFeedsDecision("curator", cu);
 
 // 13. Only an IF owns two branches. A two-output connection on any other node type silently drops the
 // second, which sent every plan turn down the "land" path while the comment path never ran.
