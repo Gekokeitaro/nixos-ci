@@ -82,9 +82,35 @@ check `active` in the response; if false, `POST …/activate` with the current `
 fail on any status other than 200. Run it from the host against `127.0.0.1:5678`; the API is
 not exposed beyond the LAN.
 
-**Test before enabling:** create a probe workflow with `POST`, PUT it twice with a changed
-name, activate/deactivate it, delete it, and watch `free -m` stay flat. That uses the key
-without touching the five workflows.
+### Activation
+
+- **`active` is deprecated in the API.** The live signal is **`activeVersionId` non-null**;
+  read it from `GET /workflows/{id}` or from the PUT response.
+- **PUT republishes a published workflow by itself.** The docs say: *"If the workflow is
+  published, the updated version will be automatically re-published unless `publishIfActive` is
+  set to false."* In the service this is `publishIfActive` (default true from the public API):
+  the save creates a new `versionId` and, if an active version existed, calls
+  `activateWorkflow` with it. All five live workflows are published, so the PUT is enough.
+- **Unpublished stays unpublished.** A workflow with no `activeVersionId` is saved as a draft;
+  `POST /workflows/{id}/publish` (or `/activate`; same scope) puts a version live. The body is
+  optional `{versionId}` — omit it for the current version.
+- **Permissions:** publishing a *new* version requires `workflow:publish`; re-applying the
+  version already live only needs editor scopes. The API key scope is `workflow:activate`.
+- **409 is a webhook conflict**, not a transient error; another workflow claims the same path.
+- **A failed activation rolls back to unpublished** (`active=false`, `activeVersionId=null`);
+  it never leaves a half-registered trigger.
+- **Webhook registration:** the old API bug where a published workflow's production webhook was
+  not registered (#21614) was fixed upstream on 2026-03-23, first in ~2.14. This instance runs
+  **2.38.7**, so the fix is in. Every webhook node still has to carry its `webhookId`; the door
+  has four. Prove it with the probe below rather than trusting the version number.
+
+So the loop is: PUT → read `activeVersionId` → if null, `publish` → hit the probe's production
+webhook. No `podman exec`, no second Node process.
+
+**Test before enabling:** create a probe workflow with `POST` (it has no published version, so
+this also exercises the explicit publish), PUT it twice with a changed name, publish it, call
+its webhook, unpublish, delete it, and watch `free -m` stay flat. That uses the key without
+touching the five workflows.
 
 **B — stop, import, start.** One Node process at a time:
 

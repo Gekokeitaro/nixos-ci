@@ -419,3 +419,5 @@ that would quote it are the ones already serving ngram.
 - **n8n import on 1 GiB (2026-12-13).** `podman exec n8n n8n …` is a second Node process and
   coincided with an OOM/hang. Choose the REST API, stop-import-start, or raise the LXC RAM
   before enabling `n8n-import.service` (`n8n/IMPORT.md`).
+- **Move the hand-held tokens into sops.** `coreapi`, `pi-land`, `benchapi` and the new n8n
+  API key are 0400 files today; `docs/credentials.md` is the list and the migration target.
