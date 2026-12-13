@@ -161,4 +161,21 @@ jobs:
             echo "::error::pi-fence-check as pi-runner failed: the uid is not fenced to the gateway."
             exit 1
           fi
+
+          # coreapi reads its bearer from a credential, and a credential whose source is missing
+          # does not fail the switch: systemd starts the unit, it exits 243/CREDENTIALS, and the
+          # host is left answering nothing. That is what a revision predating the sops migration
+          # did on 2026-12-13, when it asked for /var/lib/coreapi/token after that file was
+          # deleted. A switch that finished without a live API is not a deployment.
+          for _ in $(seq 1 15); do
+            api=$(systemctl is-active coreapi || true)
+            [ "$api" = "active" ] && break
+            sleep 2
+          done
+          if [ "$api" != "active" ]; then
+            echo "::error::coreapi is '$api': the host serves no run API."
+            systemctl status coreapi --no-pager --lines=20 || true
+            exit 1
+          fi
+          echo "coreapi: active"
           REMOTE

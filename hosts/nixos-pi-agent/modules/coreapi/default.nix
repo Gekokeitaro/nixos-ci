@@ -69,8 +69,16 @@ in {
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    users.groups.coreapi = {};
+  config = lib.mkIf cfg.enable (
+    # A path systemd resolves at start cannot be checked by building, and NixOS `assertions`
+    # are only read at activation: a tree whose credential points at a file nobody writes still
+    # builds and still copies, and the host is left serving nothing (2026-12-13: 243/CREDENTIALS
+    # in a loop after the sops migration deleted the 0400 file). A `throw` is what fails the
+    # evaluation, which is the only place early enough to matter.
+    if !(lib.hasPrefix "/run/secrets/" config.sops.secrets.coreapi-token.path)
+    then throw "coreapi: the token credential must come from /run/secrets (sops), got ${config.sops.secrets.coreapi-token.path}"
+    else {
+      users.groups.coreapi = {};
     users.users.coreapi = {
       isSystemUser = true;
       group = "coreapi";
@@ -168,5 +176,6 @@ in {
     networking.firewall.extraCommands = ''
       iptables -A nixos-fw -p tcp -s 192.168.18.22 --dport ${toString cfg.port} -j nixos-fw-accept
     '';
-  };
+    }
+  );
 }
