@@ -112,6 +112,27 @@ this also exercises the explicit publish), PUT it twice with a changed name, pub
 its webhook, unpublish, delete it, and watch `free -m` stay flat. That uses the key without
 touching the five workflows.
 
+### Measured on the live instance (2026-12-13)
+
+The probe ran with a temporary key holding every `workflow:*` scope:
+
+| Step | Status | Observation |
+|---|---|---|
+| `POST /workflows` (one webhook node) | 200 | `id` assigned, `activeVersionId` null; the server adds the node `webhookId` |
+| `PUT` ×2 on the draft | 200 | same `id`, no duplicate; `activeVersionId` stays null |
+| `POST …/publish` | 200 | `activeVersionId` set |
+| `GET /webhook/probe` | **200** | production webhook registered — the #21614 bug is fixed here |
+| `PUT` on the **published** workflow | 200 | **new `activeVersionId`, `active:true`**, webhook still 200 → PUT republishes by itself |
+| `POST …/unpublish` | 200 | `activeVersionId` null |
+| `DELETE` | 200 | gone |
+
+Memory went 382 → 413 MB at peak and stayed flat; no second Node process. The demo "Playground"
+published by the first attempt was unpublished afterwards.
+
+Conclusion: for the five existing **published** workflows, **PUT is enough** — it creates a new
+version and republishes it. `publish` is only needed for a draft; `create` is bootstrap, `delete`
+is probe cleanup. The routine import needs `workflow:list`, `read`, `update`, `activate`.
+
 **B — stop, import, start.** One Node process at a time:
 
 ```nix

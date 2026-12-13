@@ -42,7 +42,9 @@ above disappears.
 
 **The current key was created 2026-12-13 and expires 2027-01-11 23:00 UTC.** It is a stopgap:
 replace it before expiry with a sops-managed key — an expired key is a silent outage of the
-import path. Observed with this key: `workflow:list` and `workflow:read` work, `workflow:activate`
-works, `workflow:create` answers 403. The scope set to ask for when it is recreated is
-`workflow:list, workflow:read, workflow:update, workflow:activate` (add `workflow:create` only
-for a bootstrap that creates the five).
+import path. It was updated the same day to hold **every `workflow:*` scope**, and the probe
+(create, PUT ×2, publish, webhook, PUT on the published workflow, unpublish, delete) returned
+200 at every step. The definitive key does not need all of them: the routine import uses
+`workflow:list, workflow:read, workflow:update, workflow:activate`; `workflow:create` and
+`workflow:delete` are only for the bootstrap and for probe cleanup, and `workflow:deactivate`
+only if the unit must unpublish.
