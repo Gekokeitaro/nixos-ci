@@ -52,9 +52,39 @@ The automation must not add a second application process to a 1 GiB LXC.
 Three shapes, in order of preference on this host:
 
 **A — the n8n REST API, from outside the container.** An HTTP client is a few hundred KB, not a
-second Node application. `GET /api/v1/workflows` to read, `POST`/`PUT` with the stable id to
-create/update; needs an API key (user-owned) and a sandbox test first. This is the only shape
-that fits 1 GiB without downtime.
+second Node application. `GET /api/v1/workflows` to read, `PUT /api/v1/workflows/{id}` to update;
+needs an API key (user-owned) and a sandbox test first. This is the only shape that fits 1 GiB
+without downtime.
+
+### A in detail (public API 1.1.1 on n8n 2.38.7)
+
+- **Auth:** `X-N8N-API-KEY` header. The key is created in *Settings → n8n API*, is a secret
+  (0400, sops), and carries scopes. Needed: `workflow:read`, `workflow:update`,
+  `workflow:activate`; `workflow:create` only to bootstrap a fresh instance.
+- **Endpoints:** `GET /api/v1/workflows?limit=&cursor=` (250 max per page),
+  `GET /api/v1/workflows/{id}`, `PUT /api/v1/workflows/{id}`,
+  `POST /api/v1/workflows/{id}/activate` (optional body `{versionId}`), `…/deactivate`,
+  `…/publish`, `…/unpublish`, `GET …/history`.
+- **PUT body:** requires `name`, `nodes`, `connections`, `settings`. `id`, `active`,
+  `createdAt`, `updatedAt`, `isArchived`, `versionId`, `triggerCount` are **readOnly** and are
+  ignored if sent; `settings` accepts `executionOrder`, `callerPolicy`, `redactionPolicy`,
+  `timezone` and ignores `binaryMode`. `additionalProperties: false`, so send only known fields.
+- **POST** creates, but `id` is readOnly: **a fresh instance cannot be given the pinned ids**.
+  The five ids exist on the current database; that is why PUT is the path here. A rebuilt
+  instance needs the CLI import (option B) or a database restore.
+- **Idempotent:** PUT by id is an update; repeating it is safe. A deleted workflow answers 404
+  and needs the CLI path or a DB restore.
+- **Cost:** the call is served by the running n8n process — no second Node process, a few
+  hundred KB of JSON. On a 1 GiB host that is the difference between an import and an OOM.
+
+**Procedure** (the shape, not applied): read the JSON, drop the readOnly fields, PUT it, and
+check `active` in the response; if false, `POST …/activate` with the current `versionId` and
+fail on any status other than 200. Run it from the host against `127.0.0.1:5678`; the API is
+not exposed beyond the LAN.
+
+**Test before enabling:** create a probe workflow with `POST`, PUT it twice with a changed
+name, activate/deactivate it, delete it, and watch `free -m` stay flat. That uses the key
+without touching the five workflows.
 
 **B — stop, import, start.** One Node process at a time:
 
