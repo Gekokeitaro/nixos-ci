@@ -5,7 +5,19 @@
 > Rules in `AGENTS.md`, decisions in `DECISIONS.md`, addresses and ports in
 > `INFRA.md`, open work in `TASKS.md`, workspace state in the root `MEMORY.md`.
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-13.
+
+## Current deployment (2026-12-13)
+
+- `nixos-llamaswap-rocm`: `sbplr14wqvdcpz9zc0gsfwc12cskixpf`; llama.cpp **v1.1.0**
+  (`b12774-1715275`), 14 models, `tg64` 11.65 after the switch; bench scripts pin `6e5b3fc`
+  (the deploy bumps it; the committed pin is `d44a2b9b`).
+- `nixos-pi-agent`: `bx6vvgz8srhkdk3wwgm3fcfab325m82k`; harness `REVISION` `dacd7ac`,
+  `coreapi` on 8097, `pi-seed` and `pi-fence` active; CORE smoke `t07` 1/1 OK in 77 s, 0 ERR.
+- `nixos-n8n`: n8n 2.38.7; the factory door and the bench forms are imported. `coreapi.json` and
+  `benchapi.json` are generated (`nix build .#n8n-workflows`); `core-run`, `core-reconcile` and
+  `core-curator` are instance exports kept as templates. The import stays manual.
+- `nixos-llamaswap-vulkan`: wedged since 2026-11-29; never a serving fallback (ADR 0006).
 
 ## Working tree
 
