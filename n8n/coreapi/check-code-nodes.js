@@ -627,7 +627,7 @@ checkTableFeedsDecision("curator", cu);
 
 // 13. Only an IF owns two branches. A two-output connection on any other node type silently drops the
 // second, which sent every plan turn down the "land" path while the comment path never ran.
-function branchOwner(name, w) {
+function checkBranchOwner(name, w) {
   const bad = [];
   for (const [from, byType] of Object.entries(w.connections || {})) {
     const branches = byType.main || [];
@@ -637,9 +637,9 @@ function branchOwner(name, w) {
   }
   ok(name + ": only IF nodes own two branches", bad.length === 0, bad.join("; "));
 }
-branchOwner("door", fw);
-branchOwner("reconcile", rc);
-branchOwner("curator", cu);
+checkBranchOwner("door", fw);
+checkBranchOwner("reconcile", rc);
+checkBranchOwner("curator", cu);
 
 // 14. Every edge the chains depend on. A missing connection leaves both nodes on the canvas, so the
 // structural checks above pass while the chain is dead from that point on. Each check names its edge.
