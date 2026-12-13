@@ -19,7 +19,7 @@
   # The repo's scripts, packaged in bin/ (read-only store).
   llamaBenchRunnerScripts = pkgs.runCommand "llama-bench-runner-scripts" {} ''
     mkdir -p $out/bin
-    cp ${llamaBenchRunner}/scripts/* $out/bin/
+    cp ${llamaBenchRunner}/scripts/*.sh $out/bin/
     chmod +x $out/bin/*
     patchShebangs $out/bin
   '';
