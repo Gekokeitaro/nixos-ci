@@ -336,6 +336,7 @@ const repConnections = {
 const nodes = [...runNodes, ...obsNodes, ...repNodes];
 const connections = Object.assign({}, runConnections, obsConnections, repConnections);
 const workflow = {
+  id: "nuXU3h6q6rlg5JuF",
   name: "LLM eval · coreapi (correr, estado, informe por rol)",
   nodes,
   connections,

@@ -15,6 +15,17 @@ DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 
+# The three exported templates are source, not artifacts: nothing regenerates them. This
+# preflight is the accidental-deletion guard; the build fails too, but with a worse message.
+for f in coreapi/core-run.json coreapi/core-reconcile.json coreapi/core-curator.json; do
+  if [[ ! -f $DIR/$f ]]; then
+    echo "n8n: missing source template $f" >&2
+    echo "     it is exported from the live instance, not generated; recover it with:" >&2
+    echo "     git log --oneline -- $f   then   git checkout <commit> -- $f" >&2
+    exit 1
+  fi
+done
+
 cp "$DIR/coreapi/core-run.json" "$DIR/coreapi/core-reconcile.json" "$DIR/coreapi/core-curator.json" "$OUT/"
 
 run() {

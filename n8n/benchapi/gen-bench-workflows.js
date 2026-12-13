@@ -619,6 +619,7 @@ Object.assign(connections, {
 // ---------------------------------------------------------------------------- emit
 
 const workflow = {
+  id: "FqUHrs9xouzxrTtf",
   name: "LLM bench · benchapi (bench, spec, ctx, prueba suelta, estado, informe)",
   nodes,
   connections,

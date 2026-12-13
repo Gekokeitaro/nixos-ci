@@ -499,7 +499,7 @@ structure("reconcile", rc);
 structure("curator", cu);
 ok("the door arrives inactive by default", fw.active === false);
 ok("the reconcile arrives inactive by default", rc.active === false);
-ok("the reconcile is its own workflow, with no workflow id", rc.id === undefined);
+ok("the reconcile carries its stable workflow id", rc.id === "wzIeIumuZtjaAtuP");
 
 // 16. A comment node's guard must run as the group that owns the task tree: nixos-pi-agent cannot
 // traverse /var/lib/pi-agent (0750 pi-runner), so its -f test says no while the handoff is there.
@@ -1346,8 +1346,8 @@ for (const name of ["Sync build", "Sync supervise"]) {
 // durable pages to `wiki/` (a sibling of `work/`, which pi-run empties), runs one `curate` phase
 // and publishes only the pages it wrote. It never comments, labels or decides.
 {
-  ok("curator: the workflow is factory · curator, with no workflow id",
-    cu.name === "factory · curator" && cu.id === undefined && cu.active === false);
+  ok("curator: the workflow is factory · curator, with its stable id",
+    cu.name === "factory · curator" && cu.id === "0Q2QHLGQI4jSGRhA" && cu.active === false);
   ok("curator: exactly one schedule and one manual trigger",
     cu.nodes.filter((n) => n.type === "n8n-nodes-base.scheduleTrigger").length === 1 &&
       cu.nodes.filter((n) => n.type === "n8n-nodes-base.manualTrigger").length === 1);
