@@ -503,7 +503,7 @@ ok("the reconcile carries its stable workflow id", rc.id === "wzIeIumuZtjaAtuP")
 
 // 16. A comment node's guard must run as the group that owns the task tree: nixos-pi-agent cannot
 // traverse /var/lib/pi-agent (0750 pi-runner), so its -f test says no while the handoff is there.
-function commentsAsPiLand(name, w) {
+function checkCommentsAsPiLand(name, w) {
   const bad = [];
   for (const node of w.nodes) {
     if (node.type !== "n8n-nodes-base.ssh") continue;
@@ -513,9 +513,9 @@ function commentsAsPiLand(name, w) {
   }
   ok(name + ": comment guards run as pi-land", bad.length === 0, bad.join(", "));
 }
-commentsAsPiLand("door", fw);
-commentsAsPiLand("reconcile", rc);
-commentsAsPiLand("curator", cu);
+checkCommentsAsPiLand("door", fw);
+checkCommentsAsPiLand("reconcile", rc);
+checkCommentsAsPiLand("curator", cu);
 
 // 16b. The spec comment carries the marker the later briefs look for. Without -spec the next phase
 // reads "the newest comment that begins with Specification" and finds nothing to implement.
