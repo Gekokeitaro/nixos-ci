@@ -1,30 +1,10 @@
 {
+  config,
   pkgs,
   isLlamacppRocm ? false,
   hostName,
   ...
 }: let
-  lib = pkgs.lib;
-
-  gpuEnv =
-    {
-      # Shared: use main memory instead of failing when VRAM runs out.
-      GGML_CUDA_ENABLE_UNIFIED_MEMORY = "1";
-      # Vulkan only: read in ggml-vulkan.cpp, inert on the ROCm host. Measured on
-      # 2026-11-29 to cost about 6 % of tg128 and not to prevent a device loss;
-      # kept because nothing is served there (hosts/llamaswap-lxc/MEMORY.md).
-      GGML_VK_MAX_NODES_PER_SUBMIT = "1";
-    }
-    // lib.optionalAttrs isLlamacppRocm {
-      # gfx1035 is not in the official ROCm list; force compatibility.
-      # Remove if you move to the TheRock gfx103X-all binaries.
-      HSA_OVERRIDE_GFX_VERSION = "10.3.0";
-    }
-    // lib.optionalAttrs (!isLlamacppRocm) {
-      # RADV has better RDNA2 support than amdvlk.
-      AMD_VULKAN_ICD = "RADV";
-    };
-
   llamaCpp = import ./packages/llama-cpp {inherit pkgs isLlamacppRocm;};
   llama-server = "${llamaCpp}/bin/llama-server";
 
@@ -35,30 +15,16 @@
     exec ${llama-server} -lv 4 "$@"
   '';
 
-  llamaBenchRunner = pkgs.fetchgit {
-    url = "https://gitlab.com/Gekokeitaro/llama-bench-runner.git";
-    rev = "d44a2b9bdab6661fac65d51fa6dcb8590141a650";
-    # No submodules, which is what update-llama-bench-runner assumes when prefetching.
-    fetchSubmodules = false;
-    hash = "sha256-rKoH53UY1vQ6aXcEMgkZChun6waBXgFcRFThta6hWmU=";
-  };
-
-  # The repo's scripts, packaged in bin/ (read-only store).
-  llamaBenchRunnerScripts = pkgs.runCommand "llama-bench-runner-scripts" {} ''
-    mkdir -p $out/bin
-    cp ${llamaBenchRunner}/scripts/* $out/bin/
-    chmod +x $out/bin/*
-    patchShebangs $out/bin
-  '';
-
-  # The HTTP surface n8n calls, from the same pin as the scripts it starts.
-  benchapi = import ./packages/benchapi { inherit pkgs llamaBenchRunner; };
-
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
 in {
+  # The GPU side, the bench runner's pin and lock, and the API n8n calls; each owns its files under
+  # modules/. The llama-swap service definition stays here: it is what the host is for.
   imports = [
     ../../common
+    ./modules/gpu.nix
+    ./modules/bench-runner.nix
+    ./modules/benchapi.nix
   ];
 
   networking.hostName = hostName;
@@ -82,7 +48,7 @@ in {
         jq
         vulkan-tools
         radeontop
-        llamaBenchRunnerScripts
+        config.benchRunner.scripts
       ];
     };
   };
@@ -108,97 +74,6 @@ in {
       };
     };
   };
-
-  systemd.services.llama-swap = {
-    environment =
-      {
-        MESA_SHADER_CACHE_DIR = "/var/cache/llama-swap";
-        XDG_CACHE_HOME = "/var/cache/llama-swap";
-      }
-      // gpuEnv;
-    serviceConfig = {
-      CacheDirectory = "llama-swap";
-    };
-  };
-
-  # One run at a time on this host. Every instrument takes this file's flock before it touches
-  # the GPU (llama-bench-runner's scripts/run-lock.sh), and the API n8n will call takes the same
-  # one: a process scan cannot close the window between the check and the exec, a lock can.
-  # /run, because a reboot has to drop a stale holder with everything else. `f` creates it 0644
-  # so every user that may run an instrument can take the lock without owning the file.
-  systemd.tmpfiles.rules = [
-    "d /run/llama-bench 0755 ${hostName} users -"
-    "f /run/llama-bench/run.lock 0644 ${hostName} users -"
-    # The API's store: one folder per run, and the token beside it. The token file itself is
-    # created by hand, 0400, because a secret has no business in this repository (TASKS.md).
-    "d /var/lib/benchapi 0750 ${hostName} users -"
-    "d /var/lib/benchapi/runs 0750 ${hostName} users -"
-  ];
-
-  # The API n8n calls: it starts the same instruments the manual path does, one at a time, and
-  # holds the same lock. Only the ROCm host serves, so only it runs the service.
-  systemd.services.benchapi = lib.mkIf isLlamacppRocm {
-    description = "benchapi: the HTTP surface that starts one instrument run at a time";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "llama-swap.service" ];
-    wants = [ "llama-swap.service" ];
-    # A unit gets a PATH of its own, so the tools the scripts call are named here instead of
-    # inherited: the argv a run execs must not depend on which profile the login shell had. `path`
-    # is a service option, not a systemd setting, so it lives next to serviceConfig.
-    path =
-      [ llamaBenchRunnerScripts ]
-      ++ (with pkgs; [
-        bash
-        coreutils
-        curl
-        findutils
-        gawk
-        gnugrep
-        gnused
-        jq
-        procps
-        systemd
-        util-linux
-      ]);
-    serviceConfig = {
-      # The same user that runs the instruments by hand: it owns the scripts' home, the GPU
-      # groups and the lock's read access, and a separate user would need all three again.
-      User = hostName;
-      Group = "users";
-      ExecStart = lib.concatStringsSep " " [
-        "${benchapi}/bin/benchapi"
-        "-addr 0.0.0.0:8098"
-        "-bin ${llamaBenchRunnerScripts}/bin"
-      ];
-      # Copied to $CREDENTIALS_DIRECTORY/benchapi-token, 0400, for the life of the unit: the token
-      # is never an argument (which `ps` shows) nor a line in this file.
-      LoadCredential = ["benchapi-token:/var/lib/benchapi/token"];
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
-  };
-
-  # n8n is the only caller: the port answers one address, not the LAN. `extraCommands` because the
-  # active backend here is iptables (`networking.nftables.enable` defaults to false), and this
-  # module runs it just before the final refuse rule. `extraInputRules` would be worse than
-  # useless: it is declared by the nftables backend and silently ignored by this one, so the rule
-  # would evaluate and then not exist. If the host ever moves to nftables this fails the build
-  # with "extraCommands is incompatible with the nftables based firewall" instead.
-  networking.firewall.extraCommands = lib.mkIf isLlamacppRocm ''
-    iptables -A nixos-fw -p tcp -s 192.168.18.22 --dport 8098 -j nixos-fw-accept
-  '';
-
-  # Runtime GPU drivers, depending on the chosen profile.
-  # The llama-cpp build already pulls them in as buildInputs via .override.
-  hardware.graphics.extraPackages = with pkgs;
-    if isLlamacppRocm
-    then [
-      rocmPackages.clr
-      rocmPackages.clr.icd
-    ]
-    else [
-      vulkan-loader
-    ];
 
   nix.settings.trusted-users = ["nixos-llamaswap-rocm" "nixos-llamaswap-vulkan"];
 

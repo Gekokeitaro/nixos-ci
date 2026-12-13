@@ -5,8 +5,10 @@ Context guide for LLM agents working on the `llamaswap-lxc` host.
 ## Purpose
 
 Serves local LLM models via llama-swap + llama-cpp with GPU acceleration.
-Single `configuration.nix` is parameterized by `specialArgs` to produce two
-flake outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`.
+`configuration.nix` is parameterized by `specialArgs` to produce two flake
+outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`; the GPU
+environment, the bench runner's pin and the benchapi service live in
+`modules/{gpu,bench-runner,benchapi}.nix`.
 
 ## Services & ports
 

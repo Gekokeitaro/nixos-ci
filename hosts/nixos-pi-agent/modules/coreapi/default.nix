@@ -1,6 +1,7 @@
 # coreapi: the HTTP surface n8n calls to start one battery run on this host — the
 # benchapi shape (202 + poll + log, bearer in a credential, one run at a time,
-# firewall to 192.168.18.22 only) over ai-tests' `cmd/coreapi`, on port 8097.
+# firewall to 192.168.18.22 only) over ai-tests' `cmd/coreapi`, on port 8097 by
+# default (`coreapi.port`).
 #
 # Its plans exec `pi-run`, which is why the unit needs a `pi-run` of its own on
 # PATH: the plan's argv[0] is the bare name, and pi-run's launcher half refuses
@@ -40,7 +41,16 @@
   );
 in {
   options.coreapi = {
-    enable = lib.mkEnableOption "the coreapi run API on port 8097";
+    enable = lib.mkEnableOption "the coreapi run API";
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 8097;
+      description = ''
+        The port coreapi answers on. n8n is the only caller, and the firewall
+        rule below opens it to that address alone.
+      '';
+    };
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -140,7 +150,7 @@ in {
         # cmd/coreapi reads, so LoadCredential's name must stay coreapi-token.
         ExecStart = lib.concatStringsSep " " [
           "${cfg.package}/bin/coreapi"
-          "-addr 0.0.0.0:8097"
+          "-addr 0.0.0.0:${toString cfg.port}"
           "-catalog-file ${catalog}"
         ];
         LoadCredential = ["coreapi-token:${root}/token"];
@@ -155,7 +165,7 @@ in {
     # extraInputRules would be silently ignored by it and fail the build loudly
     # if the host ever moves to nftables.
     networking.firewall.extraCommands = ''
-      iptables -A nixos-fw -p tcp -s 192.168.18.22 --dport 8097 -j nixos-fw-accept
+      iptables -A nixos-fw -p tcp -s 192.168.18.22 --dport ${toString cfg.port} -j nixos-fw-accept
     '';
   };
 }
