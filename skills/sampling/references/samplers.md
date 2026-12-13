@@ -12,3 +12,8 @@ Defaults measured at llama.cpp 0.9.0.
 
 `--grammar` and `--json-schema` are not samplers: they forbid the tokens that
 would break the format. `--logit-bias` adds a fixed amount to named tokens.
+
+**Disabling XTC is unsettled.** `llama-server --help` prints `1.0 = disabled`
+for `--xtc-threshold`, while the server README says anything above `0.5` disables
+it, and the two disagree. Nothing depends on the answer here: XTC is off while
+`--xtc-probability` stays at `0`.

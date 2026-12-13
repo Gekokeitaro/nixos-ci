@@ -15,25 +15,28 @@ All architectural and design decisions are recorded in
 3. **Never consolidate or rewrite an accepted entry.** A later ADR supersedes an
    earlier one instead of editing it.
 
-What is deployed on each host right now lives in [MEMORY.md](./MEMORY.md), not
-here: this file explains how the repo works, that one records state. Addresses,
-ports, and service dependencies live in [INFRA.md](./INFRA.md).
+This repository keeps no state file. What is deployed is read from the host
+(`readlink -f /run/current-system`), from `git log` and from the pins in the
+configuration, because a hand-written record of it goes stale between deploys.
+This file explains how the repo works. Addresses, ports, and service
+dependencies live in [INFRA.md](./INFRA.md), and open work in
+[TASKS.md](./TASKS.md).
 
 ## Documentation map
 
 | Question | Document |
 |---|---|
 | How does the repo work? What are the rules? | `AGENTS.md` (this file) |
-| What is deployed, and on which branch? | `MEMORY.md` |
+| What is deployed? | the host: `readlink -f /run/current-system`, `git log`, the pin in `configuration.nix` |
 | What is still open here? | `TASKS.md` |
 | Which host is at which address, with which ports and dependencies? | `INFRA.md` |
 | Why was a decision made? | `DECISIONS.md` |
 | How do I build, boot, or apply this host? | `hosts/<name>/README.md` |
 | What must an agent know before touching this host? | `hosts/<name>/AGENTS.md` |
 
-Volatile facts (addresses, ports, versions, model ids, deployed status) have a
-single owner: `INFRA.md`, `MEMORY.md`, or the configuration file itself. Host
-documentation links to the owner instead of copying the value.
+Volatile facts (addresses, ports, versions, model ids) have a single owner:
+`INFRA.md` or the configuration file itself. Host documentation links to the
+owner instead of copying the value.
 
 ## Project overview
 
@@ -52,7 +55,6 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 ├── docs/
 │   └── adr/                   # Decisions taken after the log froze at 300 lines.
 ├── INFRA.md                   # Network and service inventory (addresses, ports).
-├── MEMORY.md                  # Deployed state per host (see above).
 ├── TASKS.md                   # Open work; a task is deleted when it lands.
 ├── .forgejo/
 │   └── workflows/

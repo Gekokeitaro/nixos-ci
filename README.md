@@ -29,9 +29,10 @@ binary, not an operating system: `nix`, `nix-build`, `nix-shell` and
 `nixos-rebuild` are not installed there. Building and switching happen on the
 hosts; validate a change by reading the expressions.
 
-Five documents carry the rest, one question each: `AGENTS.md` the rules,
-`DECISIONS.md` why a choice was made, `MEMORY.md` what is deployed right now,
-`TASKS.md` what is still open, and `INFRA.md` the addresses and ports.
+Four documents carry the rest, one question each: `AGENTS.md` the rules,
+`DECISIONS.md` why a choice was made, `TASKS.md` what is still open, and
+`INFRA.md` the addresses and ports. What is deployed is read from the host, not
+written down: `readlink -f /run/current-system` and `git log` are the record.
 
 Two procedures are skills, read the same way by a person or an agent:
 
@@ -44,9 +45,7 @@ Two procedures are skills, read the same way by a person or an agent:
 A change reaches the model host only through a push to `main`; see
 [CI/CD](#cicd) below.
 
-What is still open is in
-[`hosts/llamaswap-lxc/MEMORY.md`](hosts/llamaswap-lxc/MEMORY.md) for the model
-host, and in [`TASKS.md`](TASKS.md) for the rest.
+What is still open is in [`TASKS.md`](TASKS.md).
 
 ## CI/CD
 

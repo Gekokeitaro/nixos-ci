@@ -46,6 +46,9 @@ sees what was chosen and against what.
 - `:instruct` turns reasoning off through `chat_template_kwargs`, not through
   `reasoning_budget_tokens`. Budget 0 is a different change. The `profiles.instruct`
   filter is sampling only and leaves reasoning on.
+- **DRY and a reasoning budget are correctives of a role, never variants of their own**
+  (2026-11-19). `:dry` and `:dry-budget-*` ids are retired: the values belong in
+  `modelLib.dryParams` and in `modelLib.profiles.roles`, where every role already decides them.
 
 ## Where a value goes
 
@@ -91,8 +94,7 @@ What each card actually says, and where this host departs from it:
 runs colder than every card, and the gap against our roles:
 [`references/per-task.md`](references/per-task.md).
 
-What is still open on this host is in
-[`hosts/llamaswap-lxc/MEMORY.md`](../../hosts/llamaswap-lxc/MEMORY.md).
+What is still open on this host is in [`TASKS.md`](../../TASKS.md).
 
 ## Roles
 

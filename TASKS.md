@@ -25,7 +25,8 @@ moves to the file that owns it.
 **The pi run host and the n8n nodes (planned 2026-12-06).** The order is session 10 of
 `../PLAN.md`; this repository owns the `pi-runner` user, `pi-cage`, `pi-run`, the `coreapi` unit
 and its port, the network policy on the run slice and the `ai-tests` pin. What is deployed is
-`MEMORY.md`'s row, not this file's. The first real `pi-run` (`t07`, k=1, `__G`) and a real
+read from the host (`readlink -f /run/current-system`), not from this file. The first real
+`pi-run` (`t07`, k=1, `__G`) and a real
 `POST /runs` that ended `done` in 76 s prove the whole path except the n8n side itself; Gate A
 (`pi --version` over SSH) passes from the dev host.
 
@@ -68,6 +69,10 @@ What is still missing or open:
   **pinned to one value since 2026-12-09** (`common/n8n-version.nix` → `2.38.7`, which is what both
   hosts were already running), so a bump is one line instead of two pulls that drift. Both hosts
   still need their own `nixos-rebuild switch`.
+- **Owed (2026-12-11):** the host runs a `pi-land`/`pi-run` from before `ai-tests 22acb5b` (PR review
+  sync, `comment -spec`, symlink refusals, token out of argv) and `c8a1962` (the `running` task
+  record) and before `nixos-ci 4ff6c38` (that record); push both, bump `aiTestsRev`, dispatch
+  `deploy-pi-agent`, then import the 101-node door.
 
 **Gate B1: the slice filter was inert (measured 2026-12-06, read 2026-12-09); closed by the uid
 fence.** The network policy was
@@ -165,7 +170,7 @@ now cites `ista-daslab-inkling-2-mini/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf`. All fi
 resolve on the host (`test -f`, 2026-12-05) and **the Inkling's download is complete** —
 11,425,259,648 B, mtime 08:48:41 UTC, unchanged across the 08:57, 09:06 and 09:09 reads and
 confirmed by the user — so the entry cites a finished file and its load is the owed experiment
-(`hosts/llamaswap-lxc/MEMORY.md`).
+(`../llama-bench-runner/measurements/validation-2026-12-05.md`).
 
 The deploy landed at 09:23:15 UTC: `/run/current-system` is now `fih28wfqc2qadykb328rn5lbvbpkay1`
 (`s6n2g2n743…` before), `llama-swap` runs
@@ -207,7 +212,7 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
   prompt for it, while `/c/Windows/System32/OpenSSH/ssh.exe` works — the Windows agent already holds
   the key.
 - Then a deploy, and one load per affected entry, the Inkling last and under its own rule
-  (`hosts/llamaswap-lxc/MEMORY.md`). A deploy restarts
+  (`../llama-bench-runner/measurements/validation-2026-12-05.md`). A deploy restarts
   `llama-swap`: never push while a measurement runs.
 
 0. **Roles for the parity run — deployed, verified 2026-11-29.** The six roles from
@@ -303,7 +308,10 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
     as `Mellum2-12B-A2.5B-Instruct-Q4_K_M.gguf` and
     [`JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF`](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF)
     as `Mellum2.1-12B-A2.5B-Instruct-Q4_K_M.gguf`. Add model entries only after both downloads
-    are present.
+    are present. Both Mellum versions ship separate Thinking and Instruct post-trained
+    checkpoints: Instruct is not a request-level `enable_thinking` toggle, it answers directly
+    without external CoT and suits low-latency work (small fixes, tool loops, subagents), while
+    Thinking is the one for difficult multi-step debugging, planning and reasoning.
 13. **The three pre-spec entries are deployed and their spec/context work is measured.** The
      Inkling GSQ, the 27B and the 9B are listed in `/v1/models`; the Inkling and the 27B serve
      `--ctx-size 32768` with no `--spec-*`, the 9B serves `65536` with a bare
@@ -380,3 +388,26 @@ the n8n credential and the five workflows, in `../llama-bench-runner` (`TASKS.md
 conflict that blocked the first real run is fixed there (`0e7962e`): the API hands its locked file
 over as fd 3 with `BENCH_LOCK_FD=3`, and `run-lock.sh` duplicates it instead of opening the file
 again.
+
+**The degeneration's cause is unidentified (noted 2026-12-07).** Detection exists —
+`pi-loop-police` aborts the stream, trims the repetition and injects a recovery message, and
+`loops.js` classes the row `blocked` — the cause does not. Three are possible and only two are
+recoverable without a redeploy: (a) the garbage is in the client's history and every request
+re-reads it, fixed in the client; (b) the slot's KV cache or a restored checkpoint is dirty, fixed
+on the server; (c) the GGUF or the backend produces garbage while the weights are fine, and it
+reproduces after a reload. The discriminator is one real case replayed four ways — same prompt
+with `cache_prompt: false`, then after a slot erase, then after an unload, then a trivial prompt
+at `temp 0` — and the first step that stops producing filler names the cause. No pass has run
+yet, and nothing blocks it: the pass is one short battery on a healthy host, and `v1.1.0`
+completed a 45-arm grid at `tg64` guards 24.99–25.44
+(`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`). Until the
+cause exists no recovery is worth automating: the harness already unloads after a `TIMEOUT`
+(`UNLOAD_URL`, a global `GET /unload`), and nothing unloads on degeneration. The second shape,
+Gemma 4 12B, carries no filler at all — one max-token thinking turn — and its brake is the phase
+cap, not the session; that detection gap is an `ai-tests/TASKS.md` item.
+
+**An `ngram-mod` speedup has never been read in an agentic session.** The spec grids measure one
+request at the deployed temperature; the entries that carry ngram serve agentic traffic, where the
+prompt cache and the per-turn prompt length decide the win. It is a speculative-decoding
+benchmark on the reference model, not a knob — `spec-decoding` owns the grid, and the entries
+that would quote it are the ones already serving ngram.

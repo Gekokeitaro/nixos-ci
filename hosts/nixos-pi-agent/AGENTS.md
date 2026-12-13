@@ -191,6 +191,8 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   remote deployment will fail.
 - The agent depends on OmniRoute at `192.168.18.28:20128` in [INFRA.md](../../INFRA.md); if it moves, update
   `config/models.json`.
+- **Refresh `pi`'s catalogue before any run** (`pi update --models`, `/omni sync`): an id absent
+  from the gateway's snapshot cannot be addressed, and the snapshot expires after 60 minutes.
 - The API key lives in sops and nowhere else. `secrets/pi-agent.yaml` holds one flat value,
   `pi-api-key`, declared by `modules/pi-coding-agent` at `/run/secrets/pi-api-key`; the age key that
   unlocks it is at `/var/lib/sops/age/keys.txt`, and the module asserts at evaluation that the host

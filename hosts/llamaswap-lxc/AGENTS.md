@@ -25,6 +25,11 @@ environment, the bench runner's pin and the benchapi service live in
 - **`ttl: 600` on each entry means loaded is not in use:** a model stays resident up to ten
   minutes after its last request, so a job that needs the GPU to itself waits for `ttl` or
   checks `/running` again, it does not read a non-empty list as a request in flight.
+- **A frozen slot is a server fault, not a gateway fault.** `/running` can still read `ready`
+  while the slot sits in prefill (`n_prompt_tokens_processed` stopped, `n_decoded 0`, GPU held at
+  100 %) and the gateway expires every queued request at its 30 s `maxWaitMs`. `GET /unload`
+  clears it and the next request measures: check the slot before blaming OmniRoute
+  (`llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-08.md`).
 - **`GET /unload` is a state change**, not a probe: it unloads every model and answers `OK`.
   Never call it to ask whether something is loaded.
 - **`POST /api/models/unload/<model_id>` unloads one model** (llama-swap v268; URL-encode the
@@ -62,7 +67,10 @@ environment, the bench runner's pin and the benchapi service live in
   it**: the tree is owned `nobody:nogroup` and no user of the LXC can write it, so creating, moving,
   renaming or deleting a GGUF is done by the user on the Proxmox host, never over SSH into this
   container. An agent reads the mount (`ls`, `test -f`) and edits `cmd` paths in Git; a file that
-  has to move is moved by the user first and repointed here after.
+  has to move is moved by the user first and repointed here after. The layout is one directory per
+  publisher and model, plus `_shared/` for a file more than one entry loads; loose GGUFs at the top
+  level that no model file cites are deliberate inventory for later trials, not garbage — do not
+  delete them.
 - `packages/llama-cpp` — parameterized override; every mutable value lives in
   `packages/llama-cpp/versions.nix`, and the build metadata is derived from it.
 - `utils/update-llama-cpp.nix` — script exposed as `nix run .#update-llama-cpp`;
@@ -131,6 +139,16 @@ No sops-nix configuration. GPU/cache paths are not secret.
   difference is headroom the backend believes it has and the cgroup will not grant:
   a Vulkan configuration that fits its own budget can still be OOM-killed. Read the
   ceiling from the container, never from the device total.
+- **Both containers share one `/dev/dri`, so a Vulkan experiment is a serving outage of unknown
+  length.** A wedged Vulkan device degrades the ROCm host minutes later, with `llama-swap` still
+  up and the GPU answering at a fraction of its `tg64` baseline
+  (`llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/vulkan.md`). Schedule a Vulkan
+  measurement as one.
+- **`GGML_VK_MAX_NODES_PER_SUBMIT=1` is Vulkan-only and has no evidence behind it.** The variable
+  is read in `ggml-vulkan.cpp` and nowhere in the ROCm path, so on `nixos-llamaswap-rocm` it does
+  nothing; the 2026-11-27 claim that it prevents a device loss was refuted on 2026-11-29, and it
+  costs generation speed with no gain. It stays only because nothing serves on Vulkan — never
+  cite it as protection.
 - `hostName` specialArg is mandatory - the module has no default.
 
 ## Modification guide
@@ -184,7 +202,7 @@ a question about output quality, judged outside this host.
 The chain (its default and override order), what each sampler does, the
 penalties, DRY, the reasoning budget and the speculative flags:
 [`skills/sampling/SKILL.md`](../../skills/sampling/SKILL.md). What is still open
-on this host is in `MEMORY.md`.
+on this host is in [`TASKS.md`](../../TASKS.md).
 
 ## Skills
 

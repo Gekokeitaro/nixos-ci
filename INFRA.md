@@ -2,9 +2,11 @@
 
 > Canonical source for host addresses, exposed ports, and service
 > dependencies. Update this file when a host moves or a port changes. Host
-> documentation links here instead of repeating addresses. Deployed state lives in
-> [MEMORY.md](./MEMORY.md) and open work in [TASKS.md](./TASKS.md); architecture
-> and rules live in [AGENTS.md](./AGENTS.md).
+> documentation links here instead of repeating addresses. Open work lives in
+> [TASKS.md](./TASKS.md); architecture and rules live in [AGENTS.md](./AGENTS.md).
+> This repository keeps no state file: what is deployed is read from the host
+> (`readlink -f /run/current-system`), from `git log`, and from the pins in the
+> configuration.
 
 Last verified: 2026-12-06.
 
@@ -55,6 +57,7 @@ When an address or port changes:
 1. Update this file.
 2. Update the matching Nix configuration (SSH aliases, runner URLs,
    PostgreSQL `authentication`, OCI env, or `models.json`).
-3. Update `MEMORY.md` if the deployed state changes.
+3. Deploy, then read the generation the deploy produced
+   (`readlink -f /run/current-system`) instead of writing it down here.
 4. Search for the old value in the repository; do not leave stale copies in
    host docs or READMEs.
