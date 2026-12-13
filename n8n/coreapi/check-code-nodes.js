@@ -563,7 +563,7 @@ ok("a build still running consumes the approval", ready([{ id: 5, phase: "plan",
 
 // 13. Import rules that bite silently: an HTTP node with no credential gets one assigned (it guessed
 // the Forgejo token for coreapi), and an SSH command is an expression only when it starts with '='.
-function wiring(name, w) {
+function checkWiring(name, w) {
   const bad = [];
   for (const n of w.nodes) {
     if (n.type === "n8n-nodes-base.httpRequest") {
@@ -579,9 +579,9 @@ function wiring(name, w) {
   }
   ok(name + ": HTTP credentials match the URL and SSH commands are expressions", bad.length === 0, bad.slice(0, 6).join("; "));
 }
-wiring("door", fw);
-wiring("reconcile", rc);
-wiring("curator", cu);
+checkWiring("door", fw);
+checkWiring("reconcile", rc);
+checkWiring("curator", cu);
 
 
 // 11. Every connection entry carries {node, type, index}. n8n drops an entry without `index` on
