@@ -1,0 +1,9 @@
+role,primary,alternate
+planner,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL
+implementer,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL
+integrator,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL
+reviewer,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL
+supervisor,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL
+cross,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2
+base,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2
+curator,llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2,llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL

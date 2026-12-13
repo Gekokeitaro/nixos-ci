@@ -1,0 +1,875 @@
+{
+  "name": "factory · reconcile",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "name": "Cada 10 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1600
+      ],
+      "id": "cada-10-min"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "¿Corre algo?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        1600
+      ],
+      "id": "corre-algo",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GET /runs answers { runs: [...] }; a list may also arrive as one bare array or one item per run.\nconst runs = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (Array.isArray(v)) runs.push(...v);\n  else if (v && Array.isArray(v.runs)) runs.push(...v.runs);\n  else if (v) runs.push(v);\n}\nconst busy = runs.some((r) => r && (r.state === 'running' || r.state === 'queued'));\nreturn [{ json: { busy } }];\n"
+      },
+      "name": "Ocupado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1600
+      ],
+      "id": "ocupado"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-libre",
+              "leftValue": "={{ Boolean(!$json.busy) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Libre?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        1600
+      ],
+      "id": "libre"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyRepo/pi-factory-sandbox/issues?state=open&labels=pi:plan&type=issues&limit=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Issues pi:plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        1600
+      ],
+      "id": "issues-plan",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const issues = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (Array.isArray(v)) issues.push(...v);\n  else if (v) issues.push(v);\n}\n// An error body ({ message }) has no number and would build a URL to /issues/undefined/comments.\nconst valid = issues.filter((i) => i && i.number !== undefined && i.number !== null);\nif (!valid.length) {\n  const bad = issues.find((i) => i && i.message);\n  if (bad) throw new Error('Forgejo answered the pi:plan list with ' + JSON.stringify(bad));\n  return [];\n}\nconst when = (i) => Date.parse(String(i.updated_at || '')) || 0;\nreturn [{ json: valid.reduce((a, b) => (when(b) > when(a) ? b : a)) }];\n"
+      },
+      "name": "Reciente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        1600
+      ],
+      "id": "reciente"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.31:3000/api/v1/repos/' + (($json.repository || {}).full_name || 'WitchyRepo/pi-factory-sandbox') + '/issues/' + $json.number + '/comments?limit=50&page=' + Math.max(1, Math.ceil(Number($json.comments || 0) / 50)) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Comentarios",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        1600
+      ],
+      "id": "comentarios",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const issue = $('Reciente').first().json;\nconst comments = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (Array.isArray(v)) comments.push(...v);\n  else if (v) comments.push(v);\n}\nconst bad = comments.find((c) => c && c.message && c.id === undefined);\nif (bad) throw new Error('Forgejo answered the comment list with ' + JSON.stringify(bad));\nconst human = comments.filter((c) => c && c.id !== undefined && c.id !== null && String((c.user || {}).login || '') !== 'pi-bot');\nif (!human.length) return [];\nconst newest = human.reduce((a, b) => (Number(b.id) > Number(a.id) ? b : a));\n// GET /issues carries repository { full_name } and no clone_url, so build it from the Forgejo base.\nconst repo = issue.repository || {};\nconst clone = String(repo.clone_url || (repo.full_name ? 'http://192.168.18.31:3000/' + repo.full_name + '.git' : ''));\nreturn [{ json: {\n  number: issue.number,\n  repo_name: String(repo.full_name || ''),\n  clone_url: clone,\n  labels: Array.isArray(issue.labels) ? issue.labels : [],\n  comment: { id: newest.id, body: String(newest.body || ''), login: String((newest.user || {}).login || '') },\n} }];\n"
+      },
+      "name": "Candidato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        1600
+      ],
+      "id": "candidato"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "name": "Tareas · cron",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        1600
+      ],
+      "id": "tareas-cron",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-nuevo",
+              "leftValue": "={{ Boolean(!$('Tareas · cron').all().some((r) => Number(r.json.issue) === Number($('Candidato').first().json.number) && String(r.json.last_comment_id) === String($('Candidato').first().json.comment.id))) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Nuevo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        1600
+      ],
+      "id": "nuevo"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The item arriving here is a factory_tasks row: the IF between this node and Candidato forwards\n// the table's items, not the candidate's. Read the candidate by name, never from $json.\nconst c = $('Candidato').first().json;\n// Replayed through the webhook, not Evento: the door stays the single decision point.\nreturn [{ json: {\n  headers: { 'x-forgejo-event-type': 'issue_comment' },\n  body: {\n    action: 'created',\n    repository: { full_name: c.repo_name || 'WitchyRepo/pi-factory-sandbox', clone_url: c.clone_url },\n    issue: { number: c.number, state: 'open', labels: c.labels },\n    comment: { id: c.comment.id, body: c.comment.body, user: { login: c.comment.login } },\n  },\n} }];\n"
+      },
+      "name": "Evento sintético",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        1600
+      ],
+      "id": "evento-sintetico"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/forgejo-events",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Evento sintético').first().json.body) }}",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-forgejo-event-type",
+              "value": "issue_comment"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "name": "Repetir evento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2464,
+        1600
+      ],
+      "id": "repetir-evento"
+    },
+    {
+      "parameters": {
+        "content": "## factory · reconcile\n\nEvery 10 minutes, if no run is alive, three bounded passes of one item each, oldest `updated_at` first:\n\n1. **A lost `pi:approved`** — an open issue with the label whose newest `plan` row is `planned` and which has no `build` row after it; replayed as a synthetic labeled delivery.\n2. **A merge while the door was off** — a closed, merged pull request (20 most recent) that still carries a `pi:*` label; replayed as a synthetic closed delivery, so the cleanup and the wiki refresh run.\n3. **A lost `pi:plan` comment** — the newest human comment on an open `pi:plan` issue, skipped when its `comment.id` is already in `factory_tasks`.\n\nEvery replay goes back through the door (`/webhook/forgejo-events`). A `failed` row counts as handled, so a retry stays a human decision. Separate from the door on purpose: pausing the cron must not silence the webhook.",
+        "height": 260,
+        "width": 420,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        1540
+      ],
+      "id": "reconcile-note",
+      "name": "Reconcile · nota"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The replay goes back through the door; a refused event means the door is down or moved, and\n// the execution must fail visibly instead of looking alive for another ten minutes.\nconst status = Number($json.statusCode || 0);\nif (status < 200 || status >= 300) {\n  throw new Error('the door refused the replayed event: HTTP ' + status + ' ' + JSON.stringify($json.body || {}));\n}\nreturn [{ json: { replayed: true, status } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1380,
+        300
+      ],
+      "id": "replay-ok",
+      "name": "¿Replay ok?"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "name": "Tareas · approved",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        1900
+      ],
+      "id": "tareas-approved",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyRepo/pi-factory-sandbox/issues?state=open&labels=pi:approved&type=issues&limit=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      },
+      "alwaysOutputData": true,
+      "name": "Issues pi:approved",
+      "position": [
+        224,
+        1900
+      ],
+      "id": "issues-approved",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// A lost `pi:approved`: an open issue that still carries the label, whose newest plan row is\n// `planned` and which has no build row after that plan. One item per cycle, oldest\n// updated_at first, so a forgotten issue does not starve behind a newer one.\nconst rows = (typeof $('Tareas · approved') !== 'undefined' && $('Tareas · approved').all)\n  ? $('Tareas · approved').all().map((i) => i.json) : [];\nconst issues = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (Array.isArray(v)) issues.push(...v);\n  else if (v) issues.push(v);\n}\n// An error body ({ message }) has no number and would be replayed as an empty issue.\nconst bad = issues.find((i) => i && i.message && i.number === undefined);\nif (bad) throw new Error('Forgejo answered the pi:approved list with ' + JSON.stringify(bad));\nconst labelsOf = (i) => (Array.isArray(i.labels) ? i.labels : []).map((l) => String((l && l.name) || ''));\nconst when = (i) => Date.parse(String(i.updated_at || '')) || 0;\nconst eligible = issues\n  .filter((i) => i && i.number !== undefined && String(i.state || '') === 'open' && labelsOf(i).indexOf('pi:approved') >= 0)\n  .filter((i) => {\n    const own = rows.filter((r) => Number(r.issue) === Number(i.number));\n    const plans = own.filter((r) => String(r.phase) === 'plan').sort((a, b) => Number(a.id) - Number(b.id));\n    if (!plans.length) return false;\n    const plan = plans[plans.length - 1];\n    if (String(plan.state) !== 'planned') return false;\n    return !own.some((r) => String(r.phase) === 'build' && Number(r.id) > Number(plan.id));\n  })\n  .sort((a, b) => when(a) - when(b) || Number(a.number) - Number(b.number));\nconst issue = eligible[0];\n// The chain continues whatever it finds: a pass with nothing to do is silent, not a dead end.\nif (!issue) return [{ json: { found: false } }];\n// GET /issues carries the repository; a missing one falls back to the forge the door lives on.\nconst repo = issue.repository || {};\nconst name = String(repo.full_name || 'WitchyRepo/pi-factory-sandbox');\nconst clone = String(repo.clone_url || 'http://192.168.18.31:3000/' + name + '.git');\nreturn [{ json: {\n  found: true,\n  headers: { 'x-forgejo-event-type': 'issues' },\n  body: {\n    action: 'labeled',\n    label: { name: 'pi:approved' },\n    repository: { full_name: name, clone_url: clone },\n    issue: { number: issue.number, state: 'open', labels: Array.isArray(issue.labels) ? issue.labels : [] },\n  },\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1900
+      ],
+      "id": "aprobado-perdido",
+      "name": "Aprobado perdido"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-hay-aprobado",
+              "leftValue": "={{ Boolean($json.found) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "name": "¿Hay aprobado?",
+      "position": [
+        672,
+        1900
+      ],
+      "id": "hay-aprobado"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/forgejo-events",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Aprobado perdido').first().json.body) }}",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-forgejo-event-type",
+              "value": "={{ $('Aprobado perdido').first().json.headers['x-forgejo-event-type'] }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "name": "Repetir aprobado",
+      "position": [
+        896,
+        1860
+      ],
+      "id": "repetir-aprobado"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The replay goes back through the door; a refused event means the door is down or moved, and\n// the execution must fail visibly instead of looking alive for another ten minutes.\nconst status = Number($json.statusCode || 0);\nif (status < 200 || status >= 300) {\n  throw new Error('the door refused the replayed approval: HTTP ' + status + ' ' + JSON.stringify($json.body || {}));\n}\nreturn [{ json: { replayed: true, status } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "name": "¿Replay aprobado?",
+      "position": [
+        1120,
+        1860
+      ],
+      "id": "replay-aprobado"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyRepo/pi-factory-sandbox/pulls?state=closed&limit=20&sort=recentupdate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      },
+      "alwaysOutputData": true,
+      "name": "PRs cerradas",
+      "position": [
+        0,
+        2150
+      ],
+      "id": "prs-cerradas",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// A merge that happened while the door was off: a closed, merged pull request that still\n// carries a pi:* label. One item per cycle, oldest updated_at first; the cleanup removes the\n// labels, so the next cycle cannot pick the same pull request again.\nconst prs = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (Array.isArray(v)) prs.push(...v);\n  else if (v) prs.push(v);\n}\nconst bad = prs.find((p) => p && p.message && p.number === undefined);\nif (bad) throw new Error('Forgejo answered the closed pull request list with ' + JSON.stringify(bad));\nconst labelsOf = (p) => (Array.isArray(p.labels) ? p.labels : []).map((l) => String((l && l.name) || ''));\nconst when = (p) => Date.parse(String(p.updated_at || '')) || 0;\nconst stale = prs\n  .filter((p) => p && p.number !== undefined && (p.merged || p.has_merged || p.merged_at))\n  .filter((p) => labelsOf(p).some((n) => n.indexOf('pi:') === 0))\n  .sort((a, b) => when(a) - when(b) || Number(a.number) - Number(b.number));\nconst pr = stale[0];\nif (!pr) return [{ json: { found: false } }];\n// A pull request in a repository listing names its repo under base/head, not at the top.\nconst repo = pr.repository || (pr.base && pr.base.repo) || (pr.head && pr.head.repo) || {};\nconst name = String(repo.full_name || 'WitchyRepo/pi-factory-sandbox');\nconst clone = String(repo.clone_url || 'http://192.168.18.31:3000/' + name + '.git');\nreturn [{ json: {\n  found: true,\n  headers: { 'x-forgejo-event-type': 'pull_request' },\n  body: {\n    action: 'closed',\n    repository: { full_name: name, clone_url: clone },\n    pull_request: {\n      number: pr.number,\n      state: 'closed',\n      merged: true,\n      labels: Array.isArray(pr.labels) ? pr.labels : [],\n      body: String(pr.body || ''),\n      head: { ref: String((pr.head || {}).ref || '') },\n    },\n  },\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        2150
+      ],
+      "id": "merge-perdido",
+      "name": "Merge perdido"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-hay-merge",
+              "leftValue": "={{ Boolean($json.found) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "name": "¿Hay merge?",
+      "position": [
+        448,
+        2150
+      ],
+      "id": "hay-merge"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/forgejo-events",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Merge perdido').first().json.body) }}",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-forgejo-event-type",
+              "value": "={{ $('Merge perdido').first().json.headers['x-forgejo-event-type'] }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "name": "Repetir merge",
+      "position": [
+        672,
+        2110
+      ],
+      "id": "repetir-merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The replay goes back through the door; a refused event means the door is down or moved, and\n// the execution must fail visibly instead of looking alive for another ten minutes.\nconst status = Number($json.statusCode || 0);\nif (status < 200 || status >= 300) {\n  throw new Error('the door refused the replayed merge: HTTP ' + status + ' ' + JSON.stringify($json.body || {}));\n}\nreturn [{ json: { replayed: true, status } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "name": "¿Replay merge?",
+      "position": [
+        896,
+        2110
+      ],
+      "id": "replay-merge"
+    }
+  ],
+  "connections": {
+    "Cada 10 min": {
+      "main": [
+        [
+          {
+            "node": "¿Corre algo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Corre algo?": {
+      "main": [
+        [
+          {
+            "node": "Ocupado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ocupado": {
+      "main": [
+        [
+          {
+            "node": "¿Libre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Libre?": {
+      "main": [
+        [
+          {
+            "node": "Tareas · approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Issues pi:plan": {
+      "main": [
+        [
+          {
+            "node": "Reciente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reciente": {
+      "main": [
+        [
+          {
+            "node": "Comentarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comentarios": {
+      "main": [
+        [
+          {
+            "node": "Candidato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Candidato": {
+      "main": [
+        [
+          {
+            "node": "Tareas · cron",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tareas · cron": {
+      "main": [
+        [
+          {
+            "node": "¿Nuevo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Nuevo?": {
+      "main": [
+        [
+          {
+            "node": "Evento sintético",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Evento sintético": {
+      "main": [
+        [
+          {
+            "node": "Repetir evento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repetir evento": {
+      "main": [
+        [
+          {
+            "node": "¿Replay ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tareas · approved": {
+      "main": [
+        [
+          {
+            "node": "Issues pi:approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Issues pi:approved": {
+      "main": [
+        [
+          {
+            "node": "Aprobado perdido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aprobado perdido": {
+      "main": [
+        [
+          {
+            "node": "¿Hay aprobado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay aprobado?": {
+      "main": [
+        [
+          {
+            "node": "Repetir aprobado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "PRs cerradas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repetir aprobado": {
+      "main": [
+        [
+          {
+            "node": "¿Replay aprobado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Replay aprobado?": {
+      "main": [
+        [
+          {
+            "node": "PRs cerradas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PRs cerradas": {
+      "main": [
+        [
+          {
+            "node": "Merge perdido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge perdido": {
+      "main": [
+        [
+          {
+            "node": "¿Hay merge?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay merge?": {
+      "main": [
+        [
+          {
+            "node": "Repetir merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Issues pi:plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repetir merge": {
+      "main": [
+        [
+          {
+            "node": "¿Replay merge?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Replay merge?": {
+      "main": [
+        [
+          {
+            "node": "Issues pi:plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

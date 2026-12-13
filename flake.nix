@@ -23,7 +23,12 @@
     updateScript = import ./utils/update-llama-cpp.nix {inherit pkgs;};
     updateBenchRunnerScript = import ./utils/update-llama-bench-runner.nix {inherit pkgs;};
     updateAiTestsScript = import ./utils/update-ai-tests.nix {inherit pkgs;};
+    n8nWorkflows = import ./packages/n8n-workflows {inherit pkgs;};
   in {
+    packages.${system} = {
+      n8n-workflows = n8nWorkflows;
+    };
+
     apps.${system} = {
       update-llama-cpp = {
         type = "app";

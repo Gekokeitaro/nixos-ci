@@ -1,0 +1,872 @@
+{
+  "name": "factory · curator",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Cada día 03:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "cada-dia-curator"
+    },
+    {
+      "parameters": {},
+      "name": "A mano",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        140
+      ],
+      "id": "a-mano-curator"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "¿Corre algo?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "curator-corre-algo",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GET /runs answers { runs: [...] }; a list may also arrive as one bare array or one item per run.\nconst runs = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (Array.isArray(v)) runs.push(...v);\n  else if (v && Array.isArray(v.runs)) runs.push(...v.runs);\n  else if (v) runs.push(v);\n}\nconst busy = runs.some((r) => r && (r.state === 'running' || r.state === 'queued'));\nreturn [{ json: { busy } }];\n"
+      },
+      "name": "Ocupado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "curator-ocupado"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-curator-libre",
+              "leftValue": "={{ Boolean(!$json.busy) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Libre?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        0
+      ],
+      "id": "curator-libre"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyRepo/pi-factory-sandbox/issues?state=open&labels=pi:plan&type=issues&limit=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Issues pi:plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "curator-issues-plan",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyRepo/pi-factory-sandbox/issues?state=open&labels=pi:approved&type=issues&limit=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Issues pi:approved",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "curator-issues-approved",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Both lists must be empty. An error body ({ message }) has no number and must never read as empty.\nconst many = (items) => {\n  const out = [];\n  for (const it of items) {\n    const v = it.json;\n    if (Array.isArray(v)) out.push(...v);\n    else if (v && Object.keys(v).length) out.push(v);\n  }\n  return out;\n};\nconst plan = many($('Issues pi:plan').all());\nconst approved = many($input.all());\nconst bad = plan.concat(approved).find((i) => i && i.message !== undefined && i.number === undefined);\nif (bad) throw new Error('Forgejo answered the idle gate with ' + JSON.stringify(bad));\nconst busy = plan.some((i) => i && i.number !== undefined) || approved.some((i) => i && i.number !== undefined);\nreturn [{ json: { idle: !busy, plan: plan.length, approved: approved.length } }];\n"
+      },
+      "name": "Sin cola",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "curator-sin-cola"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-curator-tranquilo",
+              "leftValue": "={{ Boolean($json.idle) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Tranquilo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "curator-tranquilo"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\n# -repair re-clones every night: the curator must read the code as it is, not as it was the first time.\n/run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task curator -repo 'https://192.168.18.31:3000/WitchyRepo/pi-factory-sandbox.git' -repair\necho prepped\n",
+        "cwd": "/"
+      },
+      "name": "Prep",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "curator-prep",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -export wiki\necho exported",
+        "cwd": "/"
+      },
+      "name": "Exportar wiki",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        0
+      ],
+      "id": "curator-export",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_roles"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "name": "Roles",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        0
+      ],
+      "id": "curator-roles",
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// The model comes from the curator row of factory_roles; a missing row starts nothing. There is no\n// \":curator\" preset on the server (llama-swap exposes implementer, instruct, integrator, planner,\n// reviewer and supervisor), so the curator runs the bare id: the role still travels as --role.\nconst rows = $('Roles').all().map((r) => r.json);\nconst row = rows.find((r) => String(r.role || '').toLowerCase() === 'curator') || {};\nif (!String(row.primary || '')) {\n  throw new Error('factory_roles has no curator row');\n}\nreturn [{ json: { stage: 'task', knobs: {\n  task: 'curator', phase: 'curate', role: 'curator',\n  client_id: String(row.primary), timeout: 3600,\n} } }];\n"
+      },
+      "name": "Cuerpo curate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        0
+      ],
+      "id": "curator-cuerpo"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Cuerpo curate').first().json) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "POST /runs (curate)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2688,
+        0
+      ],
+      "id": "curator-post-runs",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Record the run id the way the door does; a refused start is not a run and fails the execution.\nconst status = Number($json.statusCode || 0);\nconst id = String(($json.body || {}).id || '');\nif (!id || status < 200 || status >= 300) {\n  throw new Error('coreapi refused the curator run: HTTP ' + status + ' ' + JSON.stringify($json.body || {}));\n}\nreturn [{ json: { run_id: id, status } }];\n"
+      },
+      "name": "Guardar run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        0
+      ],
+      "id": "curator-guardar-run"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "name": "Espera curate",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3136,
+        0
+      ],
+      "id": "curator-espera"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.24:8097/runs/' + $('Guardar run').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Ver curate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        0
+      ],
+      "id": "curator-ver",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-curator-sigue",
+              "leftValue": "={{ Boolean((/^(queued|running)$/.test(String($json.state || 'running'))) && Number($runIndex) < 180) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Sigue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3584,
+        0
+      ],
+      "id": "curator-sigue"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-curator-hecho",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Terminó?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3808,
+        0
+      ],
+      "id": "curator-termino"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The run ended without done: failed, degenerated, or past the 90-minute cap. Name it.\nconst run = $('Guardar run').first().json.run_id;\nconst state = String($json.state || 'unknown');\nthrow new Error('curator run ' + run + ' (state ' + state + ') did not finish cleanly; nothing was published');\n"
+      },
+      "name": "Falló curate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4032,
+        140
+      ],
+      "id": "curator-fallo"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/Architecture.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Architecture' -file 'work/wiki/Architecture.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"Architecture failed\" >&2; fi\n  echo \"Architecture rc=$RC\"\nelse\n  echo \"Architecture absent\"\nfi\nexit 0",
+        "cwd": "/"
+      },
+      "name": "Publicar Architecture",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        4256,
+        0
+      ],
+      "id": "curator-publicar-architecture",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/How to Run.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'How to Run' -file 'work/wiki/How to Run.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"How to Run failed\" >&2; fi\n  echo \"How to Run rc=$RC\"\nelse\n  echo \"How to Run absent\"\nfi\nexit 0",
+        "cwd": "/"
+      },
+      "name": "Publicar How to Run",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        4480,
+        0
+      ],
+      "id": "curator-publicar-how-to-run",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/Decisions.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Decisions' -file 'work/wiki/Decisions.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"Decisions failed\" >&2; fi\n  echo \"Decisions rc=$RC\"\nelse\n  echo \"Decisions absent\"\nfi\nexit 0",
+        "cwd": "/"
+      },
+      "name": "Publicar Decisions",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        4704,
+        0
+      ],
+      "id": "curator-publicar-decisions",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/Glossary.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Glossary' -file 'work/wiki/Glossary.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"Glossary failed\" >&2; fi\n  echo \"Glossary rc=$RC\"\nelse\n  echo \"Glossary absent\"\nfi\nexit 0",
+        "cwd": "/"
+      },
+      "name": "Publicar Glossary",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        4928,
+        0
+      ],
+      "id": "curator-publicar-glossary",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Each publish already printed its own rc; one failed page fails the execution, a silent run is green.\nconst pages = ['Architecture', 'How to Run', 'Decisions', 'Glossary'];\nconst esc = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst states = pages.map((page) => {\n  const ref = 'Publicar ' + page;\n  let out = '';\n  try { out = String($(ref).first().json.stdout || ''); } catch (e) { out = ''; }\n  const m = new RegExp(esc(page) + ' rc=(-?\\\\d+)').exec(out);\n  if (!m) return { page, state: out.includes(page + ' absent') ? 'absent' : 'failed' };\n  return { page, state: Number(m[1]) === 0 ? 'published' : 'failed' };\n});\nconst failed = states.filter((s) => s.state === 'failed').map((s) => s.page);\nif (failed.length) throw new Error('the curator could not publish: ' + failed.join(', '));\nconst published = states.filter((s) => s.state === 'published').map((s) => s.page);\nconst absent = states.filter((s) => s.state === 'absent').map((s) => s.page);\nreturn [{ json: {\n  published,\n  absent,\n  note: published.length ? 'published ' + published.join(', ') : 'the curator wrote no page; nothing to publish',\n} }];\n"
+      },
+      "name": "Resumen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5152,
+        0
+      ],
+      "id": "curator-resumen"
+    },
+    {
+      "parameters": {
+        "content": "## factory · curator\n\nRuns daily at 03:00, or on demand with **A mano**.\n\nIt only starts when the factory is idle: no `running`/`queued` run on coreapi, and no open issue carrying `pi:plan` or `pi:approved`. Busy is a silent, successful exit.\n\nIt exports the four durable pages to `wiki/` (a sibling of `work/`, because `pi-run` empties `work/`), runs one `curate` phase, and publishes only the pages the phase wrote. A run that writes nothing ends green.\n\nIt never writes task pages, never decides, and never labels or comments on anything.",
+        "height": 300,
+        "width": 460,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -300,
+        -320
+      ],
+      "id": "curator-nota",
+      "name": "Curator · nota"
+    }
+  ],
+  "connections": {
+    "Cada día 03:00": {
+      "main": [
+        [
+          {
+            "node": "¿Corre algo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A mano": {
+      "main": [
+        [
+          {
+            "node": "¿Corre algo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Corre algo?": {
+      "main": [
+        [
+          {
+            "node": "Ocupado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ocupado": {
+      "main": [
+        [
+          {
+            "node": "¿Libre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Libre?": {
+      "main": [
+        [
+          {
+            "node": "Issues pi:plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Issues pi:plan": {
+      "main": [
+        [
+          {
+            "node": "Issues pi:approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Issues pi:approved": {
+      "main": [
+        [
+          {
+            "node": "Sin cola",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sin cola": {
+      "main": [
+        [
+          {
+            "node": "¿Tranquilo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tranquilo?": {
+      "main": [
+        [
+          {
+            "node": "Prep",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Prep": {
+      "main": [
+        [
+          {
+            "node": "Exportar wiki",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exportar wiki": {
+      "main": [
+        [
+          {
+            "node": "Roles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roles": {
+      "main": [
+        [
+          {
+            "node": "Cuerpo curate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cuerpo curate": {
+      "main": [
+        [
+          {
+            "node": "POST /runs (curate)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /runs (curate)": {
+      "main": [
+        [
+          {
+            "node": "Guardar run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar run": {
+      "main": [
+        [
+          {
+            "node": "Espera curate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera curate": {
+      "main": [
+        [
+          {
+            "node": "Ver curate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ver curate": {
+      "main": [
+        [
+          {
+            "node": "¿Sigue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sigue?": {
+      "main": [
+        [
+          {
+            "node": "Espera curate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Terminó?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Terminó?": {
+      "main": [
+        [
+          {
+            "node": "Publicar Architecture",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Falló curate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar Architecture": {
+      "main": [
+        [
+          {
+            "node": "Publicar How to Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar How to Run": {
+      "main": [
+        [
+          {
+            "node": "Publicar Decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar Decisions": {
+      "main": [
+        [
+          {
+            "node": "Publicar Glossary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar Glossary": {
+      "main": [
+        [
+          {
+            "node": "Resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

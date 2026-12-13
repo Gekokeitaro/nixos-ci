@@ -7,6 +7,8 @@
   basePackages = import ../../common/base-packages.nix;
   # Shared with the runner host: n8n rejects a runner whose version differs (common/n8n-version.nix).
   n8nVersion = (import ../../common/n8n-version.nix).version;
+  # The workflow JSONs, generated from n8n/ by the flake's `n8n-workflows` package.
+  n8nWorkflows = import ../../packages/n8n-workflows {inherit pkgs;};
 in {
   imports = [
     ../../common
@@ -70,12 +72,21 @@ in {
 
     volumes = [
       "n8n_data:/home/node/.n8n"
+      # The built workflow JSONs, read-only, so the import below is one command: the container
+      # cannot see the host's /var/lib/n8n unless it is mounted.
+      "/var/lib/n8n/workflows:/workflows:ro"
       "${config.sops.secrets.n8n_db_password.path}:/run/secrets/n8n_db_password"
       "${config.sops.secrets.n8n_runner_auth_token.path}:/run/secrets/n8n_runner_auth_token"
     ];
 
     ports = ["5678:5678" "5679:5679"];
   };
+
+  # Generated, never hand-edited: `nix build .#n8n-workflows` writes them into this directory on
+  # every switch, and the import into n8n stays manual (`n8n/coreapi/README.md`).
+  systemd.tmpfiles.rules = [
+    "C+ /var/lib/n8n/workflows 0755 root root - ${n8nWorkflows}"
+  ];
 
   networking.firewall.allowedTCPPorts = [5678 5679];
 

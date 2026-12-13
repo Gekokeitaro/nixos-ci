@@ -1,0 +1,5781 @@
+{
+  "name": "factory · door",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "coreapi-core",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "b05c40b1-7da8-43ee-90b5-1945c5f5c34f",
+      "name": "Run requested",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        544
+      ],
+      "webhookId": "1f0c1a70-0001-4000-8000-0000000000aa"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => { const b = $('Run requested').item.json.body || {}; const stage = b.stage || 'core'; const cid = b.client_id || 'llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL'; const knobs = { client_id: cid }; if (stage === 'task') { knobs.task = b.task; knobs.phase = b.phase; knobs.role = b.role; if (b.handoff) { knobs.handoff = b.handoff; } if (b.issue) { knobs.issue = Number(b.issue); } if (b.timeout) { knobs.timeout = Number(b.timeout); } } else if (stage === 'retry') { if (b.tests) { knobs.tests = b.tests; } if (b.k) { knobs.k = Number(b.k); } knobs.note = b.note || 'n8n'; } else { knobs.note = b.note || 'n8n'; knobs.tests = b.tests || 't07'; knobs.k = Number(b.k || 1); if (b.archive) { knobs.archive = true; } if (b.timeout) { knobs.timeout = Number(b.timeout); } } return JSON.stringify({ stage, knobs }); })() }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "69002ed3-8f4b-4b23-952f-d4e61a499af0",
+      "name": "POST /runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        544
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-accepted",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 202,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "578f24de-1748-4049-ae87-282b46381d58",
+      "name": "Accepted 202?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        448,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a-1",
+              "name": "id",
+              "value": "={{ $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "a-2",
+              "name": "stage",
+              "value": "={{ $json.body.stage }}",
+              "type": "string"
+            },
+            {
+              "id": "a-3",
+              "name": "created",
+              "value": "={{ $json.body.created }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8ce2cf07-323a-401d-ac7a-1874d63ed6fe",
+      "name": "Save id",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 60
+      },
+      "id": "473ad502-c2d5-4f15-85a4-19b15ad8cbc8",
+      "name": "Wait poll",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        384
+      ],
+      "webhookId": "1f0c1a70-0001-4000-8000-0000000000bb"
+    },
+    {
+      "parameters": {
+        "url": "=http://192.168.18.24:8097/runs/{{ $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "b9dc298f-ffc3-4307-95b0-b71ac84af778",
+      "name": "GET run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        304
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-running",
+              "leftValue": "={{ Boolean(/^(queued|running)$/.test(String($json.state || 'running')) && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c4ac80f4-036c-4832-b091-2478d736ee83",
+      "name": "Still running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://192.168.18.24:8097/runs/{{ $json.id }}/log?tail=65536",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "7d1a2ad4-da4c-4b72-8984-3e26776ee6d8",
+      "name": "GET log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        384
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const run = $('GET run').first().json;\nconst body = $('Run requested').first().json.body || {};\nconst cid = body.client_id || 'llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL';\nconst cut = cid.lastIndexOf(':');\nconst role = body.role || (cut > 0 ? cid.slice(cut + 1) : 'base');\nconst model_id = cut > 0 ? cid.slice(0, cut) : cid;\nreturn [{ json: {\n  run_id: run.id, stage: run.stage, task: body.task || '', phase: body.phase || '',\n  role, client_id: cid, model_id, state: run.state,\n  exit: run.exit ?? null, verdict: run.verdict || '', error: run.error || '',\n  duration_s: run.duration_s, slug: run.slug || '', unit: run.unit || '', created: run.created,\n} }];"
+      },
+      "id": "e7e616c6-3798-448c-90e2-a53e2075dd0d",
+      "name": "Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "stage": "={{ $json.stage }}",
+            "task": "={{ $json.task }}",
+            "phase": "={{ $json.phase }}",
+            "role": "={{ $json.role }}",
+            "client_id": "={{ $json.client_id }}",
+            "model_id": "={{ $json.model_id }}",
+            "state": "={{ $json.state }}",
+            "exit": "={{ $json.exit }}",
+            "verdict": "={{ $json.verdict }}",
+            "error": "={{ $json.error }}",
+            "duration_s": "={{ $json.duration_s }}",
+            "slug": "={{ $json.slug }}",
+            "unit": "={{ $json.unit }}",
+            "created": "={{ $json.created }}"
+          }
+        }
+      },
+      "id": "8f2c1d70-4a5e-4f3b-9a51-6c2d0b7e4a11",
+      "name": "Record · tabla",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        384
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-busy",
+              "leftValue": "={{ Boolean(Number($json.statusCode) === 409 && Number($runIndex) < 40 && !String(($json.body && $json.body.message) || '').includes('batches.tsv')) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "426b910e-2617-46a8-b13e-90364bd7e420",
+      "name": "Busy 409?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        672,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 300
+      },
+      "id": "c2bd67bf-ca50-495e-99e5-7dc534681144",
+      "name": "Wait retry",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        592
+      ],
+      "webhookId": "1f0c1a70-0001-4000-8000-0000000000cc"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f-1",
+              "name": "refused",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "f-2",
+              "name": "status",
+              "value": "={{ $json.statusCode }}",
+              "type": "number"
+            },
+            {
+              "id": "f-3",
+              "name": "message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "f-4",
+              "name": "body",
+              "value": "={{ JSON.stringify($json.body) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6f7b8d21-6503-49ea-88e6-687f91177e0b",
+      "name": "Record refused",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "coreapi en 192.168.18.24:8097.\n\nAntes de usarlo: asigna la credencial **Header Auth** (`Authorization: Bearer <token de /var/lib/coreapi/token>`) a los tres nodos HTTP, y ajusta el modelo por defecto del body si no es el 9B de referencia.\n\nBody: `client_id`, `note`, `tests`, `k`; `archive:true` cuando el 409 diga que la carpeta ya tiene `batches.tsv`. `timeout` es por test, en segundos.\n\nEl 409 se reintenta cada 5 min en `Wait retry`; no lo tragues, porque un CORE detrás de otro run puede tardar horas en arrancar.\n\nGET /runs/{id}/log va con `?tail=65536`: el verdict y el resumen están al final; para la consola entera, pagina con `?offset=` y devuelve `next` hasta `eof`.",
+        "height": 320,
+        "width": 420,
+        "color": 5
+      },
+      "id": "75987ce9-8c3c-4083-8dde-1c2ed5f4138b",
+      "name": "Cómo usarlo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "forgejo-events",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1c7f3e2-5b64-4d18-9f0a-2e6b8d4c1f31",
+      "name": "Forgejo webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1000
+      ],
+      "webhookId": "1f0c1a70-0002-4000-8000-0000000000dd"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_roles"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "id": "a7d1e3c9-2b46-4f58-8c0d-1e2f3a4b5c60",
+      "name": "Roles",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        112,
+        1000
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Forgejo webhook').first().json;\nconst h = req.headers || {};\nconst b = req.body || {};\nconst event = String(h['x-forgejo-event-type'] || h['X-Forgejo-Event-Type'] || h['x-forgejo-event'] || h['X-Forgejo-Event'] || '');\nconst action = String(b.action || '');\nconst pr = b.pull_request || null;\nconst issue = b.issue || null;\nconst comment = b.comment || null;\nconst merged = !!(pr && (pr.merged || pr.has_merged || pr.merged_at));\n// The land writes \"Closes #N\" in the PR body, once per issue the task answers. Every one of them\n// is where the labels live; the first is the task's own, and the supervisor and the wiki read that.\nconst linkedIssues = (() => {\n  const text = String((pr && pr.body) || (issue && issue.pull_request ? issue.body : '') || '');\n  const out = [];\n  for (const m of text.matchAll(/Closes #(\\d+)/gi)) {\n    const n = Number(m[1]);\n    if (!out.includes(n)) out.push(n);\n  }\n  return out;\n})();\nconst ent = pr || issue || {};\nconst labels = Array.isArray(ent.labels) ? ent.labels.map((l) => String((l && l.name) || '')) : [];\nconst changed = b.label && b.label.name ? String(b.label.name) : '';\nconst names = labels.slice();\nif (changed && names.indexOf(changed) < 0) names.push(changed);\nconst has = (n) => names.indexOf(n) >= 0;\nconst repo = String((b.repository && (b.repository.full_name || b.repository.name)) || '');\nconst number = pr ? pr.number : (issue ? issue.number : null);\nconst branch = pr && pr.head ? String(pr.head.ref || '') : '';\nconst m = /^task\\/(.+)$/.exec(branch);\nconst task = m ? m[1] : (issue ? String(issue.number) : '');\n// A factory branch is cut from the issue number (task/<n>). When the merge arrives without a\n// Closes line — an edited body, a payload that dropped it — the branch still names the issue, and\n// the labels of that issue are what the cleanup must strip.\nif (!linkedIssues.length && /^task\\/(\\d+)$/.test(branch)) linkedIssues.push(Number(/^task\\/(\\d+)$/.exec(branch)[1]));\nconst linked = linkedIssues.length ? linkedIssues[0] : null;\n// Mirror of nixos-ci/hosts/nixos-pi-agent/config/models.json: the only ids pi-run accepts.\n// n8n cannot read that file, so the list is repeated here; update both together.\nconst MODELS = [\n  'llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL',\n  'llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL',\n  'llamacpp/Unsloth Gemma 4 E4B IT QAT UD Q4_K_XL',\n  'llamacpp/David AU Qwen3.8 27B TBrill 50X RI GSQ RCO IQ3_XXS mtp',\n  'llamacpp/Prism ML Ternary Bonsai 2 9B Q2_0',\n  'llamacpp/Prism ML Ternary Bonsai 2.5 27B Q2_0 MTP',\n  'llamacpp/Ukisai Swift 1.5 Qwen3.8 27B GSQ RCO IQ3_XXS mtp',\n  'llamacpp/Unsloth Qwen3.6 35B A3B REAP 48 v2',\n];\n// The role is the factory's, not the issue's: an approved issue starts implement/implementer,\n// a plan comment starts plan/planner. Both models come from the factory_roles table\n// (role, primary, alternate), edited in n8n.\nconst DEFAULT_BARE = 'llamacpp/Unsloth Qwen3.5 9B UD Q4_K_XL';\nconst ROLE = 'implementer';\nconst rows = (typeof $('Roles') !== 'undefined' && $('Roles').all) ? $('Roles').all().map((i) => i.json) : [];\nconst roleRow = (role) => rows.find((r) => String(r.role || '').toLowerCase() === role) || {};\nconst implRow = roleRow(ROLE);\nconst bare = String(implRow.primary || DEFAULT_BARE);\n// The task runs the role VARIANT, never the bare id: llama-swap resolves ':role' into that\n// role's sampling, and both coreapi's catalogue and pi-run check the id before the colon.\nconst cid = bare + ':' + ROLE;\n// The workflow dedupes a redelivery on comment_id: Forgejo repeats a comment with the same id.\nconst commentId = comment && comment.id !== undefined && comment.id !== null ? Number(comment.id) : null;\n// A mention of the bot is a question for the supervisor, never a build.\nconst mention = /@pi-bot\\b/i.test(String((comment && comment.body) || ''));\n// The plan chain needs the clone URL the payload carries; the closing turn resolves the label by\n// name when it removes pi:plan.\nconst cloneUrl = String((b.repository && b.repository.clone_url) || '');\nconst base = { event, action, label: changed || names.join(','), repo, number, branch, task, isPull: !!pr, role: ROLE, model: cid, alternate: String(implRow.alternate || ''), comment_id: commentId, clone_url: cloneUrl, merged, linked_issue: linked, linked_issues: linkedIssues };\n// A merged pull request closes the loop: the labels must not outlive it, on the PR and on the\n// issue it closes. It comes first because the merge is final whatever else the PR carries.\nif (pr && event === 'pull_request' && String(b.action || '') === 'closed' && merged) {\n  return [{ json: Object.assign({}, base, { decision: 'merged', reason: 'PR mergeada: limpiar etiquetas' }) }];\n}\nif (changed === 'pi:cancel' || (changed === '' && has('pi:cancel'))) {\n  return [{ json: Object.assign({}, base, { decision: 'cancel', reason: 'pi:cancel: parar el run vivo' }) }];\n}\nif (has('pi:needs-human')) {\n  return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'un agente pide humano: no se lanza nada' }) }];\n}\n// A closed issue starts nothing, whatever a stale label or an old comment says.\nif (issue && String(issue.state || '') === 'closed') {\n  return [{ json: Object.assign({}, base, { decision: 'ignore', reason: 'issue cerrado: no se lanza nada' }) }];\n}\n// A human mentions the bot on an open pull request: the supervisor answers, read-only. The task is\n// the issue the pull request closes.\nif (event === 'pull_request_comment' && comment && issue && String(issue.state || '') === 'open' && action === 'created' && mention && String((comment.user && comment.user.login) || '') !== 'pi-bot') {\n  const supRow = roleRow('supervisor');\n  const supBare = String(supRow.primary || '');\n  if (!linked) {\n    return [{ json: Object.assign({}, base, { decision: 'ignore', reason: 'comentario en PR sin Closes: no hay tarea que leer' }) }];\n  }\n  if (!supBare) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'factory_roles has no supervisor row' }) }];\n  }\n  if (MODELS.indexOf(supBare) < 0) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'model not in pi catalog: ' + supBare }) }];\n  }\n  const supCid = supBare + ':supervisor';\n  const supBody = { stage: 'task', knobs: { task: String(linked), phase: 'supervise', role: 'supervisor', client_id: supCid, issue: Number(linked), timeout: 1800 } };\n  return [{ json: Object.assign({}, base, { task: String(linked), decision: 'supervise', phase: 'supervise', role: 'supervisor', model: supCid, alternate: String(supRow.alternate || ''), reason: 'mencion en la PR: turno de supervisor', body: supBody }) }];\n}\n// A mention on an open issue that is not in a plan dialogue: the same read-only answer.\nif (event === 'issue_comment' && comment && issue && String(issue.state || '') === 'open' && action === 'created' && mention && !has('pi:plan') && String((comment.user && comment.user.login) || '') !== 'pi-bot') {\n  // A pull request's comment can arrive as `issue_comment`. Its task is the issue the pull request\n  // closes, never the PR's own number: the PR has no clone, and using it starts a phase that cannot\n  // sync. Without a Closes line there is no task, and nothing starts (measured 2026-12-12 on PR 26).\n  const onPR = !!(issue && issue.pull_request);\n  const target = onPR ? linked : Number(issue.number);\n  if (onPR && !linked) {\n    return [{ json: Object.assign({}, base, { decision: 'ignore', reason: 'comentario en PR sin Closes: no hay tarea que leer' }) }];\n  }\n  const supRow = roleRow('supervisor');\n  const supBare = String(supRow.primary || '');\n  if (!supBare) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'factory_roles has no supervisor row' }) }];\n  }\n  if (MODELS.indexOf(supBare) < 0) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'model not in pi catalog: ' + supBare }) }];\n  }\n  const supCid = supBare + ':supervisor';\n  const supBody = { stage: 'task', knobs: { task: String(target), phase: 'supervise', role: 'supervisor', client_id: supCid, issue: Number(target), timeout: 1800 } };\n  return [{ json: Object.assign({}, base, { task: String(target), decision: 'supervise', phase: 'supervise', role: 'supervisor', model: supCid, alternate: String(supRow.alternate || ''), reason: onPR ? 'mencion en la PR: turno de supervisor' : 'mencion en la issue: turno de supervisor', body: supBody }) }];\n}\n// Any other pull request comment decides nothing yet; the merge is human (D6).\nif (event === 'pull_request_comment') {\n  return [{ json: Object.assign({}, base, { decision: 'ignore', reason: 'comentario en PR: no se lanza nada' }) }];\n}\nif ((changed === 'pi:approved' || (changed === '' && has('pi:approved'))) && pr) {\n  return [{ json: Object.assign({}, base, { decision: 'approved', reason: 'aprobado en PR: el merge es humano, no se lanza nada' }) }];\n}\n// Nothing from an unauthenticated payload reaches a shell unless it is a plain URL and a plain\n// owner/name: Prep and the failure notes interpolate both into commands run as a privileged user.\nconst safeName = /^[A-Za-z0-9_.-]+$/;\nconst safeRepo = /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo);\nconst safeClone = /^https?:\\/\\/[A-Za-z0-9._:\\/-]+$/.test(cloneUrl);\nconst safeTask = safeName.test(String(task));\nif (!safeRepo || !safeTask || !safeClone) {\n  return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'unsafe payload: repo, clone url or task' }) }];\n}\n// A comment never starts the build: the label change does. Without this, the bot's own failure\n// comment re-fires the build it just reported, forever.\nif ((changed === 'pi:approved' || (changed === '' && has('pi:approved'))) && issue && task && event !== 'issue_comment' && event !== 'pull_request_comment') {\n  // A missing row used to fall back to the reference 9B in silence: the table is the only place a\n  // role's model is chosen, so its absence is a human decision, not a default.\n  if (!String(implRow.primary || '')) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'factory_roles has no implementer row' }) }];\n  }\n  if (MODELS.indexOf(bare) < 0) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'model not in pi catalog: ' + bare }) }];\n  }\n  const phase = 'implement';\n  const body = { stage: 'task', knobs: { task, phase, role: ROLE, client_id: cid, issue: Number(issue.number), timeout: 1800 } };\n  return [{ json: Object.assign({}, base, { decision: 'run', phase, reason: 'issue aprobado: fase implement', body }) }];\n}\n// A fresh comment that asks for a plan, on an issue that is still open, authored by anyone else.\nif (event === 'issue_comment' && comment && issue && String(issue.state || '') === 'open' && has('pi:plan') && action === 'created' && String((comment.user && comment.user.login) || '') !== 'pi-bot') {\n  const planRow = roleRow('planner');\n  const planBare = String(planRow.primary || '');\n  if (!planBare) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'factory_roles has no planner row' }) }];\n  }\n  if (MODELS.indexOf(planBare) < 0) {\n    return [{ json: Object.assign({}, base, { decision: 'needs-human', reason: 'model not in pi catalog: ' + planBare }) }];\n  }\n  const phase = 'plan';\n  const planCid = planBare + ':planner';\n  const body = { stage: 'task', knobs: { task, phase, role: 'planner', client_id: planCid, issue: Number(issue.number), timeout: 1800 } };\n  return [{ json: Object.assign({}, base, { decision: 'plan', phase, role: 'planner', model: planCid, alternate: String(planRow.alternate || ''), reason: 'comentario de plan: fase plan', body }) }];\n}\nreturn [{ json: Object.assign({}, base, { decision: 'ignore', reason: names.length ? 'ninguna etiqueta pi: con accion' : 'sin etiquetas' }) }];\n"
+      },
+      "id": "b2d8e4f3-6c75-4e29-8a1b-3f7c9e5d2a42",
+      "name": "Evento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-run",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "run",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c3e9f5a4-7d86-4f3a-9b2c-4a8d0f6e3b53",
+      "name": "¿Lanzar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        560,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Evento').first().json.body) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "d4fa06b5-8e97-4a4b-ac3d-5b9e1a7f4c64",
+      "name": "POST /runs (evento)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        784,
+        944
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "e5ab17c6-9fa8-4b5c-bd4e-6c0f2b8a5d75",
+      "name": "Decisión",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        784,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "content": "EVENTOS de Forgejo (M2, opcional para M1).\n\nEl humano escribe el issue y pone `pi:approved`; no hay sintaxis en el cuerpo. El modelo de cada rol sale de la tabla `factory_roles` de n8n (`role`, `primary`, `alternate`), que se edita en Data Tables. La tabla guarda el id bare; el workflow pasa `<primary>:<role>`, la variante del rol: llama-swap resuelve el sufijo y coreapi y pi-run comparan el id antes de los dos puntos.\n\nHoy la fase aprobada es `implement` con el rol `implementer`; las demás filas quedan listas para las fases siguientes.\n\nLa etiqueta no viene arriba en el payload: el conjunto está en `issue.labels[]` / `pull_request.labels[]`.\n\nMapeo:\n- `pi:approved` en un ISSUE → `task`, `phase implement`, `role implementer`; `task` = número del issue; cada fase lleva `timeout: 1800` (`--max-runtime`).\n- `pi:approved` en un PR → no lanza; el merge es humano (D6).\n- `pi:needs-human` → no lanza; deja la decisión en `Decisión`.\n\nFalta para cerrarlo: `pi-land prep` antes del run (el task dir debe existir), comentar por la API de Forgejo (credencial), y el fallback al `alternate` cuando el `primary` degenera.",
+        "height": 320,
+        "width": 420,
+        "color": 5
+      },
+      "id": "f6bc28d7-0ab9-4c6d-ce5f-7d1a3c9b6e86",
+      "name": "Eventos · nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        800
+      ]
+    },
+    {
+      "name": "¿Plan?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-plan",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "plan",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        480,
+        300
+      ],
+      "id": "-plan-"
+    },
+    {
+      "name": "Tareas",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "position": [
+        700,
+        200
+      ],
+      "id": "tareas",
+      "alwaysOutputData": true
+    },
+    {
+      "name": "¿Duplicado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-dup",
+              "leftValue": "={{ Boolean($('Evento').first().json.comment_id !== null && $('Tareas').all().some((r) => Number(r.json.issue) === Number($('Evento').first().json.number) && String(r.json.last_comment_id) === String($('Evento').first().json.comment_id))) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        920,
+        200
+      ],
+      "id": "-duplicado-"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land test -d /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/clone || /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task {{ $('Evento').first().json.task }} -repo '{{ $('Evento').first().json.clone_url }}'\necho prepped",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        200
+      ],
+      "id": "prep",
+      "name": "Prep",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }}",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        200
+      ],
+      "id": "sync",
+      "name": "Sync",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "POST /runs (plan)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Evento').first().json.body) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        1580,
+        200
+      ],
+      "id": "post-runs-plan-",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "name": "Guardar run",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-1",
+              "name": "run_id",
+              "value": "={{ $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "r-2",
+              "name": "status",
+              "value": "={{ $json.statusCode }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        1800,
+        200
+      ],
+      "id": "guardar-run"
+    },
+    {
+      "name": "Espera plan",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 10
+      },
+      "position": [
+        2020,
+        200
+      ],
+      "id": "espera-plan"
+    },
+    {
+      "name": "Ver run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.24:8097/runs/' + $('Guardar run').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        2240,
+        200
+      ],
+      "id": "ver-run",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "name": "¿Sigue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-still",
+              "leftValue": "={{ Boolean((/^(queued|running)$/.test(String($json.state || 'running'))) && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        2460,
+        200
+      ],
+      "id": "-sigue-"
+    },
+    {
+      "name": "¿Bien?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-ok",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        2680,
+        200
+      ],
+      "id": "-bien-"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/SPEC.md ]; then echo spec; else echo opinion; fi'",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2900,
+        120
+      ],
+      "id": "spec",
+      "name": "Leer SPEC",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nL=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/labels\" | sed 's/},{/}\\n{/g' | grep '\"name\":\"pi:plan\"' | sed -E 's/.*\"id\":([0-9]+).*/\\1/')\nif [ -n \"$L\" ]; then\n  code=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -o /dev/null -w '%{http_code}' -X DELETE -H @- \"$API/issues/{{ $('Evento').first().json.number }}/labels/$L\")\n  case \"$code\" in\n    2*) echo removed ;;\n    404) echo already-gone ;;\n    *) echo \"cannot remove pi:plan: HTTP $code\" >&2; exit 1 ;;\n  esac\nelse\n  echo no-label\nfi",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        3340,
+        60
+      ],
+      "id": "unlabel",
+      "name": "Quitar pi:plan",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/plan.md ]; then /run/current-system/sw/bin/pi-land comment -role planner -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -file handoff/plan.md; else echo no-handoff; exit 1; fi'",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        3560,
+        160
+      ],
+      "id": "comment-plan",
+      "name": "Comentar plan",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "Guardar plan",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "plan",
+            "state": "={{ $('Leer SPEC').first().json.stdout.trim() === 'spec' ? 'planned' : 'opinion' }}",
+            "pr": "",
+            "last_comment_id": "={{ Number($('Evento').first().json.comment_id) }}"
+          }
+        }
+      },
+      "position": [
+        3780,
+        160
+      ],
+      "id": "guardar-plan",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "name": "Guardar fallo",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "plan",
+            "state": "failed",
+            "pr": "",
+            "last_comment_id": "={{ Number($('Evento').first().json.comment_id) }}"
+          }
+        }
+      },
+      "position": [
+        2900,
+        320
+      ],
+      "id": "guardar-fallo",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Estado build",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "position": [
+        240,
+        560
+      ],
+      "id": "estado-build",
+      "alwaysOutputData": true
+    },
+    {
+      "name": "¿Planificado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-planned",
+              "leftValue": "={{ Boolean($json.ready) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        460,
+        560
+      ],
+      "id": "-planificado-"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\n# A build or a supervise can be the first phase of a task: a PR that closes an issue nobody planned,\n# a replayed approval. The chain has no Prep of its own, so the sync makes the tree first; without\n# it the phase dies on /work/<task>/clone (PR 28, 2026-12-12).\nTASK='{{ String($('Evento').first().json.task || '').replace(/'/g, '') }}'\n# The test runs as pi-land: the login user cannot traverse the task dir (0770, group pi-runner),\n# so a bare -d always says \"missing\" and prep then refuses a clone that is already there.\nif ! /run/wrappers/bin/sudo -n -u pi-land test -d \"/var/lib/pi-agent/work/$TASK/clone\"; then\n  /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task \"$TASK\" -repo '{{ String($('Evento').first().json.clone_url || '').replace(/'/g, '') }}'\nfi\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n {{ Number($('Evento').first().json.number) }}\n",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        680,
+        500
+      ],
+      "id": "sync-build",
+      "name": "Sync build",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "Guardar run impl",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "guardar-run-impl-run_id",
+              "name": "run_id",
+              "value": "={{ $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "i-status",
+              "name": "status",
+              "value": "={{ $json.statusCode }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        820,
+        620
+      ],
+      "id": "guardar-run-impl"
+    },
+    {
+      "name": "Espera impl",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 10
+      },
+      "position": [
+        1120,
+        500
+      ],
+      "id": "espera-impl"
+    },
+    {
+      "name": "Ver impl",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.24:8097/runs/' + $('Guardar run impl').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        1340,
+        500
+      ],
+      "id": "ver-impl",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "name": "¿Corre impl?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-Correimpl",
+              "leftValue": "={{ Boolean((/^(queued|running)$/.test(String($json.state || 'running'))) && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1560,
+        500
+      ],
+      "id": "-corre-impl-"
+    },
+    {
+      "name": "¿Hecho impl?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-Hechoimpl-ok",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1780,
+        500
+      ],
+      "id": "-hecho-impl-"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land -task {{ $('Evento').first().json.task }} -clone /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/clone -phase implement -branch task/{{ $('Evento').first().json.task }} -issue {{ $('Evento').first().json.number }} -forgejo http://192.168.18.31:3000/api/v1",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        440
+      ],
+      "id": "land-impl",
+      "name": "Land implement",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "PR del land",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const out = String($json.stdout || '');\nconst m = /\\/pulls\\/(\\d+)/.exec(out);\nif (!m) { throw new Error('no pull request in the land output: ' + out.split('\\n').slice(-3).join(' | ')); }\nreturn [{ json: { pr: Number(m[1]) } }];"
+      },
+      "position": [
+        2220,
+        440
+      ],
+      "id": "pr-del-land"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }}",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2440,
+        440
+      ],
+      "id": "sync-pr",
+      "name": "Sync PR",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "Cuerpo review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const e = $('Evento').first().json;\nconst rows = $('Roles').all().map((r) => r.json);\nconst row = rows.find((r) => String(r.role || '').toLowerCase() === 'reviewer') || {};\nif (!String(row.primary || '')) {\n  throw new Error('factory_roles has no reviewer row');\n}\nconst bare = String(row.primary);\nconst phase = 'review';\nreturn [{ json: { stage: 'task', knobs: { task: e.task, phase, role: 'reviewer', client_id: bare + ':reviewer', issue: Number(e.number), timeout: 1800 } } }];"
+      },
+      "position": [
+        2660,
+        440
+      ],
+      "id": "cuerpo-review"
+    },
+    {
+      "name": "Run review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        2880,
+        440
+      ],
+      "id": "run-review",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "name": "Guardar run rev",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "guardar-run-rev-run_id",
+              "name": "run_id",
+              "value": "={{ $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "guardar-run-rev-status",
+              "name": "status",
+              "value": "={{ $json.statusCode }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        2860,
+        600
+      ],
+      "id": "guardar-run-rev"
+    },
+    {
+      "name": "Espera rev",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 10
+      },
+      "position": [
+        3320,
+        440
+      ],
+      "id": "espera-rev"
+    },
+    {
+      "name": "Ver rev",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.24:8097/runs/' + $('Guardar run rev').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        3540,
+        440
+      ],
+      "id": "ver-rev",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "name": "¿Corre rev?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-Correrev",
+              "leftValue": "={{ Boolean((/^(queued|running)$/.test(String($json.state || 'running'))) && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        3760,
+        440
+      ],
+      "id": "-corre-rev-"
+    },
+    {
+      "name": "¿Hecho rev?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-Hechorev-ok",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        3980,
+        440
+      ],
+      "id": "-hecho-rev-"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/review.md ]; then /run/current-system/sw/bin/pi-land comment -role reviewer -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }} -file handoff/review.md; else echo no-handoff; exit 1; fi'",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        4200,
+        380
+      ],
+      "id": "comment-rev",
+      "name": "Comentar review",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }}",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        4420,
+        380
+      ],
+      "id": "sync-pr2",
+      "name": "Sync PR 2",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "Cuerpo integrate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const e = $('Evento').first().json;\nconst rows = $('Roles').all().map((r) => r.json);\nconst row = rows.find((r) => String(r.role || '').toLowerCase() === 'integrator') || {};\nif (!String(row.primary || '')) {\n  throw new Error('factory_roles has no integrator row');\n}\nconst bare = String(row.primary);\nconst phase = 'integrate';\nreturn [{ json: { stage: 'task', knobs: { task: e.task, phase, role: 'integrator', client_id: bare + ':integrator', issue: Number(e.number), timeout: 1800 } } }];"
+      },
+      "position": [
+        4640,
+        380
+      ],
+      "id": "cuerpo-integrate"
+    },
+    {
+      "name": "Run integrate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        4860,
+        380
+      ],
+      "id": "run-integrate",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "name": "Guardar run int",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "guardar-run-int-run_id",
+              "name": "run_id",
+              "value": "={{ $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "guardar-run-int-status",
+              "name": "status",
+              "value": "={{ $json.statusCode }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        4460,
+        520
+      ],
+      "id": "guardar-run-int"
+    },
+    {
+      "name": "Espera int",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 10
+      },
+      "position": [
+        5300,
+        380
+      ],
+      "id": "espera-int"
+    },
+    {
+      "name": "Ver int",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.24:8097/runs/' + $('Guardar run int').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        5520,
+        380
+      ],
+      "id": "ver-int",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "name": "¿Corre int?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-Correint",
+              "leftValue": "={{ Boolean((/^(queued|running)$/.test(String($json.state || 'running'))) && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        5740,
+        380
+      ],
+      "id": "-corre-int-"
+    },
+    {
+      "name": "¿Hecho int?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-Hechoint-ok",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        5960,
+        380
+      ],
+      "id": "-hecho-int-"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -n \"$(find /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work -mindepth 1 -print -quit)\" ]; then echo yes; else echo no; fi'",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        6180,
+        320
+      ],
+      "id": "touched",
+      "name": "Leer work",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land -task {{ $('Evento').first().json.task }} -clone /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/clone -phase integrate -branch task/{{ $('Evento').first().json.task }} -issue {{ $('Evento').first().json.number }} -forgejo http://192.168.18.31:3000/api/v1",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        6400,
+        260
+      ],
+      "id": "land-int",
+      "name": "Land integrate",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/integrate.md ]; then /run/current-system/sw/bin/pi-land comment -role integrator -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }} -file handoff/integrate.md; else echo no-handoff; exit 1; fi'",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        6620,
+        260
+      ],
+      "id": "comment-int",
+      "name": "Comentar integrate",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "Guardar build",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "build",
+            "state": "built",
+            "pr": "={{ $('PR del land').isExecuted ? String($('PR del land').first().json.pr || '') : '' }}",
+            "last_comment_id": "={{ $('Evento').first().json.comment_id ?? null }}"
+          }
+        }
+      },
+      "position": [
+        6840,
+        260
+      ],
+      "id": "guardar-build",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "name": "Guardar build fallo",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "build",
+            "state": "failed",
+            "pr": "={{ $('PR del land').isExecuted ? String($('PR del land').first().json.pr || '') : '' }}",
+            "last_comment_id": "={{ $('Evento').first().json.comment_id ?? null }}"
+          }
+        }
+      },
+      "position": [
+        2000,
+        620
+      ],
+      "id": "guardar-build-fallo",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nRID='{{ $('Guardar run').isExecuted ? $('Guardar run').first().json.run_id : ($('Guardar run impl').isExecuted ? $('Guardar run impl').first().json.run_id : ($('Guardar run rev').isExecuted ? $('Guardar run rev').first().json.run_id : ($('Guardar run int').isExecuted ? $('Guardar run int').first().json.run_id : 'none'))) }}'\nEXEC='{{ $execution.id }}'\nDETAIL='{{ String($('Detalle plan').first().json.detail || '').replace(/'/g, '').replace(/\\s+/g, ' ').slice(0, 300) }}'\nQ=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/BLOCKED.md 2>/dev/null | tr '\\n' ' ' | cut -c1-300)\nMSG=\"The factory stopped on task {{ $('Evento').first().json.task }}. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Detail: $DETAIL\"\nif [ -n \"$Q\" ]; then\n  DETAIL=\"$Q\"\n  MSG=\"The phase asks the human: $Q\n\nAnswer in a comment. If the answer changes the specification, keep pi:plan and comment again so the planner recalculates it; otherwise remove pi:needs-human and comment again with pi:plan, and the planner closes the dialogue with your answer.\"\nfi\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\nL=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/labels\" | sed 's/},{/}\\n{/g' | grep '\"name\":\"pi:needs-human\"' | sed -E 's/.*\"id\":([0-9]+).*/\\1/')\nif [ -n \"$L\" ]; then\n  printf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"{\\\"labels\\\":[$L]}\" \"$API/issues/{{ $('Evento').first().json.number }}/labels\"\nfi\necho noted",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2900,
+        320
+      ],
+      "id": "fail-plan",
+      "name": "Fallo plan",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nRID='{{ $('Guardar run').isExecuted ? $('Guardar run').first().json.run_id : ($('Guardar run impl').isExecuted ? $('Guardar run impl').first().json.run_id : ($('Guardar run rev').isExecuted ? $('Guardar run rev').first().json.run_id : ($('Guardar run int').isExecuted ? $('Guardar run int').first().json.run_id : 'none'))) }}'\nEXEC='{{ $execution.id }}'\nDETAIL='{{ String($('Detalle build').first().json.detail || '').replace(/'/g, '').replace(/\\s+/g, ' ').slice(0, 300) }}'\nQ=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/BLOCKED.md 2>/dev/null | tr '\\n' ' ' | cut -c1-300)\nMSG=\"The factory stopped on task {{ $('Evento').first().json.task }}. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Detail: $DETAIL\"\nif [ -n \"$Q\" ]; then\n  DETAIL=\"$Q\"\n  MSG=\"The phase asks the human: $Q\n\nAnswer in a comment. If the answer changes the specification, add pi:plan and comment again so the planner recalculates it; otherwise remove pi:needs-human and apply pi:approved again to rerun the phase with the same specification.\"\nfi\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\nL=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/labels\" | sed 's/},{/}\\n{/g' | grep '\"name\":\"pi:needs-human\"' | sed -E 's/.*\"id\":([0-9]+).*/\\1/')\nif [ -n \"$L\" ]; then\n  printf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"{\\\"labels\\\":[$L]}\" \"$API/issues/{{ $('Evento').first().json.number }}/labels\"\nfi\necho noted",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        620
+      ],
+      "id": "fail-build",
+      "name": "Fallo build",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-spec",
+              "leftValue": "={{ String($json.stdout || '').trim() }}",
+              "rightValue": "spec",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2900,
+        120
+      ],
+      "id": "spec-decision",
+      "name": "¿SPEC?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-touched",
+              "leftValue": "={{ String($json.stdout || '').trim() }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        6180,
+        320
+      ],
+      "id": "touched-decision",
+      "name": "¿Tocó algo?"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "cwd": "/",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/SPEC.md ]; then /run/current-system/sw/bin/pi-land comment -role planner -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -spec -file work/SPEC.md; else echo no-handoff; exit 1; fi'"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        3560,
+        0
+      ],
+      "id": "comment-spec",
+      "name": "Comentar spec",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "name": "¿Cerrada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-merged",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "merged",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        480,
+        1000
+      ],
+      "id": "-cerrada-"
+    },
+    {
+      "name": "Etiquetas PR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}/issues/{{ $('Evento').first().json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        700,
+        940
+      ],
+      "id": "etiquetas-pr",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Forgejo answers one array of labels; the PUT below replaces the whole set, so this keeps\n// every label that is not the factory's and always emits exactly one item — an empty list\n// still has to reach the PUT, or the chain stops and the issue keeps its pi:* labels.\nconst all = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (v && v.message && !Array.isArray(v) && v.id === undefined) {\n    throw new Error('the label read failed: ' + JSON.stringify(v));\n  }\n  if (Array.isArray(v)) all.push(...v);\n  else if (v && v.id !== undefined) all.push(v);\n}\nreturn [{ json: { labels: all.filter((l) => !String(l.name || '').startsWith('pi:')).map((l) => Number(l.id)) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        940
+      ],
+      "id": "filtrar-pi-pr",
+      "name": "Filtrar pi PR"
+    },
+    {
+      "name": "Guardar PR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PUT",
+        "url": "=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}/issues/{{ $('Evento').first().json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "position": [
+        1140,
+        940
+      ],
+      "id": "borrar-pr",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "¿Issue enlazada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-linked",
+              "leftValue": "={{ Boolean(($('Evento').first().json.linked_issues || []).length > 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1360,
+        940
+      ],
+      "id": "-issue-enlazada-"
+    },
+    {
+      "name": "Etiquetas issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "position": [
+        1580,
+        880
+      ],
+      "id": "etiquetas-issue",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Forgejo answers one array of labels; the PUT below replaces the whole set, so this keeps\n// every label that is not the factory's and always emits exactly one item — an empty list\n// still has to reach the PUT, or the chain stops and the issue keeps its pi:* labels.\nconst all = [];\nfor (const item of $input.all()) {\n  const v = item.json;\n  if (v && v.message && !Array.isArray(v) && v.id === undefined) {\n    throw new Error('the label read failed: ' + JSON.stringify(v));\n  }\n  if (Array.isArray(v)) all.push(...v);\n  else if (v && v.id !== undefined) all.push(v);\n}\n// The paired item names the issue; the read only answers its labels.\nreturn [{ json: { number: Number($('Issues enlazadas').item.json.number), labels: all.filter((l) => !String(l.name || '').startsWith('pi:')).map((l) => Number(l.id)) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        880
+      ],
+      "id": "filtrar-pi-issue",
+      "name": "Filtrar pi issue"
+    },
+    {
+      "name": "Guardar issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PUT",
+        "url": "=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.labels) }}"
+      },
+      "position": [
+        2020,
+        880
+      ],
+      "id": "borrar-issue",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "¿Aceptado plan?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-accepted-plan",
+              "leftValue": "={{ Boolean(Number($json.status) === 202) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1580,
+        300
+      ],
+      "id": "-aceptado-plan-"
+    },
+    {
+      "name": "Reintenta plan",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 30
+      },
+      "position": [
+        1360,
+        420
+      ],
+      "id": "reintenta-plan"
+    },
+    {
+      "name": "¿Aceptado impl?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-accepted-impl",
+              "leftValue": "={{ Boolean(Number($json.status) === 202) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        900,
+        620
+      ],
+      "id": "-aceptado-impl-"
+    },
+    {
+      "name": "Reintenta impl",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 30
+      },
+      "position": [
+        680,
+        700
+      ],
+      "id": "reintenta-impl"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "plan",
+            "state": "running",
+            "pr": "",
+            "last_comment_id": "={{ String($('Evento').first().json.comment_id) }}"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1140,
+        120
+      ],
+      "id": "claim-plan",
+      "name": "Reclamar",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c--sync-ok-",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1580,
+        200
+      ],
+      "id": "-sync-ok-",
+      "name": "¿Sync ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c--sync-build-ok-",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        700,
+        560
+      ],
+      "id": "-sync-build-ok-",
+      "name": "¿Sync build ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c--sync-pr-ok-",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2460,
+        500
+      ],
+      "id": "-sync-pr-ok-",
+      "name": "¿Sync PR ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c--sync-pr-ok-",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4640,
+        440
+      ],
+      "id": "-sync-pr-2-ok-",
+      "name": "¿Sync PR 2 ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-1",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1000,
+        120
+      ],
+      "id": "-prep-ok-",
+      "name": "¿Prep ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-2",
+              "leftValue": "={{ Boolean(Number($json.status) === 409 && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1720,
+        380
+      ],
+      "id": "-lleno-plan-",
+      "name": "¿Lleno plan?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-3",
+              "leftValue": "={{ Boolean(Number($json.status) === 409 && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        820,
+        740
+      ],
+      "id": "-lleno-impl-",
+      "name": "¿Lleno impl?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-4",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1560,
+        620
+      ],
+      "id": "-land-ok-",
+      "name": "¿Land ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-5",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4620,
+        560
+      ],
+      "id": "-land-int-ok-",
+      "name": "¿Land int ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-6",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1220,
+        900
+      ],
+      "id": "-comentado-plan-",
+      "name": "¿Comentado plan?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-7",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1900,
+        1000
+      ],
+      "id": "-comentado-spec-",
+      "name": "¿Comentado spec?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-8",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2980,
+        700
+      ],
+      "id": "-comentado-review-",
+      "name": "¿Comentado review?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-9",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4820,
+        620
+      ],
+      "id": "-comentado-integrate-",
+      "name": "¿Comentado integrate?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The build needs the newest plan row to say `planned`, and refuses when a build row already\n// came after it — unless that build failed (a retry) or this execution made the claim itself\n// (a 409 retry that already passed this gate).\nconst issue = Number($('Evento').first().json.number);\nconst rows = $('Estado build').all().map((r) => r.json).filter((r) => Number(r.issue) === issue);\nconst newest = (phase) => rows.filter((r) => String(r.phase) === phase).reduce((a, b) => (!a || Number(b.id) > Number(a.id) ? b : a), null);\nconst plan = newest('plan');\nconst build = newest('build');\nlet mine = 0;\ntry { mine = $('Reclamar build').isExecuted ? 1 : 0; } catch (e) { mine = 0; }\nlet reason = '';\nif (mine) reason = '';\nelse if (!plan) reason = 'this issue has no plan yet: open the dialogue with pi:plan';\nelse if (String(plan.state) !== 'planned') reason = 'the newest plan row is ' + plan.state + ', not a closed specification';\nelse if (build && Number(build.id) > Number(plan.id) && String(build.state) !== 'failed') reason = 'a build is already ' + build.state + ' for this plan';\nreturn [{ json: { ready: reason === '', reason } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        100,
+        520
+      ],
+      "id": "estado-plan",
+      "name": "Estado plan"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nMSG=\"The build did not start: {{ String($('Estado plan').first().json.reason || 'the plan gate refused it').replace(/\"/g, '').replace(/\\\\/g, '').replace(/\\s+/g, ' ').slice(0, 200) }}.\"\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        280,
+        620
+      ],
+      "id": "aviso-sin-spec",
+      "name": "Aviso sin spec",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "build",
+            "state": "running",
+            "pr": "",
+            "last_comment_id": "={{ null }}"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        280,
+        500
+      ],
+      "id": "reclamar-build",
+      "name": "Reclamar build",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-1",
+              "leftValue": "={{ Boolean(Number($json.status) === 202) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2740,
+        900
+      ],
+      "id": "-aceptado-rev-",
+      "name": "¿Aceptado rev?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-2",
+              "leftValue": "={{ Boolean(Number($json.status) === 409 && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2800,
+        980
+      ],
+      "id": "-lleno-rev-",
+      "name": "¿Lleno rev?"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2660,
+        1020
+      ],
+      "id": "reintenta-rev",
+      "name": "Reintenta rev"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-3",
+              "leftValue": "={{ Boolean(Number($json.status) === 202) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4340,
+        880
+      ],
+      "id": "-aceptado-int-",
+      "name": "¿Aceptado int?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-4",
+              "leftValue": "={{ Boolean(Number($json.status) === 409 && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4400,
+        960
+      ],
+      "id": "-lleno-int-",
+      "name": "¿Lleno int?"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4260,
+        1000
+      ],
+      "id": "reintenta-int",
+      "name": "Reintenta int"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "plan",
+            "state": "planned",
+            "pr": "",
+            "last_comment_id": "={{ Number($('Evento').first().json.comment_id) }}"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1960,
+        1000
+      ],
+      "id": "guardar-plan-spec",
+      "name": "Guardar plan · spec",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nif /run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/SPEC.md; then\n  if /run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/new-issues.md; then\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land issue -task {{ $('Evento').first().json.task }} -file work/new-issues.md -append work/SPEC.md\n  elif /run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/new-issue.md; then\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land issue -task {{ $('Evento').first().json.task }} -file work/new-issue.md -append work/SPEC.md\n  else\n    echo no-issue\n  fi\nelse\n  echo no-spec\nfi",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        1000
+      ],
+      "id": "abrir-issue",
+      "name": "Abrir issue",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-issue-ok",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1840,
+        940
+      ],
+      "id": "issue-ok",
+      "name": "¿Issue ok?"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.31:3000/api/v1/repos/' + $('Evento').first().json.repo + '/pulls/' + $('PR del land').first().json.pr }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2380,
+        700
+      ],
+      "id": "estado-pr",
+      "name": "Estado PR",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-12",
+              "leftValue": "={{ Boolean($json.state === 'open') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2460,
+        640
+      ],
+      "id": "-pr-abierta-",
+      "name": "¿PR abierta?"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nMSG=\"The integration was skipped: the pull request is not open (state: {{ $json.state || 'unknown' }}).\"\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2540,
+        760
+      ],
+      "id": "aviso-pr",
+      "name": "Aviso PR",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.31:3000/api/v1/repos/' + $('Evento').first().json.repo + '/issues/' + $('Evento').first().json.number + '/dependencies' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        100,
+        420
+      ],
+      "id": "dependencias",
+      "name": "Dependencias",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "piforgejoauth0001",
+          "name": "Forgejo pi-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GET /issues/{n}/dependencies answers one item per blocker; an empty list arrives as one\n// empty item. A body that names a message and no issue is a failed read: fail closed.\nconst all = $input.all().map((i) => i.json);\nconst bad = all.find((v) => v && v.message && v.number === undefined);\nif (bad) return [{ json: { free: false, blocked: 'the dependency check failed: ' + String(bad.message) } }];\nconst open = all.filter((v) => v && v.number !== undefined && String(v.state) !== 'closed').map((v) => '#' + v.number);\nreturn [{ json: { free: open.length === 0, blocked: open.join(', ') } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        420
+      ],
+      "id": "estado-deps",
+      "name": "Estado deps"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-19",
+              "leftValue": "={{ Boolean($json.free) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        260,
+        360
+      ],
+      "id": "-libre-de-bloqueos-",
+      "name": "¿Libre de bloqueos?"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nMSG=\"The build did not start: this issue waits for {{ $json.blocked || 'another issue' }}.\"\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        340,
+        480
+      ],
+      "id": "aviso-bloqueada",
+      "name": "Aviso bloqueada",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-cancel",
+              "leftValue": "={{ Boolean($json.decision === 'cancel') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1560,
+        120
+      ],
+      "id": "cancelar-if",
+      "name": "¿Cancelar?"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n cat /var/lib/coreapi/token)\nIDS=$(printf '%s\\n' \"Authorization: Bearer $T\" | curl -s -H @- http://127.0.0.1:8097/runs | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>{const v=JSON.parse(s);const a=v.runs||v;process.stdout.write(a.filter(r=>r&&r.stage===\"task\"&&(r.state===\"running\"||r.state===\"queued\")).map(r=>r.id).join(\" \"))})')\nif [ -z \"$IDS\" ]; then\n  MSG=\"pi:cancel: nothing was running.\"\nelse\n  for id in $IDS; do\n    code=$(printf '%s\\n' \"Authorization: Bearer $T\" | curl -s -o /dev/null -w '%{http_code}' -X POST -H @- \"http://127.0.0.1:8097/runs/$id/cancel\")\n    echo \"cancel $id: $code\"\n  done\n  MSG=\"pi:cancel: stopped $IDS. Remove pi:cancel to let the factory move again.\"\nfi\nT2=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T2\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        60
+      ],
+      "id": "cancelar-runs",
+      "name": "Cancelar runs",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-12",
+              "leftValue": "={{ Boolean($json.decision === 'supervise') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        200
+      ],
+      "id": "-supervisar-",
+      "name": "¿Supervisar?"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.linked_issue || $('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "supervise",
+            "state": "running",
+            "pr": "",
+            "last_comment_id": "={{ $('Evento').first().json.comment_id ?? null }}"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        140
+      ],
+      "id": "reclamar-sup",
+      "name": "Reclamar supervise",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set -eu\n# A build or a supervise can be the first phase of a task: a PR that closes an issue nobody planned,\n# a replayed approval. The chain has no Prep of its own, so the sync makes the tree first; without\n# it the phase dies on /work/<task>/clone (PR 28, 2026-12-12).\nTASK='{{ String($('Evento').first().json.task || '').replace(/'/g, '') }}'\n# The test runs as pi-land: the login user cannot traverse the task dir (0770, group pi-runner),\n# so a bare -d always says \"missing\" and prep then refuses a clone that is already there.\nif ! /run/wrappers/bin/sudo -n -u pi-land test -d \"/var/lib/pi-agent/work/$TASK/clone\"; then\n  /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task \"$TASK\" -repo '{{ String($('Evento').first().json.clone_url || '').replace(/'/g, '') }}'\nfi\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n {{ Number($('Evento').first().json.number) }}\n# The supervisor reads the issue for its specification and the pull request for the change. A\n# mention on a PR syncs pr.md only, and the issue thread — where a Specification comment would live —\n# was never written (measured on PR 28, 2026-12-12: the supervisor borrowed the repo's SPEC.md).\nif [ \"$TASK\" != \"{{ Number($('Evento').first().json.number) }}\" ]; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n \"$TASK\"\nfi\n\n",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        660,
+        140
+      ],
+      "id": "sync-sup",
+      "name": "Sync supervise",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-13",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        760,
+        80
+      ],
+      "id": "-sync-sup-ok-",
+      "name": "¿Sync sup ok?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Evento').first().json.body) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        60
+      ],
+      "id": "post-sup",
+      "name": "POST /runs (sup)",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sup-run",
+              "name": "run_id",
+              "value": "={{ $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "sup-status",
+              "name": "status",
+              "value": "={{ $json.statusCode }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        60
+      ],
+      "id": "guardar-run-sup",
+      "name": "Guardar run sup"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-14",
+              "leftValue": "={{ Boolean(Number($json.status) === 202) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1000,
+        20
+      ],
+      "id": "-aceptado-sup-",
+      "name": "¿Aceptado sup?"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1080,
+        20
+      ],
+      "id": "espera-sup",
+      "name": "Espera sup"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://192.168.18.24:8097/runs/' + $('Guardar run sup').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        20
+      ],
+      "id": "ver-sup",
+      "name": "Ver sup",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-11",
+              "leftValue": "={{ Boolean(/^(queued|running)$/.test(String($json.state || 'running')) && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1240,
+        20
+      ],
+      "id": "-corre-sup-",
+      "name": "¿Corre sup?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-11",
+              "leftValue": "={{ Boolean($json.state === 'done') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1320,
+        60
+      ],
+      "id": "-hecho-sup-",
+      "name": "¿Hecho sup?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-11",
+              "leftValue": "={{ Boolean(Number($json.status) === 409 && Number($runIndex) < 240) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1000,
+        140
+      ],
+      "id": "-lleno-sup-",
+      "name": "¿Lleno sup?"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        180
+      ],
+      "id": "reintenta-sup",
+      "name": "Reintenta sup"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/supervise.md ]; then /run/current-system/sw/bin/pi-land comment -role supervisor -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -file handoff/supervise.md; else echo no-handoff; exit 1; fi'",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        0
+      ],
+      "id": "comentar-sup",
+      "name": "Comentar supervise",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-15",
+              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1480,
+        -40
+      ],
+      "id": "-comentado-sup-",
+      "name": "¿Comentado sup?"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "factory_tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ Number($('Evento').first().json.linked_issue || $('Evento').first().json.number) }}",
+            "task": "={{ String($('Evento').first().json.task) }}",
+            "phase": "supervise",
+            "state": "done",
+            "pr": "",
+            "last_comment_id": "={{ $('Evento').first().json.comment_id ?? null }}"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        -60
+      ],
+      "id": "guardar-sup",
+      "name": "Guardar sup",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase plan -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        940
+      ],
+      "id": "documentar-plan",
+      "name": "Documentar plan",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase implement -pr {{ $('PR del land').first().json.pr }} -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        620
+      ],
+      "id": "documentar-implement",
+      "name": "Documentar implement",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase review -pr {{ $('PR del land').first().json.pr }} -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        3060,
+        780
+      ],
+      "id": "documentar-review",
+      "name": "Documentar review",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase integrate -pr {{ $('PR del land').first().json.pr }} -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        4900,
+        700
+      ],
+      "id": "documentar-integrate",
+      "name": "Documentar integrate",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.linked_issue || $('Evento').first().json.number }} -phase supervise -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1660,
+        -60
+      ],
+      "id": "documentar-sup",
+      "name": "Documentar sup",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// The failing item is captured before the row insert: the note runs after it, and the table's\n// output carries no error. The note quotes the same message it always quoted.\nconst raw = String($json.stderr || $json.stdout || $json.error || (Number($json.status || 0) ? 'HTTP ' + $json.status : ''));\nreturn [{ json: { detail: raw } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        320
+      ],
+      "id": "detalle-plan",
+      "name": "Detalle plan"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The failing item is captured before the row insert: the note runs after it, and the table's\n// output carries no error. The note quotes the same message it always quoted.\nconst raw = String($json.stderr || $json.stdout || $json.error || (Number($json.status || 0) ? 'HTTP ' + $json.status : ''));\nreturn [{ json: { detail: raw } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        620
+      ],
+      "id": "detalle-build",
+      "name": "Detalle build"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "resource": "command",
+        "operation": "execute",
+        "command": "=set +e\nTASK='{{ String($('Evento').first().json.task || '').replace(/'/g, '') }}'\nN=$(( {{ Number($('Evento').first().json.linked_issue || $('Evento').first().json.task || 0) }} ))\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -refresh -pr {{ $('Evento').first().json.number }} -task \"$TASK\" -n \"$N\" -phase merge -forgejo http://192.168.18.31:3000/api/v1 -repo-slug '{{ $('Evento').first().json.repo }}'\nRC=$?\nif [ \"$RC\" -ne 0 ]; then echo \"wiki failed (exit $RC)\" >&2; fi\n# The merge also strips the factory labels from every issue it closed: the page's Status reads\n# the issue, so a leftover pi:* is visible in the wiki, and this node runs on every merge while the\n# label branch has been seen to skip it. PUT replaces the whole set, so the kept ids are listed.\nT=$(/run/wrappers/bin/sudo -n cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nfor NUM in {{ ($('Evento').first().json.linked_issues || []).join(' ') }}; do\n  KEEP=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/issues/$NUM/labels\" | sed 's/},{/}\\n{/g' | grep -v '\"name\":\"pi:' | sed -E 's/.*\"id\":([0-9]+).*/\\1/' | paste -sd, -)\n  printf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" |\n    curl -s -o /dev/null -X PUT -H @- -d \"{\\\"labels\\\":[$KEEP]}\" \"$API/issues/$NUM/labels\"\ndone\nexit 0",
+        "cwd": "/"
+      },
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        2240,
+        800
+      ],
+      "id": "refrescar-wiki",
+      "name": "Refrescar wiki",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "piagent024cred01",
+          "name": "pi-agent .24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per issue the pull request closes: n8n runs the nodes downstream once per item, so a\n// pull request that answers two issues strips the factory labels from both. The item carries the\n// number, because the Forgejo answer is only the label list.\nconst nums = $('Evento').first().json.linked_issues || [];\nreturn nums.map((n) => ({ json: { number: Number(n) } }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        1020
+      ],
+      "id": "issues-enlazadas",
+      "name": "Issues enlazadas"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The label writes ran once per issue; the wiki refresh reads the event, not this item, and one\n// refresh is enough. Returning a single item is what collapses the branch back to one run.\nreturn [{ json: { closed: ($('Evento').first().json.linked_issues || []).length } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        1200
+      ],
+      "id": "cerrar-issue",
+      "name": "Cerrar issue"
+    }
+  ],
+  "connections": {
+    "Run requested": {
+      "main": [
+        [
+          {
+            "node": "POST /runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /runs": {
+      "main": [
+        [
+          {
+            "node": "Accepted 202?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted 202?": {
+      "main": [
+        [
+          {
+            "node": "Save id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Busy 409?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save id": {
+      "main": [
+        [
+          {
+            "node": "Wait poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait poll": {
+      "main": [
+        [
+          {
+            "node": "GET run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET run": {
+      "main": [
+        [
+          {
+            "node": "Still running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still running?": {
+      "main": [
+        [
+          {
+            "node": "Wait poll",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GET log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET log": {
+      "main": [
+        [
+          {
+            "node": "Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record": {
+      "main": [
+        [
+          {
+            "node": "Record · tabla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Busy 409?": {
+      "main": [
+        [
+          {
+            "node": "Wait retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait retry": {
+      "main": [
+        [
+          {
+            "node": "POST /runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forgejo webhook": {
+      "main": [
+        [
+          {
+            "node": "Roles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evento": {
+      "main": [
+        [
+          {
+            "node": "¿Cerrada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lanzar?": {
+      "main": [
+        [
+          {
+            "node": "Estado build",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Supervisar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roles": {
+      "main": [
+        [
+          {
+            "node": "Evento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Plan?": {
+      "main": [
+        [
+          {
+            "node": "Tareas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Lanzar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tareas": {
+      "main": [
+        [
+          {
+            "node": "¿Duplicado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Duplicado?": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reclamar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep": {
+      "main": [
+        [
+          {
+            "node": "¿Prep ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync": {
+      "main": [
+        [
+          {
+            "node": "¿Sync ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /runs (plan)": {
+      "main": [
+        [
+          {
+            "node": "Guardar run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar run": {
+      "main": [
+        [
+          {
+            "node": "¿Aceptado plan?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera plan": {
+      "main": [
+        [
+          {
+            "node": "Ver run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ver run": {
+      "main": [
+        [
+          {
+            "node": "¿Sigue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sigue?": {
+      "main": [
+        [
+          {
+            "node": "Espera plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Bien?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Bien?": {
+      "main": [
+        [
+          {
+            "node": "Leer SPEC",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿SPEC?": {
+      "main": [
+        [
+          {
+            "node": "Abrir issue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Comentar plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quitar pi:plan": {
+      "main": [
+        [
+          {
+            "node": "Guardar plan",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Documentar plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comentar plan": {
+      "main": [
+        [
+          {
+            "node": "¿Comentado plan?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado build": {
+      "main": [
+        [
+          {
+            "node": "Estado plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Planificado?": {
+      "main": [
+        [
+          {
+            "node": "Dependencias",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aviso sin spec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync build": {
+      "main": [
+        [
+          {
+            "node": "¿Sync build ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /runs (evento)": {
+      "main": [
+        [
+          {
+            "node": "Guardar run impl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar run impl": {
+      "main": [
+        [
+          {
+            "node": "¿Aceptado impl?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera impl": {
+      "main": [
+        [
+          {
+            "node": "Ver impl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ver impl": {
+      "main": [
+        [
+          {
+            "node": "¿Corre impl?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Corre impl?": {
+      "main": [
+        [
+          {
+            "node": "Espera impl",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Hecho impl?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hecho impl?": {
+      "main": [
+        [
+          {
+            "node": "Land implement",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Land implement": {
+      "main": [
+        [
+          {
+            "node": "¿Land ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR del land": {
+      "main": [
+        [
+          {
+            "node": "Documentar implement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync PR": {
+      "main": [
+        [
+          {
+            "node": "¿Sync PR ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cuerpo review": {
+      "main": [
+        [
+          {
+            "node": "Run review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run review": {
+      "main": [
+        [
+          {
+            "node": "Guardar run rev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar run rev": {
+      "main": [
+        [
+          {
+            "node": "¿Aceptado rev?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera rev": {
+      "main": [
+        [
+          {
+            "node": "Ver rev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ver rev": {
+      "main": [
+        [
+          {
+            "node": "¿Corre rev?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Corre rev?": {
+      "main": [
+        [
+          {
+            "node": "Espera rev",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Hecho rev?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hecho rev?": {
+      "main": [
+        [
+          {
+            "node": "Comentar review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comentar review": {
+      "main": [
+        [
+          {
+            "node": "¿Comentado review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync PR 2": {
+      "main": [
+        [
+          {
+            "node": "¿Sync PR 2 ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cuerpo integrate": {
+      "main": [
+        [
+          {
+            "node": "Run integrate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run integrate": {
+      "main": [
+        [
+          {
+            "node": "Guardar run int",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar run int": {
+      "main": [
+        [
+          {
+            "node": "¿Aceptado int?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera int": {
+      "main": [
+        [
+          {
+            "node": "Ver int",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ver int": {
+      "main": [
+        [
+          {
+            "node": "¿Corre int?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Corre int?": {
+      "main": [
+        [
+          {
+            "node": "Espera int",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Hecho int?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hecho int?": {
+      "main": [
+        [
+          {
+            "node": "Leer work",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tocó algo?": {
+      "main": [
+        [
+          {
+            "node": "Land integrate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Comentar integrate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Land integrate": {
+      "main": [
+        [
+          {
+            "node": "¿Land int ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comentar integrate": {
+      "main": [
+        [
+          {
+            "node": "¿Comentado integrate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer SPEC": {
+      "main": [
+        [
+          {
+            "node": "¿SPEC?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer work": {
+      "main": [
+        [
+          {
+            "node": "¿Tocó algo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comentar spec": {
+      "main": [
+        [
+          {
+            "node": "¿Comentado spec?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cerrada?": {
+      "main": [
+        [
+          {
+            "node": "Etiquetas PR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Cancelar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etiquetas PR": {
+      "main": [
+        [
+          {
+            "node": "Filtrar pi PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar pi PR": {
+      "main": [
+        [
+          {
+            "node": "Guardar PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Issue enlazada?": {
+      "main": [
+        [
+          {
+            "node": "Issues enlazadas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refrescar wiki",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etiquetas issue": {
+      "main": [
+        [
+          {
+            "node": "Filtrar pi issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar pi issue": {
+      "main": [
+        [
+          {
+            "node": "Guardar issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Aceptado plan?": {
+      "main": [
+        [
+          {
+            "node": "Espera plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Lleno plan?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reintenta plan": {
+      "main": [
+        [
+          {
+            "node": "POST /runs (plan)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Aceptado impl?": {
+      "main": [
+        [
+          {
+            "node": "Espera impl",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Lleno impl?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reintenta impl": {
+      "main": [
+        [
+          {
+            "node": "Estado build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reclamar": {
+      "main": [
+        [
+          {
+            "node": "Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sync ok?": {
+      "main": [
+        [
+          {
+            "node": "POST /runs (plan)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sync build ok?": {
+      "main": [
+        [
+          {
+            "node": "POST /runs (evento)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sync PR ok?": {
+      "main": [
+        [
+          {
+            "node": "Cuerpo review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sync PR 2 ok?": {
+      "main": [
+        [
+          {
+            "node": "Estado PR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar PR": {
+      "main": [
+        [
+          {
+            "node": "¿Issue enlazada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar issue": {
+      "main": [
+        [
+          {
+            "node": "Cerrar issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Prep ok?": {
+      "main": [
+        [
+          {
+            "node": "Sync",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lleno plan?": {
+      "main": [
+        [
+          {
+            "node": "Reintenta plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lleno impl?": {
+      "main": [
+        [
+          {
+            "node": "Reintenta impl",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Land ok?": {
+      "main": [
+        [
+          {
+            "node": "PR del land",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Land int ok?": {
+      "main": [
+        [
+          {
+            "node": "Comentar integrate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Comentado plan?": {
+      "main": [
+        [
+          {
+            "node": "Guardar plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Comentado spec?": {
+      "main": [
+        [
+          {
+            "node": "Guardar plan · spec",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Comentado review?": {
+      "main": [
+        [
+          {
+            "node": "Documentar review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Comentado integrate?": {
+      "main": [
+        [
+          {
+            "node": "Documentar integrate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado plan": {
+      "main": [
+        [
+          {
+            "node": "¿Planificado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso sin spec": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reclamar build": {
+      "main": [
+        [
+          {
+            "node": "Sync build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Aceptado rev?": {
+      "main": [
+        [
+          {
+            "node": "Espera rev",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Lleno rev?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lleno rev?": {
+      "main": [
+        [
+          {
+            "node": "Reintenta rev",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reintenta rev": {
+      "main": [
+        [
+          {
+            "node": "Cuerpo review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Aceptado int?": {
+      "main": [
+        [
+          {
+            "node": "Espera int",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Lleno int?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lleno int?": {
+      "main": [
+        [
+          {
+            "node": "Reintenta int",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reintenta int": {
+      "main": [
+        [
+          {
+            "node": "Cuerpo integrate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar plan · spec": {
+      "main": [
+        [
+          {
+            "node": "Quitar pi:plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abrir issue": {
+      "main": [
+        [
+          {
+            "node": "¿Issue ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Issue ok?": {
+      "main": [
+        [
+          {
+            "node": "Comentar spec",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado PR": {
+      "main": [
+        [
+          {
+            "node": "¿PR abierta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿PR abierta?": {
+      "main": [
+        [
+          {
+            "node": "Cuerpo integrate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aviso PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso PR": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dependencias": {
+      "main": [
+        [
+          {
+            "node": "Estado deps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado deps": {
+      "main": [
+        [
+          {
+            "node": "¿Libre de bloqueos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Libre de bloqueos?": {
+      "main": [
+        [
+          {
+            "node": "Reclamar build",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aviso bloqueada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso bloqueada": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cancelar?": {
+      "main": [
+        [
+          {
+            "node": "Cancelar runs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Plan?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancelar runs": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Supervisar?": {
+      "main": [
+        [
+          {
+            "node": "Reclamar supervise",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reclamar supervise": {
+      "main": [
+        [
+          {
+            "node": "Sync supervise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync supervise": {
+      "main": [
+        [
+          {
+            "node": "¿Sync sup ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sync sup ok?": {
+      "main": [
+        [
+          {
+            "node": "POST /runs (sup)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /runs (sup)": {
+      "main": [
+        [
+          {
+            "node": "Guardar run sup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar run sup": {
+      "main": [
+        [
+          {
+            "node": "¿Aceptado sup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Aceptado sup?": {
+      "main": [
+        [
+          {
+            "node": "Espera sup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Lleno sup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lleno sup?": {
+      "main": [
+        [
+          {
+            "node": "Reintenta sup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reintenta sup": {
+      "main": [
+        [
+          {
+            "node": "POST /runs (sup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera sup": {
+      "main": [
+        [
+          {
+            "node": "Ver sup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ver sup": {
+      "main": [
+        [
+          {
+            "node": "¿Corre sup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Corre sup?": {
+      "main": [
+        [
+          {
+            "node": "Espera sup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Hecho sup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hecho sup?": {
+      "main": [
+        [
+          {
+            "node": "Comentar supervise",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comentar supervise": {
+      "main": [
+        [
+          {
+            "node": "¿Comentado sup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Comentado sup?": {
+      "main": [
+        [
+          {
+            "node": "Guardar sup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar plan": {
+      "main": [
+        [
+          {
+            "node": "Documentar plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Documentar implement": {
+      "main": [
+        [
+          {
+            "node": "Sync PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Documentar review": {
+      "main": [
+        [
+          {
+            "node": "Sync PR 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Documentar integrate": {
+      "main": [
+        [
+          {
+            "node": "Guardar build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar sup": {
+      "main": [
+        [
+          {
+            "node": "Documentar sup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detalle plan": {
+      "main": [
+        [
+          {
+            "node": "Guardar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar fallo": {
+      "main": [
+        [
+          {
+            "node": "Fallo plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detalle build": {
+      "main": [
+        [
+          {
+            "node": "Guardar build fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar build fallo": {
+      "main": [
+        [
+          {
+            "node": "Fallo build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refrescar wiki": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Issues enlazadas": {
+      "main": [
+        [
+          {
+            "node": "Etiquetas issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cerrar issue": {
+      "main": [
+        [
+          {
+            "node": "Refrescar wiki",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "id": "j3hu5eE7KVHm7tRc"
+}
