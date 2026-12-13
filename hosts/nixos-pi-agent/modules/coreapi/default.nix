@@ -19,6 +19,9 @@
   # usable sudoers command; the wrapper invokes exactly this string and the
   # sudoers entry below names the same one.
   piRun = "/run/current-system/sw/bin/pi-run";
+  # The unit reads its bearer here, and sops installs the secret here. One literal, so no
+  # tree can point the credential at a hand-written file the migration deleted (2026-12-13).
+  credentialPath = "/run/secrets/coreapi-token";
 
   # coreapi's plans name `pi-run` and nothing else, resolved on the unit's PATH.
   # This wrapper is the only thing that turns that into root: `sudo -n` on the
@@ -75,8 +78,8 @@ in {
     # builds and still copies, and the host is left serving nothing (2026-12-13: 243/CREDENTIALS
     # in a loop after the sops migration deleted the 0400 file). A `throw` is what fails the
     # evaluation, which is the only place early enough to matter.
-    if !(lib.hasPrefix "/run/secrets/" config.sops.secrets.coreapi-token.path)
-    then throw "coreapi: the token credential must come from /run/secrets (sops), got ${config.sops.secrets.coreapi-token.path}"
+    if !(config.sops.secrets ? coreapi-token)
+    then throw "coreapi: the sops secret `coreapi-token` is not declared; the unit reads ${credentialPath}"
     else {
       users.groups.coreapi = {};
     users.users.coreapi = {
@@ -162,7 +165,7 @@ in {
           "-addr 0.0.0.0:${toString cfg.port}"
           "-catalog-file ${catalog}"
         ];
-        LoadCredential = ["coreapi-token:${config.sops.secrets.coreapi-token.path}"];
+        LoadCredential = ["coreapi-token:${credentialPath}"];
         Restart = "on-failure";
         RestartSec = 5;
       };
