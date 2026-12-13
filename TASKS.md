@@ -416,10 +416,6 @@ that would quote it are the ones already serving ngram.
 
 - **D7 — the `pi-land` Forgejo token scopes (user).** Repository write for issues and pull
   requests only; verify the exact scope names in Forgejo and do not reuse the deploy key.
-- **n8n import on 1 GiB (2026-12-13).** The API path is validated end to end (create, PUT,
-  publish, webhook, PUT-on-published, unpublish, delete all 200; memory flat). Implement
-  `n8n-import.service` as a PUT per file plus publish-on-draft, using the 0400 key; the CLI
-  path stays as recovery only.
 - **Move the hand-held tokens into sops.** `coreapi`, `pi-land`, `benchapi` and the new n8n
   API key are 0400 files today; `docs/credentials.md` is the list and the migration target.
   The n8n key **expires 2027-01-11 23:00 UTC**; replace it before then.

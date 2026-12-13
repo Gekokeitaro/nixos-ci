@@ -133,7 +133,12 @@ Conclusion: for the five existing **published** workflows, **PUT is enough** —
 version and republishes it. `publish` is only needed for a draft; `create` is bootstrap, `delete`
 is probe cleanup. The routine import needs `workflow:list`, `read`, `update`, `activate`.
 
-**B — stop, import, start.** One Node process at a time:
+**Applied 2026-12-13.** `n8n-import.service` on `nixos-n8n` runs that PUT loop on boot and when
+`n8n-workflows` changes (`restartTriggers`). The first run finished `Result=success` and imported
+the five — `j3hu5…`, `nuXU3…`, `0Q2Q…`, `wzIe…`, `FqUH…` — each with a new `activeVersionId`;
+`healthz` 200 and 411/1024 MiB. It is not a timer, and it does not use `podman exec`.
+
+**B — stop, import, start.** One Node process at a time, kept as recovery (not applied):
 
 ```nix
 systemd.services.n8n-import = {
@@ -161,18 +166,18 @@ sketch, not applied.
 **C — raise the LXC to 2 GiB** (Proxmox, outside Nix), then the CLI in the live container is
 viable and the original unit in the history can return.
 
-Do not run the CLI in the live container on 1 GiB. The ids stay as pinned; the import path is
-the open decision.
+Do not run the CLI in the live container on 1 GiB. The ids stay as pinned; the API path (A) is
+the one applied, B and C are recovery.
 
 ## What is not proven
 
-- The test used SQLite. Production runs PostgreSQL; the CLI path is the same but the
-  concurrency with a live execution is not measured. Before enabling, import a throwaway
-  `id` into production, confirm the upsert, and delete it.
+- The SQLite question is settled: the probe and the first import ran against PostgreSQL. The
+  CLI path (B) is untested on this host and stays recovery-only.
 - Importing while an execution is in flight may replace the workflow under it; n8n handles
-  the reload, but the door should be imported between phases, not while one is running.
-- The JSON `active` field stays `false` on purpose; activation is the explicit publish step,
-  never a field that a generator could flip by accident.
+  the reload, but the door is imported on a switch, so do not deploy `nixos-ci` while a phase
+  is running.
+- The JSON `active` field stays `false` on purpose; the unit publishes a draft explicitly
+  (`publish`) and leaves a published workflow to the PUT's automatic republish.
 
 ## The three exported templates
 

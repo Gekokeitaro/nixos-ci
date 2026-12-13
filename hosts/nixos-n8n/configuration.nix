@@ -9,6 +9,62 @@
   n8nVersion = (import ../../common/n8n-version.nix).version;
   # The workflow JSONs, generated from n8n/ by the flake's `n8n-workflows` package.
   n8nWorkflows = import ../../packages/n8n-workflows {inherit pkgs;};
+
+  # The import goes through the public API, not `podman exec`: on this 1 GiB LXC a second
+  # Node process runs the host out of memory. The key is a 0400 file outside the store
+  # (docs/credentials.md) and expires 2027-01-11; rotate it before then.
+  n8nImport = pkgs.writeShellApplication {
+    name = "n8n-import";
+    runtimeInputs = [pkgs.curl pkgs.jq pkgs.coreutils];
+    text = ''
+      set -euo pipefail
+      keyfile=/var/lib/n8n/api-key
+      if [ ! -r "$keyfile" ]; then
+        echo "!! missing $keyfile (0400, root); see docs/credentials.md" >&2
+        exit 1
+      fi
+      key=$(cat "$keyfile")
+      base=http://127.0.0.1:5678/api/v1
+      health=000
+      for _ in $(seq 1 60); do
+        health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5678/healthz || true)
+        [ "$health" = 200 ] && break
+        sleep 2
+      done
+      if [ "$health" != 200 ]; then
+        echo "!! n8n did not answer /healthz (last $health)" >&2
+        exit 1
+      fi
+      resp=$(mktemp)
+      trap 'rm -f "$resp"' EXIT
+      for f in /var/lib/n8n/workflows/*.json; do
+        id=$(jq -r '.id // empty' "$f")
+        if [ -z "$id" ]; then
+          echo "!! $f has no id" >&2
+          exit 1
+        fi
+        body=$(jq -c 'del(.id,.active,.activeVersionId,.createdAt,.updatedAt,.isArchived,.versionId,.versionCounter,.sourceWorkflowId,.triggerCount,.meta,.shared,.activeVersion,.tags,.parentFolder)' "$f")
+        code=$(curl -s -o "$resp" -w '%{http_code}' -X PUT \
+          -H "X-N8N-API-KEY: $key" -H 'Content-Type: application/json' \
+          --data "$body" "$base/workflows/$id")
+        if [ "$code" != 200 ]; then
+          echo "!! $f: PUT $code $(head -c 200 "$resp")" >&2
+          exit 1
+        fi
+        av=$(jq -r '.activeVersionId // empty' "$resp")
+        if [ -z "$av" ]; then
+          code=$(curl -s -o "$resp" -w '%{http_code}' -X POST \
+            -H "X-N8N-API-KEY: $key" -H 'Content-Type: application/json' -d '{}' \
+            "$base/workflows/$id/publish")
+          if [ "$code" != 200 ]; then
+            echo "!! $f: publish $code $(head -c 200 "$resp")" >&2
+            exit 1
+          fi
+        fi
+        echo "imported $(basename "$f") id=$id"
+      done
+    '';
+  };
 in {
   imports = [
     ../../common
@@ -83,10 +139,25 @@ in {
   };
 
   # Generated, never hand-edited: `nix build .#n8n-workflows` writes them into this directory on
-  # every switch, and the import into n8n stays manual (`n8n/coreapi/README.md`).
+  # every switch, and `n8n-import` below pushes them through the public API.
   systemd.tmpfiles.rules = [
     "C+ /var/lib/n8n/workflows 0755 root root - ${n8nWorkflows}"
   ];
+
+  # Boot and artifact change only: never a timer. The unit reads the 0400 key as root; a
+  # missing key fails it loudly instead of silently skipping the import.
+  systemd.services.n8n-import = {
+    description = "Import the built n8n workflows through the public API";
+    after = ["podman-n8n.service"];
+    requires = ["podman-n8n.service"];
+    wantedBy = ["multi-user.target"];
+    restartTriggers = [n8nWorkflows];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${n8nImport}/bin/n8n-import";
+    };
+  };
 
   networking.firewall.allowedTCPPorts = [5678 5679];
 
