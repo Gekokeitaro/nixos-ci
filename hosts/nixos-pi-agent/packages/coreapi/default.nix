@@ -11,7 +11,8 @@ pkgs.buildGoModule {
   inherit src;
   # `cmd/coreapi` is the whole service and is `package main`.
   subPackages = ["cmd/coreapi"];
-  # go.mod declares no dependency, so there is nothing to vendor: `null` is
+  # The shared module (`runapi`) is committed as `vendor/`: it is a GitLab dependency the build
+  # must not fetch. A vendor directory in the source means there is nothing to hash — `null` is
   # "no vendorHash", not "unknown".
   vendorHash = null;
 }
