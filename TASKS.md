@@ -5,19 +5,28 @@ moves to the file that owns it.
 
 ## Pending
 
-### Next (ordered, 2026-12-10)
+### Next (ordered, 2026-12-13)
 
-1. **The n8n reply rules of the LLM-eval workflow.** The event door is active and M1 closed
+1. **The credential guard that replaced the assertion (2026-12-13).** A deploy from a revision
+   that predated the sops migration pointed `coreapi.service` at `/var/lib/coreapi/token`, the
+   0400 file the migration had deleted: the unit exited `243/CREDENTIALS` in a loop and the switch
+   left the host half-applied. `coreapi`'s module now reads **one literal**,
+   `/run/secrets/coreapi-token`, so no tree can point elsewhere; a `throw` was tried and removed,
+   because reading `config.sops` from inside a module recurses. The assert-style check is therefore
+   not in the build: it is the post-switch gate in `.forgejo/workflows/deploy-pi-agent.yml`, which
+   waits 30 s for `coreapi` to be `active` and fails the job if not. Owed: the three commits
+   (`255abbd`, `0314fef`, `8c7266e`) are local; push them and let the host take them.
+2. **The n8n reply rules of the LLM-eval workflow.** The event door is active and M1 closed
    (2026-12-10); what the hand-patching note owed is the *forms* workflow: its live Code nodes were
    edited in the instance, and the repo's `coreapi.json` is the generator. Export the live
    workflow, fold the patches into `gen-core-workflows.js`, regenerate, re-import.
-2. **Before the loop is safe unattended:** the degeneration state is decided and not coded (circumstantial: Gemma 4 is the susceptible family, no deterministic repro); `prep`
+3. **Before the loop is safe unattended:** the degeneration state is decided and not coded (circumstantial: Gemma 4 is the susceptible family, no deterministic repro); `prep`
    is manual per task (the event does not run it); any label change with `pi:approved` still set
    re-fires the phase; `pi:needs-human` does nothing visible (a Forgejo comment needs a credential).
-3. **Nix poka-yoke — landed, nothing owed here.** The asserts are in `main` (`55eae9e`,
+4. **Nix poka-yoke — landed, nothing owed here.** The asserts are in `main` (`55eae9e`,
    `edf5856`) and the ROCm switch after them succeeded; the three `-ngl 99` the audit named are
    bench comments, not `cmd`.
-4. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
+5. **Later:** `v1.1.1` earns the bump with the same A/B; the Bonsai 9B grid winner `48:16:48` is
    not served (a tuning round); `ctx-ceiling.sh` has not run since the cut. No number from the
    cut v1.1.1 runs is quoted
    (`../llama-bench-runner/measurements/ternary-bonsai-2-9b-q2_0/verify-2026-12-07.md`).
