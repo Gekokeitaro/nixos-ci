@@ -72,15 +72,11 @@ in {
     };
   };
 
-  config = lib.mkIf cfg.enable (
-    # A path systemd resolves at start cannot be checked by building, and NixOS `assertions`
-    # are only read at activation: a tree whose credential points at a file nobody writes still
-    # builds and still copies, and the host is left serving nothing (2026-12-13: 243/CREDENTIALS
-    # in a loop after the sops migration deleted the 0400 file). A `throw` is what fails the
-    # evaluation, which is the only place early enough to matter.
-    if !(config.sops.secrets ? coreapi-token)
-    then throw "coreapi: the sops secret `coreapi-token` is not declared; the unit reads ${credentialPath}"
-    else {
+  # Reading `config.sops` from inside a module recurses (its secrets submodule forces the whole
+  # attrset), so the guard is not an assertion here: the path is the literal above, and the
+  # deploy workflow checks the unit is alive after the switch. 2026-12-13 was a tree that pointed
+  # at a hand-written file the sops migration had deleted; it built, switched, and served nothing.
+  config = lib.mkIf cfg.enable {
       users.groups.coreapi = {};
     users.users.coreapi = {
       isSystemUser = true;
@@ -179,6 +175,5 @@ in {
     networking.firewall.extraCommands = ''
       iptables -A nixos-fw -p tcp -s 192.168.18.22 --dport ${toString cfg.port} -j nixos-fw-accept
     '';
-    }
-  );
+  };
 }
