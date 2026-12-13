@@ -6,8 +6,6 @@ the exception, because they are what unlocks sops.
 
 | Secret | Host | Path | Owner | Consumed by | Migration |
 |---|---|---|---|---|---|
-| `coreapi` bearer | `nixos-pi-agent` | `/var/lib/coreapi/token` | root | `coreapi` unit, `LoadCredential` | sops |
-| `pi-land` Forgejo token | `nixos-pi-agent` | `/var/lib/pi-land/token` | `pi-land` | `pi-land` CLI (push, PR, wiki) | sops |
 | `benchapi` bearer | `nixos-llamaswap-rocm` | `/var/lib/benchapi/token` | root | `benchapi` unit, `LoadCredential` | sops |
 | sops age key | `nixos-pi-agent` | `/var/lib/sops/age/keys.txt` | root | sops-nix | not migratable |
 | sops age key | `nixos-ci` | `/home/nixos-ci/.config/sops/age/keys.txt` | `nixos-ci` | sops-nix | not migratable |
@@ -24,6 +22,21 @@ Two files are `0400` but are not credentials of their own: the rendered `~/.pi/a
 
 The Forgejo `deploy-key` is not in this list: it is a sops secret injected as a systemd
 credential (`/run/credentials/forgejo-runner-ci.service/deploykey`), not a hand-written file.
+
+## The pi-agent tokens
+
+`coreapi-token` and `pi-land-token` moved out of this list on 2026-12-13: both live in
+`hosts/nixos-pi-agent/secrets/pi-agent.yaml` (recipients `nixos-ci` and `nixos-pi-agent`).
+`coreapi` loads `/run/secrets/coreapi-token` as the `coreapi-token` credential; `pi-land` keeps
+`/var/lib/pi-land/token`, which is now the sops secret's own path (owner `pi-land`, `0400`), so its
+`-token-file` default still points where it did. To rotate either:
+
+```bash
+sops set hosts/nixos-pi-agent/secrets/pi-agent.yaml '["coreapi-token"]' '"<new value>"'
+```
+
+then commit and switch. That file also holds `pi-api-key`; a `sops set` on one key rewrites the
+whole file, so read it back before committing.
 
 ## The n8n API key
 

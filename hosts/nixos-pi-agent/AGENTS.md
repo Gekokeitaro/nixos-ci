@@ -21,8 +21,8 @@ Address: [INFRA.md](../../INFRA.md).
 `coreapi` listens on **8097**, reachable only from `192.168.18.22` (n8n): the
 run API (`cmd/coreapi` from the `ai-tests` pin) that starts a battery through
 `pi-run`. It is packaged by `modules/coreapi/` and `packages/coreapi/`; its
-token is `/var/lib/coreapi/token` (0400, written by hand) loaded with
-`LoadCredential`. Port ownership: [INFRA.md](../../INFRA.md).
+token is the sops secret `coreapi-token`, loaded with
+`LoadCredential` from `/run/secrets/coreapi-token` (0400, root). Port ownership: [INFRA.md](../../INFRA.md).
 
 The agent connects outbound to OmniRoute at the endpoint listed in
 [INFRA.md](../../INFRA.md) (`v1` OpenAI-compatible). The `pi-runner` uid reaches
@@ -376,8 +376,8 @@ is appended, a replaced one is marked `Superseded by`, and a page past its revie
 
 n8n has two surfaces on this host, both already in place:
 
-- **coreapi on 8097** (firewall: `192.168.18.22` only, bearer token in
-  `/var/lib/coreapi/token`): `POST /runs` with `{"stage":"task","knobs":{…}}`
+- **coreapi on 8097** (firewall: `192.168.18.22` only, bearer token the sops secret
+  `coreapi-token`): `POST /runs` with `{"stage":"task","knobs":{…}}`
   launches a phase — knobs `task`, `phase`, `role`, `client_id`, `issue`,
   `timeout`; `GET /runs/{id}` polls it. This is the only way a phase starts.
 - **SSH as `nixos-pi-agent`** (key `nixosN8nSep2026`; wheel is NOPASSWD): the
