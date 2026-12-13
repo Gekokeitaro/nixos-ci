@@ -39,3 +39,10 @@ install -m 400 -o root -g root /dev/stdin /var/lib/n8n/api-key
 and read by the import unit as `$(cat /var/lib/n8n/api-key)`. It is the one credential in this
 list created for the import path; when the sops migration lands, it moves there and the path
 above disappears.
+
+**The current key was created 2026-12-13 and expires 2027-01-11 23:00 UTC.** It is a stopgap:
+replace it before expiry with a sops-managed key — an expired key is a silent outage of the
+import path. Observed with this key: `workflow:list` and `workflow:read` work, `workflow:activate`
+works, `workflow:create` answers 403. The scope set to ask for when it is recreated is
+`workflow:list, workflow:read, workflow:update, workflow:activate` (add `workflow:create` only
+for a bootstrap that creates the five).

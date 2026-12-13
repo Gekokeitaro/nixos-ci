@@ -421,3 +421,4 @@ that would quote it are the ones already serving ngram.
   before enabling `n8n-import.service` (`n8n/IMPORT.md`).
 - **Move the hand-held tokens into sops.** `coreapi`, `pi-land`, `benchapi` and the new n8n
   API key are 0400 files today; `docs/credentials.md` is the list and the migration target.
+  The n8n key **expires 2027-01-11 23:00 UTC**; replace it before then.
