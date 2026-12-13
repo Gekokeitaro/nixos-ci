@@ -586,7 +586,7 @@ checkWiring("curator", cu);
 
 // 11. Every connection entry carries {node, type, index}. n8n drops an entry without `index` on
 // import and keeps the nodes, so the canvas looks complete while the chain is broken.
-function connectionShape(name, w) {
+function checkConnectionShape(name, w) {
   const bad = [];
   for (const [from, byType] of Object.entries(w.connections || {})) {
     for (const [type, branches] of Object.entries(byType)) {
@@ -601,9 +601,9 @@ function connectionShape(name, w) {
   }
   ok(name + ": every connection carries type and index", bad.length === 0, bad.slice(0, 6).join("; "));
 }
-connectionShape("door", fw);
-connectionShape("reconcile", rc);
-connectionShape("curator", cu);
+checkConnectionShape("door", fw);
+checkConnectionShape("reconcile", rc);
+checkConnectionShape("curator", cu);
 
 // 12. A data table with no rows emits nothing, and n8n skips the whole branch: the plan died at
 // `Tareas` with an empty factory_tasks before Prep. `alwaysOutputData` is a NODE property — inside
