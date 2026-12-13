@@ -480,7 +480,7 @@ ok("the wiki refresh runs once after the cleanup",
   JSON.stringify(collapsed.map((x) => x.json)));
 
 // 7. Structure, so a builder cannot wire a node that does not exist or duplicate an id.
-function structure(name, w) {
+function checkStructure(name, w) {
   const names = new Set(w.nodes.map((n) => n.name));
   ok(name + ": node names are unique", names.size === w.nodes.length);
   const ids = w.nodes.map((n) => n.id);
@@ -494,9 +494,9 @@ function structure(name, w) {
   const ifs = w.nodes.filter((n) => n.type === "n8n-nodes-base.if");
   ok(name + ": every IF has two outputs", ifs.every((n) => (w.connections[n.name]?.main || []).length === 2), ifs.filter((n) => (w.connections[n.name]?.main || []).length !== 2).map((n) => n.name).join(", "));
 }
-structure("door", fw);
-structure("reconcile", rc);
-structure("curator", cu);
+checkStructure("door", fw);
+checkStructure("reconcile", rc);
+checkStructure("curator", cu);
 ok("the door arrives inactive by default", fw.active === false);
 ok("the reconcile arrives inactive by default", rc.active === false);
 ok("the reconcile carries its stable workflow id", rc.id === "wzIeIumuZtjaAtuP");
