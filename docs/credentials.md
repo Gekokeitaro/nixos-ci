@@ -9,7 +9,6 @@ the exception, because they are what unlocks sops.
 | `coreapi` bearer | `nixos-pi-agent` | `/var/lib/coreapi/token` | root | `coreapi` unit, `LoadCredential` | sops |
 | `pi-land` Forgejo token | `nixos-pi-agent` | `/var/lib/pi-land/token` | `pi-land` | `pi-land` CLI (push, PR, wiki) | sops |
 | `benchapi` bearer | `nixos-llamaswap-rocm` | `/var/lib/benchapi/token` | root | `benchapi` unit, `LoadCredential` | sops |
-| **n8n API key** (new) | `nixos-n8n` | `/var/lib/n8n/api-key` | root | the `n8n-import` oneshot | sops, after the probe |
 | sops age key | `nixos-pi-agent` | `/var/lib/sops/age/keys.txt` | root | sops-nix | not migratable |
 | sops age key | `nixos-ci` | `/home/nixos-ci/.config/sops/age/keys.txt` | `nixos-ci` | sops-nix | not migratable |
 | sops age key | `nixos-n8n` | `/home/nixos-n8n/.config/sops/age/keys.txt` | `nixos-n8n` | sops-nix | not migratable |
@@ -28,23 +27,24 @@ credential (`/run/credentials/forgejo-runner-ci.service/deploykey`), not a hand-
 
 ## The n8n API key
 
-Created once in the n8n UI (*Settings → n8n API*) with the minimum scopes
-`workflow:list, workflow:read, workflow:update, workflow:activate` (add `workflow:create` only
-for a bootstrap). Stored on the host with:
+Created once in the n8n UI (*Settings → n8n API*) and stored as the sops secret
+`n8n_api_key` in `hosts/nixos-n8n/secrets.yaml`; sops-nix writes it to
+`/run/secrets/n8n_api_key` with mode `0400`, root only. The `n8n-import` unit reads that path and
+nothing else. To change it: create the new key in the UI, then
 
 ```bash
-install -m 400 -o root -g root /dev/stdin /var/lib/n8n/api-key
+sops set hosts/nixos-n8n/secrets.yaml '["n8n_api_key"]' '"<new key>"'
 ```
 
-and read by the import unit as `$(cat /var/lib/n8n/api-key)`. It is the one credential in this
-list created for the import path; when the sops migration lands, it moves there and the path
-above disappears.
+commit, and let the host switch. There is no hand-written copy anywhere, so nothing goes stale.
 
-**The current key was created 2026-12-13 and expires 2027-01-11 23:00 UTC.** It is a stopgap:
-replace it before expiry with a sops-managed key — an expired key is a silent outage of the
-import path. It was updated the same day to hold **every `workflow:*` scope**, and the probe
-(create, PUT ×2, publish, webhook, PUT on the published workflow, unpublish, delete) returned
-200 at every step. The definitive key does not need all of them: the routine import uses
+Scopes: the routine import of the five published workflows needs
 `workflow:list, workflow:read, workflow:update, workflow:activate`; `workflow:create` and
-`workflow:delete` are only for the bootstrap and for probe cleanup, and `workflow:deactivate`
-only if the unit must unpublish.
+`workflow:delete` are only for a bootstrap or probe cleanup, and `workflow:deactivate` only if
+the unit must unpublish.
+
+**The key expires 2027-01-11 23:00 UTC** — its JWT carries the date. Recreate it before then: an
+expired key fails `n8n-import` at the next boot or switch, loudly, and the workflows stop being
+updated (the ones already live keep running). It was created 2026-12-13 with **every `workflow:*`
+scope**, and a probe exercised create, PUT ×2, publish, webhook, PUT on the published workflow,
+unpublish and delete: 200 at every step (`n8n/IMPORT.md`).

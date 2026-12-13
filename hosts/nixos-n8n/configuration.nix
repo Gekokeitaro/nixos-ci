@@ -11,16 +11,16 @@
   n8nWorkflows = import ../../packages/n8n-workflows {inherit pkgs;};
 
   # The import goes through the public API, not `podman exec`: on this 1 GiB LXC a second
-  # Node process runs the host out of memory. The key is a 0400 file outside the store
-  # (docs/credentials.md) and expires 2027-01-11; rotate it before then.
+  # Node process runs the host out of memory. The key is the sops secret below; it expires
+  # 2027-01-11, and an expired key fails the unit loudly instead of skipping the import.
   n8nImport = pkgs.writeShellApplication {
     name = "n8n-import";
     runtimeInputs = [pkgs.curl pkgs.jq pkgs.coreutils];
     text = ''
       set -euo pipefail
-      keyfile=/var/lib/n8n/api-key
+      keyfile=${config.sops.secrets.n8n_api_key.path}
       if [ ! -r "$keyfile" ]; then
-        echo "!! missing $keyfile (0400, root); see docs/credentials.md" >&2
+        echo "!! missing $keyfile (sops secret n8n_api_key, mode 0400)" >&2
         exit 1
       fi
       key=$(cat "$keyfile")
@@ -80,6 +80,11 @@ in {
     };
     secrets.n8n_runner_auth_token = {
       mode = "0444";
+    };
+    # The public-API key the import unit authenticates with. Read by root only, and it
+    # expires 2027-01-11: recreate it in the n8n UI before then (docs/credentials.md).
+    secrets.n8n_api_key = {
+      mode = "0400";
     };
   };
 

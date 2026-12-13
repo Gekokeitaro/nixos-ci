@@ -26,6 +26,8 @@ sops-nix with `defaultSopsFile = ./secrets.yaml`:
 - `n8n_db_password` — `sopsFile = ../../common/secrets/postgresql-shared.yaml`,
   mode `0444`.
 - `n8n_runner_auth_token` — mode `0444`, shared with `nixos-n8n-runner`.
+- `n8n_api_key` — mode `0400`, the public-API key `n8n-import` authenticates with;
+  it expires 2027-01-11 and is recreated in the n8n UI (`docs/credentials.md`).
 - Age key: `/home/nixos-n8n/.config/sops/age/keys.txt`.
 
 ## Special config

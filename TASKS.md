@@ -416,6 +416,7 @@ that would quote it are the ones already serving ngram.
 
 - **D7 — the `pi-land` Forgejo token scopes (user).** Repository write for issues and pull
   requests only; verify the exact scope names in Forgejo and do not reuse the deploy key.
-- **Move the hand-held tokens into sops.** `coreapi`, `pi-land`, `benchapi` and the new n8n
-  API key are 0400 files today; `docs/credentials.md` is the list and the migration target.
-  The n8n key **expires 2027-01-11 23:00 UTC**; replace it before then.
+- **Move the hand-held tokens into sops.** `coreapi`, `pi-land` and `benchapi` are 0400 files
+  today; `docs/credentials.md` is the list and the migration target. The n8n API key already moved
+  (secret `n8n_api_key`, 2026-12-13); it **expires 2027-01-11 23:00 UTC** and is recreated in the
+  UI before then.
