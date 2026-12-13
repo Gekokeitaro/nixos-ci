@@ -416,3 +416,6 @@ that would quote it are the ones already serving ngram.
 
 - **D7 — the `pi-land` Forgejo token scopes (user).** Repository write for issues and pull
   requests only; verify the exact scope names in Forgejo and do not reuse the deploy key.
+- **n8n import on 1 GiB (2026-12-13).** `podman exec n8n n8n …` is a second Node process and
+  coincided with an OOM/hang. Choose the REST API, stop-import-start, or raise the LXC RAM
+  before enabling `n8n-import.service` (`n8n/IMPORT.md`).

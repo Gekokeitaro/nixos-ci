@@ -37,34 +37,55 @@ fresh SQLite volume) on `nixos-n8n`. The production instance was only read (`lis
    They are pinned in the sources: the two generators emit `id`, the three exports carry it,
    and `check-code-nodes.js` asserts it. A changed id is a new workflow, not an update.
 
+## The host has 1 GiB of RAM, and the CLI does not fit beside n8n
+
+Measured 2026-12-13: the container reports **1024 MiB total**, and with n8n up it uses ~910 MiB
+with ~113 MiB available. Running `podman exec n8n n8n list:workflow` — a second Node process
+with the whole application — coincided with the host going down and the container hanging; it
+was restarted by hand. The switch itself had been green, `healthz` 200 and the artifact mounted.
+
+Consequence: **`podman exec n8n n8n import:workflow` is not safe while n8n runs on this host.**
+The automation must not add a second application process to a 1 GiB LXC.
+
 ## The automation, when enabled
 
-On `nixos-n8n`, after the container is up and the artifact is mounted at `/workflows`:
+Three shapes, in order of preference on this host:
+
+**A — the n8n REST API, from outside the container.** An HTTP client is a few hundred KB, not a
+second Node application. `GET /api/v1/workflows` to read, `POST`/`PUT` with the stable id to
+create/update; needs an API key (user-owned) and a sandbox test first. This is the only shape
+that fits 1 GiB without downtime.
+
+**B — stop, import, start.** One Node process at a time:
 
 ```nix
 systemd.services.n8n-import = {
-  after = ["n8n.service"];
-  requires = ["n8n.service"];
-  wantedBy = ["multi-user.target"];
+  after = ["podman-n8n.service"];
+  requires = ["podman-n8n.service"];
   serviceConfig = {
     Type = "oneshot";
     RemainAfterExit = true;
     ExecStart = pkgs.writeShellScript "n8n-import" ''
       set -euo pipefail
-      podman exec n8n n8n import:workflow --separate --input=/workflows
-      for id in j3hu5eE7KVHm7tRc nuXU3h6q6rlg5JuF 0Q2QHLGQI4jSGRhA wzIeIumuZtjaAtuP FqUHrs9xouzxrTtf; do
-        podman exec n8n n8n publish:workflow --id="$id"
-      done
+      systemctl stop podman-n8n.service
+      trap 'systemctl start podman-n8n.service' EXIT
+      podman run --rm --entrypoint n8n -u 1000:1000 \
+        -v /var/lib/containers/storage/volumes/n8n_data:/home/node/.n8n \
+        -v /var/lib/n8n/workflows:/workflows:ro \
+        docker.io/n8nio/n8n:${n8nVersion} import:workflow --separate --input=/workflows
     '';
   };
 };
 ```
 
-- `--separate --input=/workflows` imports every `*.json` in the mount.
-- The loop publishes all five: import deactivates, and a webhook/cron workflow that is
-  inactive is silent.
-- It runs on boot and on every switch; the upsert makes that safe. Do not run it on a timer:
-  a workflow edit should ride a deploy, not a clock.
+Downtime is the n8n start (~30 s). The volume name must be read from the host; the unit is a
+sketch, not applied.
+
+**C — raise the LXC to 2 GiB** (Proxmox, outside Nix), then the CLI in the live container is
+viable and the original unit in the history can return.
+
+Do not run the CLI in the live container on 1 GiB. The ids stay as pinned; the import path is
+the open decision.
 
 ## What is not proven
 
