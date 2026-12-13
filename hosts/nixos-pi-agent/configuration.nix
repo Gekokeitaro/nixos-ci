@@ -76,6 +76,24 @@ in {
   # it the switch stops in activation, so the module asserts it at evaluation instead.
   sops.age.keyFile = "/var/lib/sops/age/keys.txt";
 
+  # Both tokens used to be 0400 files written by hand (`/var/lib/coreapi/token` and
+  # `/var/lib/pi-land/token`); they live here now, so a rotation is a `sops set` and a switch.
+  # `coreapi` reads its copy as a systemd credential; `pi-land` keeps its default path, which is
+  # where `cmd/pi-land`'s `-token-file` already points, so no caller changed.
+  sops.secrets.coreapi-token = {
+    key = "coreapi-token";
+    sopsFile = ./secrets/pi-agent.yaml;
+    mode = "0400";
+  };
+  sops.secrets.pi-land-token = {
+    key = "pi-land-token";
+    sopsFile = ./secrets/pi-agent.yaml;
+    path = "/var/lib/pi-land/token";
+    owner = "pi-land";
+    group = "pi-land";
+    mode = "0400";
+  };
+
   piCodingAgent = {
     enable = true;
     # Both files are public and carry no key: they are edited whenever a model or a setting changes,
@@ -122,8 +140,8 @@ in {
   # (wheel is NOPASSWD here). It sits in systemPackages, not the user's, because
   # sudo's secure_path never looks at a user profile: a `pi-land` there would be
   # unresolvable exactly where n8n needs it. Its own user so the Forgejo token at
-  # /var/lib/pi-land/token (0400, written by hand, repository write for issues
-  # and pull requests only) is readable by nothing else; group pi-runner is the
+  # /var/lib/pi-land/token (0400, the sops secret `pi-land-token`, repository
+  # write for issues and pull requests only) is readable by nothing else; group pi-runner is the
   # write access to the task's work/ and clone under /var/lib/pi-agent, which
   # pi-runner owns 0770 — the same shape coreapi uses for the slug gate.
   # `git` belongs here for the same reason `pi-land` does: the landing step shells out to it, and
@@ -158,8 +176,8 @@ in {
   ];
 
   systemd.tmpfiles.rules = [
-    # The token file itself is created by hand, 0400: a secret has no business
-    # in this repository.
+    # Only the directory: the token at /var/lib/pi-land/token is the sops secret
+    # `pi-land-token`, installed with owner pi-land and mode 0400.
     "d /var/lib/pi-land 0750 pi-land pi-land -"
   ];
 

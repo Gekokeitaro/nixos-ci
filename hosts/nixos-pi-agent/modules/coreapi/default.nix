@@ -114,8 +114,8 @@ in {
     systemd.tmpfiles.rules = [
       "d ${root} 0750 coreapi coreapi -"
       "d ${root}/runs 0750 coreapi coreapi -"
-      # The token file itself is created by hand, 0400, like
-      # /var/lib/benchapi/token: a secret has no business in this repository.
+      # The token is the sops secret `coreapi-token` (configuration.nix), loaded as a credential;
+      # only the directory belongs to this module.
     ];
 
     systemd.services.coreapi = {
@@ -148,12 +148,13 @@ in {
         # decision (ai-tests TASKS.md), and the gate skips the signal without it.
         # -token-file resolves $CREDENTIALS_DIRECTORY/coreapi-token, the name
         # cmd/coreapi reads, so LoadCredential's name must stay coreapi-token.
+        # The source is the sops secret (0400, root), not a hand-written file.
         ExecStart = lib.concatStringsSep " " [
           "${cfg.package}/bin/coreapi"
           "-addr 0.0.0.0:${toString cfg.port}"
           "-catalog-file ${catalog}"
         ];
-        LoadCredential = ["coreapi-token:${root}/token"];
+        LoadCredential = ["coreapi-token:${config.sops.secrets.coreapi-token.path}"];
         Restart = "on-failure";
         RestartSec = 5;
       };
