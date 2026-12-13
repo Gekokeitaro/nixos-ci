@@ -411,3 +411,8 @@ request at the deployed temperature; the entries that carry ngram serve agentic 
 prompt cache and the per-turn prompt length decide the win. It is a speculative-decoding
 benchmark on the reference model, not a knob — `spec-decoding` owns the grid, and the entries
 that would quote it are the ones already serving ngram.
+
+## Open from the factory handoff (2026-12-08)
+
+- **D7 — the `pi-land` Forgejo token scopes (user).** Repository write for issues and pull
+  requests only; verify the exact scope names in Forgejo and do not reuse the deploy key.

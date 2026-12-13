@@ -126,12 +126,12 @@ No sops-nix configuration. GPU/cache paths are not secret.
   kernel still reports `amdgpu … VRAM: 4096M … BAR=4096M`: the option is decorative
   without `Above 4G Decoding` / `Re-Size BAR`, and neither toggle exists in that BIOS. So
   4 GiB is the only GPU-pinned memory this host has, and everything above it is mapped
-  through the **GTT** (13.9 GiB at 27 GiB of RAM). **That GTT is the real ceiling**: the
+  through the **GTT** (16 GiB; the container reports 18 GiB of RAM). **That GTT is the real ceiling**: the
   27B sessions peak at 15.5-16.8 GiB, over it, and `dmesg` answers with
   `[gfxhub] page fault … UTCL2 … RW: 0x1` from `llama-server`, which kills the process
   (`signal: aborted`) and cuts the stream mid-write — the harness records that as
   `ERR_API`. Raise the window with `amdgpu.gttsize=16384 ttm.pages_limit=4194304` on the
-  Proxmox kernel (`pages_limit` is in 4 KiB pages), or keep the model inside 13.9 GiB.
+  Proxmox kernel (`pages_limit` is in 4 KiB pages), or keep the model inside 16 GiB.
 - **Each backend reports a different total, and neither is the container (2026-11-27).**
   On the ROCm host `ROCm0` reports the GTT alone (16384 MiB); on the Vulkan host
   `Vulkan0` reports **VRAM + GTT = 20480 MiB** (`mem_info_vram_total` 4096 plus
