@@ -52,6 +52,34 @@ A `one-shot-config` systemd service reads these secrets and runs
 ssh nixos-postgresql@<IP>
 ```
 
+## Collation after a glibc bump
+
+Every database carries the collation version it was created with, and nixpkgs' glibc changes it
+under the server. The symptom is a warning on **every** connection and text indexes still sorted by
+the old rules:
+
+```
+WARNING: database "n8n" has a collation version mismatch
+DETAIL: The database was created using collation version 2.42, but the operating system provides version 2.44.
+```
+
+`ALTER DATABASE ... REFRESH COLLATION VERSION` takes the new version, and `REINDEX DATABASE`
+rebuilds the indexes with it. **The reindex must run connected to the database it names** — from a
+session on `postgres` it answers `can only reindex the currently open database`. Measured
+2026-12-14: `n8n` (45 MB, 315 indexes) 0 s, `hindsight` (303 MB) 3 s, both without a write lock
+worth mentioning because `REINDEX DATABASE` on a small database is a second.
+
+```bash
+for db in n8n hindsight postgres template1; do
+  sudo -u postgres psql -d "$db" -v ON_ERROR_STOP=1 \
+    -c "ALTER DATABASE $db REFRESH COLLATION VERSION;" \
+    -c "REINDEX DATABASE $db;"
+done
+```
+
+Check what is left: `select datname, datcollversion from pg_database;` must agree with
+`ldd --version | head -1`, and `select count(*) from pg_index where not indisvalid;` must be 0 on
+each database. `template0` has no version and is left alone.
 ## Apply changes
 
 Remote:
