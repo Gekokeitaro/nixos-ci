@@ -103,3 +103,27 @@ surface only at deploy.
 
 Move the file to `models/archived/`, creating that directory first (`mkdir -p`). It
 stays in the repository for reference, is no longer served, and needs no other edit.
+
+## Change the served window
+
+A window is one number in the entry's `cmd` and a paragraph of consequences:
+
+1. **The number.** `--ctx-size` in `models/<entry>.nix`. `models/lib/default.nix` enforces
+   `floor = 32768; ceiling = 262144;` and fails evaluation outside it; equality passes, so 32768 is
+   legal and 32000 is not.
+2. **The header.** The block above the entry states why the old window was chosen (the measured
+   ceiling, the MiB it spends, the checkpoint plateau). Every sentence that names the old number is
+   false after the edit and is rewritten with it. Do not inline `--ctx-checkpoints`: it comes from
+   `modelLib.checkpointArgs`.
+3. **The catalog, and the trap.** `hosts/nixos-pi-agent/config/models.json` caps every id below the
+   window its entry serves. The **first** model in that file is the fallback for every undeclared
+   role variant of **every** model, so lowering the first one lowers them all. Decide that
+   explicitly before editing; the alternative is moving a wider entry to the front.
+4. **The gates.** A window is the last thing a preset settles: `rss-ladder.sh` with `DEPTHS` capped
+   at the new window (its default has a 49152 rung), CORE `-k 3` guarded, and the quote carries its
+   `TEMP`. A **shrink** is still a change of the served geometry, and a regression is a loss in a
+   test the model already passed.
+5. **The deploy order.** llama-swap first (push to `main`, or dispatch), then the pi-agent catalog
+   (dispatch-only, or by hand); never while a measurement runs.
+6. **The record.** The round verbatim under `<repo>/measurements/`, and the decision as a new ADR —
+   superseding, never rewriting, one that pins the old window.

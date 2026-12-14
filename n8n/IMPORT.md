@@ -189,3 +189,43 @@ Two guards make a deletion loud instead of silent: `n8n/check.sh` refuses with t
 command when a template is missing, and `packages/n8n-workflows` fails to build because it
 copies all three. Do not replace them with a copy step in a generator: a copy in two places
 is the replica this layout removes.
+
+## A workflow edited in the UI
+
+The first fork is which of the five was touched. `core-run.json`, `core-reconcile.json` and
+`core-curator.json` are **source**, exported from the instance; `coreapi.json` and `benchapi.json`
+are **generated** and never committed.
+
+**An exported template (the door, the reconcile, the curator).**
+
+1. Read the live one back on the host, where the key is (root, 0400, so `sudo`):
+   ```bash
+   sudo bash -c 'curl -s -H "X-N8N-API-KEY: $(cat /run/secrets/n8n_api_key)" \
+     http://127.0.0.1:5678/api/v1/workflows/j3hu5eE7KVHm7tRc' > /tmp/core-run.json
+   ```
+   `podman exec n8n n8n export:workflow` is the one command not to use: a second Node process beside
+   n8n on 1 GiB is the OOM measured above.
+2. Trim the response to the fields the file carries — `id`, `name`, `nodes`, `connections`,
+   `active`, `settings`, plus `pinData` where the file has it. The rest (`createdAt`, `versionId`,
+   `updatedAt`, …) is readOnly, the import strips it anyway, and committing it turns every later
+   export into a whole-file diff.
+3. Keep the `id`. It is the key the import upserts by, and a changed id is a new workflow.
+4. `bash n8n/check.sh` from the `nixos-ci` root: both generators and both code-node harnesses, into
+   a directory of their own, so a stale file in the tree cannot make it pass.
+5. Commit, then **dispatch** `.forgejo/workflows/deploy-n8n.yml` from Forgejo Actions, against
+   `main`. It is dispatch-only on purpose — a switch restarts n8n — so a push does not deploy it.
+6. Verify on the host: `journalctl -u n8n-import` shows one `imported <file> id=<id>` line per file,
+   and `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5678/healthz` answers `200`.
+
+**A generated workflow (the forms: `LLM eval · coreapi`, `benchapi`).** Steps 4-6 are the same;
+step 2 is instead: do not commit the JSON. Fold the edited Code nodes into
+`n8n/coreapi/gen-core-workflows.js` or `n8n/benchapi/gen-bench-workflows.js` and regenerate.
+
+**An edit that never reaches Git dies at the next switch.** `system.activationScripts.n8nWorkflows`
+removes `/var/lib/n8n/workflows` and copies the store artifact in, and `n8n-import` PUTs those files
+on every boot. A UI edit survives until then and no longer, and nothing warns.
+
+**There is no drift check between Git and the live database.** What exists is identity by
+construction (the host holds a copy of the store path), the per-file `imported` line, and the gates
+above. To see a difference by hand:
+`nix build .#n8n-workflows && diff -r result/ /var/lib/n8n/workflows/`, on the host.

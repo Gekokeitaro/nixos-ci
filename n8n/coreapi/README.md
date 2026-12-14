@@ -194,8 +194,8 @@ Still owed: the `factory_tasks` table imported in n8n and this file imported onc
 place: the bot user, its token on `.24`, and the SSH credential `pi-agent .24` (id
 `piagent024cred01`) that n8n uses for the `pi-land` verbs.
 
-The reconcile is a **second workflow** (`core-reconcile.json`, no id on purpose: an import creates it
-fresh, named `factory · reconcile`). It carries the schedule and nothing else, so pausing the cron
+The reconcile is a **second workflow** (`core-reconcile.json`, id `wzIeIumuZtjaAtuP`: the API import
+is a PUT by id, so every template carries its pinned id, and `check-code-nodes.js` asserts it). It carries the schedule and nothing else, so pausing the cron
 cannot silence the door: every 10 minutes it checks that no run is alive, then makes **three bounded
 passes, one item each**: an open issue with `pi:approved` whose newest plan row is `planned` and which
 has no build row after it (a lost approval), a merged pull request that still carries a `pi:*` label

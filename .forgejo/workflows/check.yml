@@ -42,6 +42,11 @@ jobs:
       - name: Check the door's shell interpolation
         run: nix shell nixpkgs#python3 -c python3 scripts/check-shell-interpolation.py n8n/coreapi/core-run.json n8n/coreapi/core-reconcile.json n8n/coreapi/core-curator.json
 
+      # The generators and both code-node harnesses: the JavaScript n8n executes, checked where a
+      # pull request is instead of only on the laptop that wrote it.
+      - name: Check the n8n workflows
+        run: nix shell nixpkgs#nodejs -c bash n8n/check.sh
+
       # The two gates above and the daily log audit, tested where they can be tested: a script and
       # its fixtures, no host involved.
       - name: Test the scripts

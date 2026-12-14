@@ -18,8 +18,9 @@ moves to the file that owns it.
    (`255abbd`, `0314fef`, `8c7266e`) are local; push them and let the host take them.
 2. **The n8n reply rules of the LLM-eval workflow.** The event door is active and M1 closed
    (2026-12-10); what the hand-patching note owed is the *forms* workflow: its live Code nodes were
-   edited in the instance, and the repo's `coreapi.json` is the generator. Export the live
-   workflow, fold the patches into `gen-core-workflows.js`, regenerate, re-import.
+   edited in the instance, and the source is `gen-core-workflows.js` (`coreapi.json` is a build
+   artifact and never committed). Export the live workflow, fold the patches into the generator,
+   regenerate, re-import.
 3. **Before the loop is safe unattended:** the degeneration state is decided and not coded (circumstantial: Gemma 4 is the susceptible family, no deterministic repro); `prep`
    is manual per task (the event does not run it); any label change with `pi:approved` still set
    re-fires the phase; `pi:needs-human` does nothing visible (a Forgejo comment needs a credential).
