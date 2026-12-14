@@ -37,3 +37,8 @@ jobs:
       # validated. Cheap, and it is the only check on a file n8n executes.
       - name: Check the door's shell interpolation
         run: nix shell nixpkgs#python3 -c python3 scripts/check-shell-interpolation.py n8n/coreapi/core-run.json n8n/coreapi/core-reconcile.json n8n/coreapi/core-curator.json
+
+      # The two gates above and the daily log audit, tested where they can be tested: a script and
+      # its fixtures, no host involved.
+      - name: Test the scripts
+        run: nix shell nixpkgs#python3 -c python3 -m unittest discover -s tests -v

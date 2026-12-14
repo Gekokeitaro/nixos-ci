@@ -265,6 +265,32 @@ in {
     settings.PasswordAuthentication = false;
   };
 
+  # 6.7: a credential must not sit in a log. Once a day, the last 24 h of journald and the run
+  # consoles are scanned for the shapes a token has. A hit fails the unit, which is where an
+  # operator already looks (`systemctl --failed`), and the report names the source and the line,
+  # never the value. Credentials only: the transcript of a run IS the product, so PII is out of
+  # scope by design, not by oversight.
+  systemd.services.audit-logs = {
+    description = "Scan the last day of logs for credential shapes";
+    path = [pkgs.coreutils pkgs.findutils pkgs.gnugrep];
+    script = ''
+      ${pkgs.systemd}/bin/journalctl --since "-24 h" -o cat |
+        ${pkgs.bash}/bin/bash ${../../scripts/audit-logs.sh} /var/lib/pi-agent/runs /var/lib/coreapi/runs
+    '';
+    serviceConfig = {
+      Type = "oneshot";
+      User = "root";
+    };
+  };
+
+  systemd.timers.audit-logs = {
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnCalendar = "daily";
+      Persistent = true;
+    };
+  };
+
   nix.settings.trusted-users = ["nixos-pi-agent"];
 
   system.stateVersion = "26.05";
