@@ -30,6 +30,13 @@ in {
     openssh.authorizedKeys.keys = [
       sshKeys.poposOct2024
       sshKeys.nixosCiMay2026
+      # The dev host's key: the database is the one host whose state the whole
+      # workspace reasons about, and `pg_stat_activity` is read from here.
+      sshKeys.pablo
+      # The Forgejo runner's deploy key, so `.forgejo/workflows/deploy-postgresql.yml`
+      # can reach the host. It works only after this file has been applied once by
+      # hand: a key cannot deploy itself.
+      sshKeys.deployRunner
     ];
 
     packages = basePackages {
