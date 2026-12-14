@@ -27,6 +27,19 @@ in {
     ./modules/benchapi.nix
   ];
 
+  # benchapi's bearer is a secret only the ROCm host reads, so sops is enabled there alone: Vulkan
+  # shares this file through `specialArgs` and serves no API. The age key is derived from the
+  # host's SSH key (`.sops.yaml` lists the derived public key), so there is no second key to keep
+  # by hand, and a reinstalled host must be re-added as a recipient — which is the honest answer,
+  # because its identity changed.
+  sops = pkgs.lib.mkIf isLlamacppRocm {
+    defaultSopsFile = ./secrets.yaml;
+    age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
+    secrets.benchapi_token = {
+      mode = "0400";
+    };
+  };
+
   networking.hostName = hostName;
 
   users.users.${hostName} = {

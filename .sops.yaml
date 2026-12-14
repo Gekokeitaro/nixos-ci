@@ -6,6 +6,9 @@ keys:
   - &nixos-hindsight age1e6y94sum7gw528fcgcrctz77w0z6uymahsvr720av50vuvyd3ceq4a92f5
   - &nixos-calibre-wa age1swu597lg7m8n2tttwjweppqs48tef0c6j5rzcxjekd2d7vx2svlqskda8y
   - &nixos-pi-agent age1eetwmk5a8x6swfc0cdmyawe40e2nrykdq5mht24x247vz3yzaeyqk4pfx0
+  # Derived from nixos-llamaswap-rocm's SSH host key (`sops.age.sshKeyPaths`), not a file placed by
+  # hand: a reinstalled host gets a new key and must be re-added, which is the correct answer.
+  - &nixos-llamaswap-rocm age1jx3gfd3y3gy7u3rmgr2pvgaeez9qs2hxu2wyg6laxqr6x4fjma8qw0w8nx
 creation_rules:
   - path_regex: hosts/nixos-ci/secrets.yaml$
     key_groups:
@@ -43,3 +46,8 @@ creation_rules:
       - age:
         - *nixos-ci
         - *nixos-pi-agent
+  - path_regex: hosts/llamaswap-lxc/secrets.yaml$
+    key_groups:
+      - age:
+        - *nixos-ci
+        - *nixos-llamaswap-rocm

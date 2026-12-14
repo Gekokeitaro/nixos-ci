@@ -59,8 +59,9 @@ in {
         "-bin ${config.benchRunner.scripts}/bin"
       ];
       # Copied to $CREDENTIALS_DIRECTORY/benchapi-token, 0400, for the life of the unit: the token
-      # is never an argument (which `ps` shows) nor a line in this file.
-      LoadCredential = ["benchapi-token:/var/lib/benchapi/token"];
+      # is never an argument (which `ps` shows) nor a line in this file. The source is the sops
+      # secret the host's configuration declares (ROCm only), not a hand-written file.
+      LoadCredential = ["benchapi-token:${config.sops.secrets.benchapi_token.path}"];
       Restart = "on-failure";
       RestartSec = 5;
     };
