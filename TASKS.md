@@ -68,14 +68,15 @@ What is still missing or open:
   loading a model and reading its errors. Give it a DHCP reservation on the router (MAC → IP) so
   the lease cannot move; while it is a lease, something else may take `.100` and the UI stops
   loading while the factory keeps working. A second device that needs the UI gets its own line.
-- **`#82`: n8n has its own login — one user-side edit left (2026-12-14).**
+- **`#82`: n8n has its own login (closed 2026-12-14).**
   `hosts/nixos-pi-agent/configuration.nix` adds the `n8n` user, holding the key n8n already has,
-  with a sudoers that names only `pi-land` as root and `pi-land`/`test`/`sh -c` as `pi-land`. It is
-  applied (generation `ssmrh141`): `pi-land` runs, and `cat /etc/shadow` or `id` as `pi-land` answer
-  *a password is required*. **Owed by the user:** change the SSH credential's username in n8n from
-  `nixos-pi-agent` to `n8n`, run one door. Then the key comes off `nixos-pi-agent`'s
-  `authorizedKeys` and the host gets one more switch: until that, the wheel login is still open
-  through the old key and the finding is only half closed.
+  with a sudoers that names only `pi-land` as root and `pi-land`/`test`/`sh -c` as `pi-land`. The
+  key was then removed from `nixos-pi-agent`: `/etc/ssh/authorized_keys.d/nixos-pi-agent` has six
+  keys and not that one, and `/etc/ssh/authorized_keys.d/n8n` has it. Measured as `n8n`: `pi-land`
+  runs, while `cat /etc/shadow` and `id` as `pi-land` answer *a password is required*. One drift
+  found on the way: a hand-written `~/.ssh/authorized_keys` dated 2026-12-10 still carried the key
+  and sshd reads it before the managed file, so it was shredded — the managed file is the only
+  source now, and that is a reason to distrust a second key file on any host.
 - **A stray `*` directory under `/var/lib/pi-agent/work/` (2026-12-09).** The `tmpfiles` rules
   `D ${root}/work/*/work` and `d ${root}/work/*/tmp` created a literal directory named `*`, owned by
   root and 0755, when no task dir existed to match. Harmless today — nothing reads it — but it means
