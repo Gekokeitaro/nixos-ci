@@ -20,6 +20,12 @@ in {
       sopsFile = ../../common/secrets/postgresql-shared.yaml;
       mode = "0444";
     };
+    # The role the backup timer on nixos-ci logs in as: read-only over the data, plus CREATEDB so the
+    # weekly restore check can put a dump into a scratch database. It owns nothing.
+    secrets.backup_db_password = {
+      sopsFile = ../../common/secrets/postgresql-shared.yaml;
+      mode = "0444";
+    };
   };
 
   users.users.nixos-postgresql = {
@@ -69,6 +75,8 @@ in {
       local all      all    peer
       host  n8n      n8n    192.168.18.22/24 scram-sha-256
       host  hindsight hindsight 192.168.18.19/24 scram-sha-256
+      # The backup puller on nixos-ci: dumps only, never a write.
+      host  all   backup    192.168.18.10/24 scram-sha-256
 
     '';
 
@@ -83,13 +91,27 @@ in {
     serviceConfig.Type = "oneshot";
     serviceConfig.User = "postgres";
     script = ''
+      PSQL=${config.services.postgresql.package}/bin/psql
       PASS_N8N=$(cat ${config.sops.secrets.n8n_db_password.path})
       PASS_HS=$(cat ${config.sops.secrets.hindsight_db_password.path})
-      ${config.services.postgresql.package}/bin/psql -U postgres <<SQL
+      PASS_BACKUP=$(cat ${config.sops.secrets.backup_db_password.path})
+      if ! $PSQL -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='backup'" | grep -q 1; then
+        $PSQL -U postgres -c "CREATE ROLE backup LOGIN"
+      fi
+      $PSQL -U postgres <<SQL
+      ALTER ROLE backup WITH LOGIN PASSWORD '$PASS_BACKUP';
+      GRANT pg_read_all_data TO backup;
+      ALTER ROLE backup CREATEDB;
       ALTER ROLE n8n WITH PASSWORD '$PASS_N8N';
       ALTER ROLE hindsight WITH PASSWORD '$PASS_HS';
       SQL
-      ${config.services.postgresql.package}/bin/psql -d hindsight -c "CREATE EXTENSION IF NOT EXISTS vector;"
+      $PSQL -d hindsight -c "CREATE EXTENSION IF NOT EXISTS vector;"
+      # And in `template1`, once: a scratch database created for the weekly restore inherits it,
+      # so restoring a dump whose tables carry a `vector` column does not need a superuser. The
+      # restore check then proves the data, which is the point, instead of proving pgvector can
+      # be installed a second time.
+      $PSQL -d template1 -c "CREATE EXTENSION IF NOT EXISTS vector;" \
+        -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
     '';
   };
   networking.firewall.allowedTCPPorts = [5432];

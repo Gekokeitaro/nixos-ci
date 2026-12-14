@@ -42,6 +42,9 @@ in {
       sshKeys.poposOct2024
       sshKeys.nixosCiMay2026
       sshKeys.pablo
+      # The Forgejo runner's deploy key, so the backup timer on nixos-ci can pull the database.
+      # The issues and labels are workspace state and live only here.
+      sshKeys.deployRunner
     ];
   };
 
@@ -51,6 +54,8 @@ in {
   environment.systemPackages = basePackages {
     inherit pkgs;
     extra = with pkgs; [
+      # The backup timer on nixos-ci asks for an online copy of the SQLite database with this.
+      pkgs.sqlite
       (writeShellScriptBin "forgejo-admin" ''
         exec sudo -u ${config.services.forgejo.user} \
         ${config.services.forgejo.package}/bin/forgejo \
