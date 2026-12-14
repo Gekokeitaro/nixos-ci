@@ -143,11 +143,19 @@ in {
     ports = ["5678:5678" "5679:5679"];
   };
 
-  # Generated, never hand-edited: `nix build .#n8n-workflows` writes them into this directory on
-  # every switch, and `n8n-import` below pushes them through the public API.
-  systemd.tmpfiles.rules = [
-    "C+ /var/lib/n8n/workflows 0755 root root - ${n8nWorkflows}"
-  ];
+  # Generated, never hand-edited: the flake's `n8n-workflows` package is copied here on every
+  # switch, and `n8n-import` below pushes them through the public API.
+  #
+  # The copy is an activation step, not a tmpfiles `C+` rule: `C+` compares mtimes, every store
+  # file carries epoch 1, and it copies once and never again.
+  # Measured 2026-12-14: a change to `core-run.json` built a new package and the host kept the
+  # old file, so the import re-pushed the old workflow. `rm -rf` is safe here: this directory is
+  # a cache of the package and the container mounts it read-only.
+  system.activationScripts.n8nWorkflows = ''
+    rm -rf /var/lib/n8n/workflows
+    cp -r ${n8nWorkflows} /var/lib/n8n/workflows
+    chmod -R a-w /var/lib/n8n/workflows
+  '';
 
   # Boot and artifact change only: never a timer. The unit reads the 0400 key as root; a
   # missing key fails it loudly instead of silently skipping the import.
