@@ -31,3 +31,9 @@ jobs:
 
       - name: Evaluate nixos-pi-agent
         run: nix eval --raw .#nixosConfigurations.nixos-pi-agent.config.system.build.toplevel.drvPath
+
+      # The door builds shell commands out of webhook values. `Evento` is the layer that decides
+      # what those values are; this fails when a later node interpolates something it never
+      # validated. Cheap, and it is the only check on a file n8n executes.
+      - name: Check the door's shell interpolation
+        run: nix shell nixpkgs#python3 -c python3 scripts/check-shell-interpolation.py n8n/coreapi/core-run.json n8n/coreapi/core-reconcile.json n8n/coreapi/core-curator.json

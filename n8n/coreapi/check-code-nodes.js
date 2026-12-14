@@ -192,6 +192,25 @@ ok("an approved pull request is approved, not launched", approvedPr.decision ===
 ok("needs-human outranks approved", evento("issues", labelEvent(["pi:approved", "pi:needs-human"])).decision === "needs-human");
 ok("needs-human outranks a plan comment", evento("issue_comment", commentOn(["pi:plan", "pi:needs-human"])).decision === "needs-human");
 
+// `number` reaches a shell as `-n <number>`, so it is part of the boundary, not a detail: a payload
+// that sends text there is not an issue number. The door refuses it whatever the delivery is, and a
+// later node may then interpolate it without its own check.
+ok("a non-integer issue number is refused", (() => {
+  const d = evento("issues", labelEvent(["pi:approved"], { number: "7; touch /tmp/pwned" }));
+  return d.decision === "needs-human" && /number/.test(d.reason);
+})());
+ok("a non-integer pull request number is refused", (() => {
+  const base = prEvent(["pi:approved"]);
+  const d = evento("pull_request", Object.assign({}, base, {
+    pull_request: Object.assign({}, base.pull_request, { number: "9; touch /tmp/pwned", head: { ref: "task/7" } }),
+  }));
+  return d.decision === "needs-human" && /number/.test(d.reason);
+})());
+ok("an integer number survives the check", (() => {
+  const d = evento("issues", labelEvent(["pi:approved"], { number: 7 }));
+  return d.decision === "run" && d.number === 7;
+})());
+
 const plan = evento("issue_comment", commentOn(["pi:plan"]));
 ok("a plan comment starts the plan phase", plan.decision === "plan" && plan.phase === "plan" && plan.role === "planner", JSON.stringify(plan));
 ok("a plan comment runs the planner variant", plan.model === PLAN_MODEL, plan.model);
