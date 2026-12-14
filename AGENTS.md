@@ -146,6 +146,11 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
   host deploys only when dispatched, and the rest of the hosts are applied by hand.
   A push to `main` is therefore a production action: do not push configuration that
   is not ready to deploy.
+- `.forgejo/workflows/deploy-postgresql.yml` is **dispatch only**, like `deploy-n8n.yml`:
+  a switch restarts PostgreSQL, which drops every connection n8n and Hindsight hold. It
+  verifies `pg_isready` and that both databases still exist before it reports success. The
+  host's `configuration.nix` authorises the deploy key; until that file has been applied
+  there once by hand the job says so and stops, because a key cannot deploy itself.
 
 ## Nix conventions
 
