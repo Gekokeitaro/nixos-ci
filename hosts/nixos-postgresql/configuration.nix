@@ -63,7 +63,10 @@ in {
 
     authentication = pkgs.lib.mkOverride 10 ''
       #type database DBuser origin-address auth-method
-      local all      all    trust
+      # `peer`, not `trust`: a local connection must be the OS user of the role it claims, so
+      # nothing else on this host can connect as `postgres`. Everything local runs as the postgres
+      # user (`one-shot-config`, the maintenance recipes). The network rules are scoped by address.
+      local all      all    peer
       host  n8n      n8n    192.168.18.22/24 scram-sha-256
       host  hindsight hindsight 192.168.18.19/24 scram-sha-256
 
