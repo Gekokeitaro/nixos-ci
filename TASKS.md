@@ -63,6 +63,11 @@ What is still missing or open:
   `../llama-bench-runner/TASKS.md` items 9–10. `benchapi`'s 8098 stays reachable from n8n only
   by decision (`../DECISIONS.md` 2026-12-08), so `-benchapi-url` stays unset and the workflows
   serialise the two stages themselves.
+- **The dev host's address is a DHCP lease (2026-12-14).** `:8080` now accepts `.11`, `.24`,
+  `.28` and `.100` and nothing else, and `.100` is the laptop — the browser is the only UI for
+  loading a model and reading its errors. Give it a DHCP reservation on the router (MAC → IP) so
+  the lease cannot move; while it is a lease, something else may take `.100` and the UI stops
+  loading while the factory keeps working. A second device that needs the UI gets its own line.
 - **`#82`: n8n has its own login — one user-side edit left (2026-12-14).**
   `hosts/nixos-pi-agent/configuration.nix` adds the `n8n` user, holding the key n8n already has,
   with a sudoers that names only `pi-land` as root and `pi-land`/`test`/`sh -c` as `pi-land`. It is

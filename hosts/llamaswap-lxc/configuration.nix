@@ -70,7 +70,9 @@ in {
     enable = true;
     listenAddress = "0.0.0.0";
     port = 8080;
-    openFirewall = true; # Adds the port to allowedTCPPorts. Needed with Proxmox?
+    # Not `openFirewall`: that accepts the port from the whole LAN, and the API has no
+    # authentication (v268 declares no key flag). The four sources that use it are below.
+    openFirewall = false;
     settings = {
       includeAliasesInList = true;
       # Verbose enough to say why a stream ended. `llama-swap 268` accepts the key (its
@@ -87,6 +89,19 @@ in {
       };
     };
   };
+
+  # `:8080` answers four sources instead of the LAN: the host itself, `coreapi` (`.24`) whose
+  # occupancy gate reads `/running` and `/slots`, OmniRoute (`.28`) which forwards every model
+  # call, and the dev host (`.100`) whose browser is the only UI for loading a model and reading
+  # its errors. Loopback is accepted earlier in `nixos-fw`. Both llama-swap hosts share this file:
+  # the Vulkan host never serves, so the binds cost it nothing, and its own UI keeps working.
+  # `.100` is a DHCP lease — `TASKS.md` holds the reservation that keeps this line true.
+  networking.firewall.extraCommands = ''
+    iptables -A nixos-fw -p tcp -s 192.168.18.11 --dport 8080 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s 192.168.18.24 --dport 8080 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s 192.168.18.28 --dport 8080 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s 192.168.18.100 --dport 8080 -j nixos-fw-accept
+  '';
 
   nix.settings.trusted-users = ["nixos-llamaswap-rocm" "nixos-llamaswap-vulkan"];
 
