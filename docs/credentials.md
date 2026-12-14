@@ -6,7 +6,6 @@ the exception, because they are what unlocks sops.
 
 | Secret | Host | Path | Owner | Consumed by | Migration |
 |---|---|---|---|---|---|
-| `benchapi` bearer | `nixos-llamaswap-rocm` | `/var/lib/benchapi/token` | root | `benchapi` unit, `LoadCredential` | sops |
 | sops age key | `nixos-pi-agent` | `/var/lib/sops/age/keys.txt` | root | sops-nix | not migratable |
 | sops age key | `nixos-ci` | `/home/nixos-ci/.config/sops/age/keys.txt` | `nixos-ci` | sops-nix | not migratable |
 | sops age key | `nixos-n8n` | `/home/nixos-n8n/.config/sops/age/keys.txt` | `nixos-n8n` | sops-nix | not migratable |
@@ -22,6 +21,16 @@ Two files are `0400` but are not credentials of their own: the rendered `~/.pi/a
 
 The Forgejo `deploy-key` is not in this list: it is a sops secret injected as a systemd
 credential (`/run/credentials/forgejo-runner-ci.service/deploykey`), not a hand-written file.
+
+## The benchapi token
+
+`benchapi_token` lives in `hosts/llamaswap-lxc/secrets.yaml` (recipients `nixos-ci` and
+`nixos-llamaswap-rocm`). The ROCm host is the only one that enables sops — `hosts/llamaswap-lxc/configuration.nix`
+is shared with Vulkan, so the block is `mkIf isLlamacppRocm` — and its age key is derived from its
+SSH host key (`sops.age.sshKeyPaths`), so a reinstalled host must be re-added as a recipient. The
+`benchapi` unit reads `/run/secrets/benchapi_token`; the 0400 file at `/var/lib/benchapi/token` is
+gone (removed 2026-12-14). Rotate with `sops set hosts/llamaswap-lxc/secrets.yaml
+'["benchapi_token"]' '"<new>"'` and a switch.
 
 ## The pi-agent tokens
 
