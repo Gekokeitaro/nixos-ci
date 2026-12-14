@@ -63,6 +63,14 @@ What is still missing or open:
   `../llama-bench-runner/TASKS.md` items 9–10. `benchapi`'s 8098 stays reachable from n8n only
   by decision (`../DECISIONS.md` 2026-12-08), so `-benchapi-url` stays unset and the workflows
   serialise the two stages themselves.
+- **`#82`: n8n has its own login — one user-side edit left (2026-12-14).**
+  `hosts/nixos-pi-agent/configuration.nix` adds the `n8n` user, holding the key n8n already has,
+  with a sudoers that names only `pi-land` as root and `pi-land`/`test`/`sh -c` as `pi-land`. It is
+  applied (generation `ssmrh141`): `pi-land` runs, and `cat /etc/shadow` or `id` as `pi-land` answer
+  *a password is required*. **Owed by the user:** change the SSH credential's username in n8n from
+  `nixos-pi-agent` to `n8n`, run one door. Then the key comes off `nixos-pi-agent`'s
+  `authorizedKeys` and the host gets one more switch: until that, the wheel login is still open
+  through the old key and the finding is only half closed.
 - **A stray `*` directory under `/var/lib/pi-agent/work/` (2026-12-09).** The `tmpfiles` rules
   `D ${root}/work/*/work` and `d ${root}/work/*/tmp` created a literal directory named `*`, owned by
   root and 0755, when no task dir existed to match. Harmless today — nothing reads it — but it means

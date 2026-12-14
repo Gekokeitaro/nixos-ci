@@ -181,6 +181,53 @@ in {
     "d /var/lib/pi-land 0750 pi-land pi-land -"
   ];
 
+  # n8n's own login. The door used to arrive as `nixos-pi-agent`, a `wheel` user with NOPASSWD on
+  # everything: a compromised n8n — an unauthenticated webhook on the LAN, a container of a few
+  # hundred megabytes — was root here, with no cage and no fence. The key is the same one n8n
+  # already holds; only the account it opens changes. The sudoers names what the door actually
+  # runs: `pi-land` as root (prep, issue, wiki) and, as `pi-land`, the binary, `test` and `sh -c`.
+  # The residual is honest: `sh -c` is "anything as pi-land", an unprivileged user whose only power
+  # is a Forgejo token that writes issues and pull requests.
+  users.users.n8n = {
+    isNormalUser = true;
+    home = "/var/lib/n8n";
+    createHome = true;
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDVA4Ut9sg9/Q78Ki4aQSwtvtF7wmizHkkdRLCGCXQIz n8n factory DEC 2026"
+    ];
+  };
+
+  security.sudo.extraRules = [
+    {
+      users = ["n8n"];
+      runAs = "root";
+      commands = [
+        {
+          command = "/run/current-system/sw/bin/pi-land";
+          options = ["NOPASSWD"];
+        }
+      ];
+    }
+    {
+      users = ["n8n"];
+      runAs = "pi-land";
+      commands = [
+        {
+          command = "/run/current-system/sw/bin/pi-land";
+          options = ["NOPASSWD"];
+        }
+        {
+          command = "/run/current-system/sw/bin/test";
+          options = ["NOPASSWD"];
+        }
+        {
+          command = "/run/current-system/sw/bin/sh";
+          options = ["NOPASSWD"];
+        }
+      ];
+    }
+  ];
+
   users.users.nixos-pi-agent = {
     isNormalUser = true;
 
