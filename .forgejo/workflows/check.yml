@@ -25,6 +25,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The pin-age gate reads when a pin line was written: a depth-1 clone has one date for
+          # everything and would pass every pin.
+          fetch-depth: 0
 
       - name: Evaluate nixos-llamaswap-rocm
         run: nix eval --raw .#nixosConfigurations.nixos-llamaswap-rocm.config.system.build.toplevel.drvPath
@@ -42,3 +46,9 @@ jobs:
       # its fixtures, no host involved.
       - name: Test the scripts
         run: nix shell nixpkgs#python3 -c python3 -m unittest discover -s tests -v
+
+      # A pin older than its limit is a decision nobody took: 45 days for nixpkgs and llama.cpp,
+      # 90 for ai-tests. It measures age, not distance to the latest release — that needs the
+      # network and a human reading release notes.
+      - name: Check the pin ages
+        run: nix shell nixpkgs#python3 -c python3 scripts/check-pin-age.py
