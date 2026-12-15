@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  HOST: 192.168.18.28
+  HOST: 192.168.18.32
   DEPLOY_KEY: /run/credentials/forgejo-runner-ci.service/deploykey
 
 jobs:

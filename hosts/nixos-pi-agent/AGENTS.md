@@ -34,7 +34,7 @@ this unprivileged LXC can load no BPF program (gate B1, 2026-12-09).
 ## Dependencies
 
 - `pi-coding-agent` Nix package, wrapped via `environment.systemPackages`.
-- `nixos-omniroute` (`192.168.18.28:20128` in [INFRA.md](../../INFRA.md)) as the inference backend.
+- [`nixos-omniroute`](../../INFRA.md) as the inference backend.
 - `nodejs`, `ripgrep`, and `fd` — runtime dependencies added to the wrapped
   `pi` binary's `PATH`. `pi` is wrapped, not the shell: `run.sh` checks
   `command -v node` in a shell of its own, so `nodejs` is also a user package.
@@ -106,7 +106,7 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
   `piCodingAgent.extensions` is the login user's list of extension files, copied to
   `~/.pi/agent/extensions/` on boot; `piRunner.extensions` does the same for the run user.
 - `models.json`: one provider named `llama-swap` whose `baseUrl` points to
-  OmniRoute (`192.168.18.28:20128` in [INFRA.md](../../INFRA.md)) with a single
+  [OmniRoute](../../INFRA.md) with a single
   slash. The API is `openai-completions`. The catalogue carries every base id plus the role
   variants the server advertises (46 ids today), each capped below the window its model file
   serves: a `contextWindow` larger than the server's makes `pi` plan a prompt that cannot be
@@ -189,8 +189,8 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
 - Unprivileged LXC (no privileged features).
 - SSH keys must be present in `configuration.nix` before building the image or
   remote deployment will fail.
-- The agent depends on OmniRoute at `192.168.18.28:20128` in [INFRA.md](../../INFRA.md); if it moves, update
-  `config/models.json`.
+- When [OmniRoute](../../INFRA.md) moves, update `config/models.json` and
+  `piRunner.gateway` together.
 - **Refresh `pi`'s catalogue before any run** (`pi update --models`, `/omni sync`): an id absent
   from the gateway's snapshot cannot be addressed, and the snapshot expires after 60 minutes.
 - The API key lives in sops and nowhere else. `secrets/pi-agent.yaml` holds one flat value,
@@ -420,8 +420,8 @@ start is in its `res.tsv`, never in the exit code.
 
 ### Change the endpoint or models
 
-1. Edit `config/models.json` with the new provider URL and model list.
-2. Re-apply: `nixos-rebuild switch --flake .#nixos-pi-agent`.
+1. Edit `config/models.json` and match `piRunner.gateway` to the provider address.
+2. Deploy from CI and verify `pi-fence-check` as `pi-runner`.
 
 ### Change defaults
 

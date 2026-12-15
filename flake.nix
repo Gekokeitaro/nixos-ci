@@ -53,6 +53,7 @@
         modules = [
           nvf.nixosModules.default
           sops-nix.nixosModules.sops
+          ./common/config/pve-static.nix
           ./hosts/nixos-ci/configuration.nix
         ];
       };
@@ -61,6 +62,7 @@
         specialArgs = {inherit inputs;};
         modules = [
           nvf.nixosModules.default
+          ./common/config/pve-static.nix
           ./hosts/nixos-forgejo/configuration.nix
         ];
       };
@@ -79,6 +81,7 @@
         modules = [
           nvf.nixosModules.default
           sops-nix.nixosModules.sops
+          ./common/config/pve-static.nix
           ./hosts/nixos-n8n/configuration.nix
         ];
       };
@@ -88,6 +91,7 @@
         modules = [
           nvf.nixosModules.default
           sops-nix.nixosModules.sops
+          ./common/config/pve-static.nix
           ./hosts/nixos-n8n-runner/configuration.nix
         ];
       };
@@ -114,6 +118,7 @@
         };
         modules = [
           nvf.nixosModules.default
+          ./common/config/pve-static.nix
           ./hosts/llamaswap-lxc/configuration.nix
         ];
       };
@@ -122,6 +127,7 @@
         specialArgs = {inherit inputs;};
         modules = [
           nvf.nixosModules.default
+          ./common/config/pve-static.nix
           ./hosts/nixos-omniroute/configuration.nix
         ];
       };
@@ -131,6 +137,7 @@
         modules = [
           nvf.nixosModules.default
           sops-nix.nixosModules.sops
+          ./common/config/pve-static.nix
           ./hosts/nixos-postgresql/configuration.nix
         ];
       };
@@ -151,6 +158,7 @@
           # `piCodingAgent` always declares a `sops.secrets` entry, and a definition against an
           # unimported module fails evaluation even behind `mkIf false`.
           sops-nix.nixosModules.sops
+          ./common/config/pve-static.nix
           ./hosts/nixos-pi-agent/configuration.nix
         ];
       };

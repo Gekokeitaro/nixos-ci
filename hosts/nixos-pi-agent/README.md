@@ -33,7 +33,7 @@ When `enable = true`, the module:
 ## Configuration
 
 **`config/models.json`** — one provider named `llama-swap` pointing at OmniRoute
-(`http://192.168.18.28:20128/v1` in [INFRA.md](../../INFRA.md), API `openai-completions`):
+([endpoint](../../INFRA.md) with `/v1`, API `openai-completions`):
 
 | Model id | Context |
 |---|---|
@@ -66,13 +66,12 @@ nixos-rebuild build-image --image-variant lxc --flake .#nixos-pi-agent
 
 `coreapi` listens on 8097, open to `192.168.18.22` (n8n) only — the run API that
 starts a battery through `pi-run` (`modules/coreapi/`). The agent connects
-outbound to OmniRoute at `http://192.168.18.28:20128/v1` in
-[INFRA.md](../../INFRA.md).
+outbound to [OmniRoute](../../INFRA.md) on `/v1`.
 
 ## First boot
 
 1. Import the tarball as LXC template in Proxmox and create the container.
-2. Ensure the host can reach `192.168.18.28:20128` (OmniRoute) in [INFRA.md](../../INFRA.md).
+2. Ensure the host can reach [OmniRoute](../../INFRA.md) and its fence matches the catalogue.
 3. Put the age key at `/var/lib/sops/age/keys.txt` (0400, root) **before** the
    first switch: sops decrypts in activation, and without the key the switch stops
    there. It is the only key `secrets/pi-agent.yaml` needs on this host.

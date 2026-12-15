@@ -91,7 +91,7 @@ in {
   };
 
   # `:8080` answers four sources instead of the LAN: the host itself, `coreapi` (`.24`) whose
-  # occupancy gate reads `/running` and `/slots`, OmniRoute (`.28`) which forwards every model
+  # occupancy gate reads `/running` and `/slots`, OmniRoute (`.32`) which forwards every model
   # call, and the dev host (`.100`) whose browser is the only UI for loading a model and reading
   # its errors. Loopback is accepted earlier in `nixos-fw`. Both llama-swap hosts share this file:
   # the Vulkan host never serves, so the binds cost it nothing, and its own UI keeps working.
@@ -99,7 +99,7 @@ in {
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -p tcp -s 192.168.18.11 --dport 8080 -j nixos-fw-accept
     iptables -A nixos-fw -p tcp -s 192.168.18.24 --dport 8080 -j nixos-fw-accept
-    iptables -A nixos-fw -p tcp -s 192.168.18.28 --dport 8080 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s 192.168.18.32 --dport 8080 -j nixos-fw-accept
     iptables -A nixos-fw -p tcp -s 192.168.18.100 --dport 8080 -j nixos-fw-accept
   '';
 

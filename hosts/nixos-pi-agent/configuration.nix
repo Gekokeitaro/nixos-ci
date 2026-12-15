@@ -119,7 +119,7 @@ in {
     # The catalog's key is spliced in by the seed, so a run does not depend on another home either.
     modelsPath = ./config/models.json;
     settingsPath = ./config/settings.run.json;
-    gateway = "192.168.18.28";
+    gateway = "192.168.18.32";
     extensions = [
       "${piLoopPolice}/extensions/loop-police.ts"
       "${loopPoliceConfig}"

@@ -8,23 +8,25 @@
 > (`readlink -f /run/current-system`), from `git log`, and from the pins in the
 > configuration.
 
-Last verified: 2026-12-06.
+Inventory checked 2026-12-06. CTIDs and static IPv4 checked 2026-12-15
+against ZFS and the Proxmox `eth0.network` files. A dash in CTID means
+unverified; only numbered rows opt in to [ADR 0015](docs/adr/0015-pve-static-ipv4.md).
 
 ## Hosts
 
-| Host | Role | Address | Inbound ports | Depends on |
-|---|---|---|---|---|
-| `nixos-ci` | Build host + Forgejo runners | `192.168.18.10` | none | `nixos-forgejo` (`192.168.18.31:3000`) |
-| `nixos-forgejo` | Forgejo + Actions | `192.168.18.31` | 3000 | none |
-| `nixos-llamaswap-rocm` | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080, 8098 | Proxmox GPU passthrough; 8098 is `benchapi` (reachable only from `192.168.18.22`, i.e. n8n) |
-| `nixos-llamaswap-vulkan` | llama.cpp on Vulkan, bench only | `192.168.18.12` | 8080 | Proxmox GPU passthrough (shared with the ROCm host; never serves, `docs/adr/0006`) |
-| `nixos-omniroute` | OmniRoute AI gateway | `192.168.18.28` | 20128 | none |
-| `nixos-hindsight` | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
-| `nixos-n8n` | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |
-| `nixos-n8n-runner` | n8n task runners | `192.168.18.23` | 20128 | `nixos-n8n` (`192.168.18.22:5679`) |
-| `nixos-postgresql` | PostgreSQL + pgvector | `192.168.18.91` | 5432 | none |
-| `nixos-pi-agent` | `pi` coding agent + `coreapi` run host | `192.168.18.24` | 8097 | OmniRoute (`192.168.18.28:20128`); 8097 is `coreapi` (reachable only from `192.168.18.22`, i.e. n8n) |
-| `nixos-calibre-web-auto` | Calibre-Web-Automated + rclone | `192.168.18.21` | 8083 | pCloud, `/dev/fuse` |
+| Host | CTID | Role | Address | Inbound ports | Depends on |
+|---|---|---|---|---|---|
+| `nixos-ci` | 107 | Build host + Forgejo runners | `192.168.18.10` | none | `nixos-forgejo` (`192.168.18.31:3000`) |
+| `nixos-forgejo` | 301 | Forgejo + Actions | `192.168.18.31` | 3000 | none |
+| `nixos-llamaswap-rocm` | 111 | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080, 8098 | Proxmox GPU passthrough; 8098 is `benchapi` (reachable only from `192.168.18.22`, i.e. n8n) |
+| `nixos-llamaswap-vulkan` | — | llama.cpp on Vulkan, bench only | `192.168.18.12` | 8080 | Proxmox GPU passthrough (shared with the ROCm host; never serves, `docs/adr/0006`) |
+| `nixos-omniroute` | 302 | OmniRoute AI gateway | `192.168.18.32` | 20128 | `nixos-llamaswap-rocm` (8080) |
+| `nixos-hindsight` | — | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
+| `nixos-n8n` | 202 | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |
+| `nixos-n8n-runner` | 222 | n8n task runners | `192.168.18.23` | 20128 | `nixos-n8n` (`192.168.18.22:5679`) |
+| `nixos-postgresql` | 901 | PostgreSQL + pgvector | `192.168.18.91` | 5432 | none |
+| `nixos-pi-agent` | 224 | `pi` coding agent + `coreapi` run host | `192.168.18.24` | 8097 | OmniRoute (`192.168.18.32:20128`); 8097 is `coreapi` (reachable only from `192.168.18.22`, i.e. n8n) |
+| `nixos-calibre-web-auto` | — | Calibre-Web-Automated + rclone | `192.168.18.21` | 8083 | pCloud, `/dev/fuse` |
 
 `—` means the address or port is not recorded in the repository. Read it from
 Proxmox or the host's network configuration and add it here once known.
