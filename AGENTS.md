@@ -219,9 +219,6 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 
 ## Constraints
 
-- **Scope of a session: only `hosts/llamaswap-lxc/` is touched**, plus
-  `.gitattributes` and `utils/update-llama-cpp.nix`; everything else is reported,
-  not fixed.
 - **`models.json` is not a source of truth.** `pi` fetches its ids from OmniRoute
   through a plugin, so a new llama-swap entry does not reach `pi`, and cannot be
   measured, until OmniRoute re-discovers the provider and the snapshot is
