@@ -9,6 +9,15 @@ HOST = ROOT / "hosts/nixos-radiance"
 
 class Radiance(unittest.TestCase):
     host = (HOST / "configuration.nix").read_text()
+    package = HOST / "packages/radiance/default.nix"
+
+    def test_upstream_tarball_matches_verified_flat_digest(self):
+        self.assertTrue(self.package.exists(), "missing Radiance derivation")
+        package = self.package.read_text()
+        self.assertIn('rev = "fb0b4a3cfdf4f810592f1bdb3d02dd1f10fa8949"', package)
+        self.assertIn("src = pkgs.fetchurl", package)
+        self.assertIn("https://codeberg.org/StillDeadcode/radiance/archive/${rev}.tar.gz", package)
+        self.assertIn('sha256 = "fe57db20a8cbc49747499dad31ce47db594b46d18c50e18f6ba82a3018d9fcf6"', package)
 
     def test_service_identity_can_open_passed_gpu_nodes_without_sudo(self):
         self.assertIn("users.users.radiance = {", self.host)
