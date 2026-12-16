@@ -47,6 +47,14 @@
     };
 
     nixosConfigurations = {
+      nixos-radiance = nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = {inherit inputs;};
+        modules = [
+          nvf.nixosModules.default
+          ./hosts/nixos-radiance/configuration.nix
+        ];
+      };
       nixos-ci = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         specialArgs = {inherit inputs;};

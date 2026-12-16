@@ -10,3 +10,6 @@ output
 # Python test caches: the checker's tests run on a host, not from the repo.
 __pycache__/
 *.pyc
+
+# tdd-cycle state (per machine, never committed)
+.scratch/
