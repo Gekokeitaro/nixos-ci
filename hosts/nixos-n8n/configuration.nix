@@ -25,18 +25,27 @@
       fi
       key=$(cat "$keyfile")
       base=http://127.0.0.1:5678/api/v1
-      health=000
-      for _ in $(seq 1 60); do
-        health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5678/healthz || true)
-        [ "$health" = 200 ] && break
-        sleep 2
-      done
-      if [ "$health" != 200 ]; then
-        echo "!! n8n did not answer /healthz (last $health)" >&2
-        exit 1
-      fi
       resp=$(mktemp)
       trap 'rm -f "$resp"' EXIT
+      # /healthz precedes route registration; even a 200 can be startup text.
+      ready=false
+      for _ in $(seq 1 60); do
+        code=$(curl -s --max-time 5 -o "$resp" -w '%{http_code}' \
+          -H "X-N8N-API-KEY: $key" "$base/workflows?limit=1") || code=000
+        case "$code" in
+          401|403) break ;;
+          200)
+            if jq -e '.data | type == "array"' "$resp" >/dev/null 2>&1; then
+              ready=true
+              break
+            fi ;;
+        esac
+        sleep 2
+      done
+      if [ "$ready" != true ]; then
+        echo "!! n8n workflow API not ready (GET workflows: $code)" >&2
+        exit 1
+      fi
       for f in /var/lib/n8n/workflows/*.json; do
         id=$(jq -r '.id // empty' "$f")
         if [ -z "$id" ]; then
