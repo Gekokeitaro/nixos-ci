@@ -15,6 +15,12 @@ class Radiance(unittest.TestCase):
     settings = yaml.safe_load((HOST / "radiance.yaml").read_text())
     model = settings["models"]["local"]
 
+    def test_invalid_yaml_blocks_the_same_start_command(self):
+        self.assertIn("settings = ./radiance.yaml;", self.host)
+        command = '"${radiance}/bin/radiance --config ${settings}'
+        self.assertIn("ExecStartPre = " + command + ' --check";', self.host)
+        self.assertIn("ExecStart = " + command + '";', self.host)
+
     def test_missing_model_skips_launch(self):
         path = self.model["model"]
         self.assertTrue(path.startswith("/models/"))
