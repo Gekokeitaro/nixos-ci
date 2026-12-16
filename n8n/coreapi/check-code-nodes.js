@@ -1092,6 +1092,67 @@ for (const [name, detalle] of [["Fallo plan", "Detalle plan"], ["Fallo build", "
   );
 }
 
+// Execution 1093: a supervisor failure must finish the same task as the claim.
+{
+  const mention = commentOn([], { number: 44, body: "@pi-bot explain the plan" });
+  mention.comment.id = 2903;
+  const issue = evento("issue_comment", mention);
+  const pr = evento("issue_comment", { ...mention, issue: { ...mention.issue, number: 52, pull_request: {}, body: "Closes #44" } });
+  const params = (name) => fw.nodes.find((n) => n.name === name).parameters;
+  const evaluate = (expr, nodes) => new Function("$", "$execution", `return (${expr})`)(
+    (name) => ({ isExecuted: name in nodes, first: () => ({ json: nodes[name] }) }), { id: "1093" });
+  const row = (name, event) => Object.fromEntries(Object.entries(params(name).columns.value).map(
+    ([key, value]) => [key, value.startsWith("={{") ? evaluate(value.slice(3, -2), { Evento: event }) : value]));
+  for (const event of [issue, pr]) {
+    for (const [name, state] of [["Guardar build fallo", "failed"], ["Guardar sup", "done"]]) {
+      const r = row(name, event);
+      ok(`supervisor on #${event.number} records ${state} on task 44`,
+        r.phase === "supervise" && r.state === state && r.issue === 44 && r.task === "44" && r.last_comment_id === 2903, JSON.stringify(r));
+    }
+  }
+  const build = row("Guardar build fallo", approvedIssue);
+  ok("a failed build stays a build", build.issue === 7 && build.phase === "build" && build.state === "failed" && build.last_comment_id === null);
+
+  // Run the exported command offline, including JSON encoding and the choice of thread.
+  const rid = "20261215T201901Z-c69610";
+  function report(event, failure, runs) {
+    const detail = run(node("Detalle build", fw), { input: [{ json: failure }], nodes: { Evento: event } })[0].json;
+    const nodes = { Evento: event, "Detalle build": detail, ...runs };
+    const cmd = params("Fallo build").command.slice(1)
+      .replace(/\{\{(.*?)\}\}/g, (_, expr) => evaluate(expr, nodes))
+      .replaceAll("/run/wrappers/bin/sudo", "fake_sudo");
+    const input = `
+fake_sudo() { case "$*" in *token) echo private-token;; *) echo stale-question;; esac; }
+curl() {
+  cat >/dev/null
+  echo "\${!#}" >&2
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = -d ]; then echo "$2" >&2; break; fi
+    shift
+  done
+}
+${cmd}`;
+    const result = require("node:child_process").spawnSync("bash", ["-s"], { input, encoding: "utf8" });
+    const [url, body, ...other] = result.stderr.trim().split("\n");
+    return { url, text: JSON.parse(body).body, other, status: result.status };
+  }
+  for (const [event, failure, runs, expected] of [
+    [issue, { state: "failed", exit: 1, error: "private-error" }, { "Guardar run sup": { run_id: rid } }, /exit 1/i],
+    [pr, { stderr: "private-error", code: 1 }, {}, /sync/i],
+  ]) {
+    const reply = report(event, failure, runs);
+    ok(`supervisor failure replies once on #${event.number} without relabeling`,
+      reply.status === 0 && reply.url.endsWith(`/repos/pablo/x/issues/${event.number}/comments`) && !reply.other.length, JSON.stringify(reply));
+    ok(`supervisor failure on #${event.number} reports safe diagnostics`,
+      /supervisor/i.test(reply.text) && /failed/i.test(reply.text) && expected.test(reply.text) &&
+      reply.text.includes("executions/1093") && (!failure.exit || reply.text.includes(rid)) &&
+      !/private-|stale-question|pi:approved/.test(reply.text), reply.text);
+  }
+  const blocked = report(approvedIssue, { code: 1 }, {});
+  ok("blocked builds still ask for reapproval and look up labels",
+    blocked.text.includes("stale-question") && blocked.text.includes("pi:approved") && blocked.other.some((url) => url.endsWith("/labels")));
+}
+
 // 29. The door's issue call must match the verb's contract: no -n (it opens issues, not comments),
 // the manifest and the single-issue fallback, and the spec to append the links to.
 {
