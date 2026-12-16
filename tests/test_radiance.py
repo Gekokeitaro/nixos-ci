@@ -15,6 +15,9 @@ class Radiance(unittest.TestCase):
     settings = yaml.safe_load((HOST / "radiance.yaml").read_text())
     model = settings["models"]["local"]
 
+    def test_keys_and_values_use_unquantized_bf16(self):
+        self.assertEqual(self.model.get("kv-cache-dtype"), "bf16")
+
     def test_bundled_drafter_stays_off(self):
         self.assertEqual(self.model.get("num-speculative-tokens"), 0)
         self.assertFalse(self.model.get("spec-ngram"))
