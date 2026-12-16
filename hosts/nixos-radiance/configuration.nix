@@ -29,6 +29,8 @@ in {
       User = "radiance";
       ReadOnlyPaths = ["/models"];
       Restart = "no";
+      MemoryMax = "16G";
+      MemorySwapMax = 0;
       ExecCondition = "${pkgs.coreutils}/bin/test -f /models/local.rad";
       ExecStartPre = "${radiance}/bin/radiance --config ${settings} --check";
       ExecStart = "${radiance}/bin/radiance --config ${settings}";

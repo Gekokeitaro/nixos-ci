@@ -2,6 +2,10 @@ server:
   host: "127.0.0.1"
   port: 8000
 cards: [0]
+memory:
+  # Stay below the 680M's 4 GiB carve-out even when HIP reports only that region.
+  gpu-memory-mib: 3584
+  host-mib: 2048
 models:
   local:
     model: /models/local.rad
@@ -11,3 +15,8 @@ models:
     max-num-batched-tokens: 512
     num-speculative-tokens: 0
     kv-cache-dtype: bf16
+    placement: all_vram
+    flex: false
+    host-pool-mib: 0
+    checkpoint-slots: 0
+    prefix-cache-mib: 0

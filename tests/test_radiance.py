@@ -15,6 +15,18 @@ class Radiance(unittest.TestCase):
     settings = yaml.safe_load((HOST / "radiance.yaml").read_text())
     model = settings["models"]["local"]
 
+    def test_shared_budget_includes_gpu_and_host_and_caps_cgroup(self):
+        memory = self.settings.get("memory", {})
+        self.assertIn("gpu-memory-mib", memory)
+        gpu, host = memory["gpu-memory-mib"], memory["host-mib"]
+        self.assertGreater(min(gpu, host), 0)
+        self.assertLessEqual(gpu + host, 16 * 1024)
+        for key in ("host-pool-mib", "checkpoint-slots", "prefix-cache-mib"):
+            self.assertEqual(self.model.get(key), 0, key)
+        self.assertIs(self.model["flex"], False)
+        self.assertIn('MemoryMax = "16G";', self.host)
+        self.assertIn("MemorySwapMax = 0;", self.host)
+
     def test_keys_and_values_use_unquantized_bf16(self):
         self.assertEqual(self.model.get("kv-cache-dtype"), "bf16")
 
