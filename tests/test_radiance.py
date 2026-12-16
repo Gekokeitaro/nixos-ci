@@ -15,6 +15,11 @@ class Radiance(unittest.TestCase):
     settings = yaml.safe_load((HOST / "radiance.yaml").read_text())
     model = settings["models"]["local"]
 
+    def test_listener_is_local_only(self):
+        self.assertEqual(self.settings.get("server", {}).get("host"), "127.0.0.1")
+        self.assertNotIn("allowedTCPPorts", self.host)
+        self.assertNotIn("openFirewall", self.host)
+
     def test_invalid_yaml_blocks_the_same_start_command(self):
         self.assertIn("settings = ./radiance.yaml;", self.host)
         command = '"${radiance}/bin/radiance --config ${settings}'
