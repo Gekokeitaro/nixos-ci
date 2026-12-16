@@ -8,6 +8,41 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NetworkTest(unittest.TestCase):
+    def test_only_n8n_database_moves_off_lan(self):
+        config = (ROOT / "hosts/nixos-n8n/configuration.nix").read_text(encoding="utf-8")
+        hosts = [line.strip() for line in config.splitlines() if line.strip().startswith("DB_POSTGRESDB_HOST")]
+        self.assertEqual(hosts, ['DB_POSTGRESDB_HOST = "10.10.0.91";'])
+        self.assertIn('WEBHOOK_URL = "http://192.168.18.22:5678/";', config)
+        for host, address in [("n8n", "192.168.18.22"), ("postgresql", "192.168.18.91")]:
+            workflow = (ROOT / f".forgejo/workflows/deploy-{host}.yml").read_text(encoding="utf-8")
+            self.assertIn(f"HOST: {address}", workflow)
+            self.assertIn("  workflow_dispatch:", workflow)
+            self.assertNotIn("  push:", workflow)
+
+    def test_postgres_firewall_separates_private_and_lan_paths(self):
+        config = (ROOT / "hosts/nixos-postgresql/configuration.nix").read_text(encoding="utf-8")
+        self.assertNotRegex(config, r"allowedTCPPorts\s*=\s*\[[^]]*5432")
+        rules = [line.strip() for line in config.splitlines() if "--dport 5432" in line]
+        self.assertCountEqual(rules, [
+            f"iptables -A nixos-fw -i {dev} -s {src} -d {dst} -p tcp --dport 5432 -j nixos-fw-accept"
+            for dev, src, dst in [
+                ("eth1", "10.10.0.22", "10.10.0.91"),
+                ("eth0", "192.168.18.22", "192.168.18.91"),
+                ("eth0", "192.168.18.19", "192.168.18.91"),
+                ("eth0", "192.168.18.10", "192.168.18.91"),
+            ]
+        ])
+
+    def test_postgres_only_accepts_named_clients(self):
+        config = (ROOT / "hosts/nixos-postgresql/configuration.nix").read_text(encoding="utf-8")
+        rules = [line.split() for line in config.splitlines() if line.strip().startswith("host")]
+        self.assertCountEqual(rules, [
+            ["host", "n8n", "n8n", "10.10.0.22/32", "scram-sha-256"],
+            ["host", "n8n", "n8n", "192.168.18.22/32", "scram-sha-256"],
+            ["host", "hindsight", "hindsight", "192.168.18.19/32", "scram-sha-256"],
+            ["host", "all", "backup", "192.168.18.10/32", "scram-sha-256"],
+        ])
+
     def test_runner_can_log_in_to_deployment_accounts(self):
         for host in ("nixos-hindsight", "nixos-forgejo", "nixos-ci"):
             with self.subTest(host=host):

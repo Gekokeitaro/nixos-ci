@@ -11,13 +11,12 @@ Includes pgvector extension for vector similarity search (used by Hindsight).
 
 | Service | Port | Notes |
 |---|---|---|
-| PostgreSQL | 5432 | `services.postgresql.enableTCPIP = true`, `networking.firewall.allowedTCPPorts = [5432]` |
+| PostgreSQL | 5432 | Match interface, source and destination in `networking.firewall.extraCommands`. |
 
 ## Dependencies
 
 - PostgreSQL listens at the address/port listed in [INFRA.md](../../INFRA.md).
-- Client hosts connect over the LAN: `n8n` from `192.168.18.22/24`,
-  `hindsight` from `192.168.18.19/24` (both `scram-sha-256` auth).
+- For client paths and rollback see [the pilot](README.md#private-database-pilot).
 - Databases: `n8n` (owner `n8n`), `hindsight` (owner `hindsight`).
 - `pgvector` extension enabled on `hindsight` DB via `one-shot-config` service.
 
@@ -30,12 +29,11 @@ sops-nix with `age.keyFile = "/home/nixos-postgresql/.config/sops/age/keys.txt"`
 
 ## Special config
 
-- `authentication` list (via `pkgs.lib.mkOverride 10`): local `trust`,
-  remote per-host `scram-sha-256`. Host IPs are hardcoded.
+- `authentication` list (via `pkgs.lib.mkOverride 10`): local `peer`,
+  remote per-host `/32` with `scram-sha-256`.
 - `one-shot-config` systemd service (Type=oneshot): reads passwords from sops
   secrets, runs `ALTER ROLE … WITH PASSWORD` statements, and installs the
   `vector` extension on the `hindsight` database.
-- `local all all trust` — passwordless local access (pg_hba.conf override).
 
 ## Constraints
 
@@ -53,10 +51,10 @@ sops-nix with `age.keyFile = "/home/nixos-postgresql/.config/sops/age/keys.txt"`
 
 1. Add the DB name to `services.postgresql.ensureDatabases`.
 2. Add an entry to `ensureUsers` with `ensureDBOwnership = true`.
-3. Add an `authentication` rule for the client host/subnet.
+3. Add an `authentication` rule for the client host.
 4. If passwords are managed by sops, add a new secret and an `ALTER ROLE`
    statement to `one-shot-config`.
-5. Add `networking.firewall.allowedTCPPorts` if the new port differs.
+5. Match the client path in the firewall; never open the database port globally.
 
 ## Skills
 

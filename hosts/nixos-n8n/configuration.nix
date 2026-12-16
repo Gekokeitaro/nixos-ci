@@ -121,7 +121,7 @@ in {
       WEBHOOK_URL = "http://192.168.18.22:5678/";
 
       DB_TYPE = "postgresdb";
-      DB_POSTGRESDB_HOST = "192.168.18.91";
+      DB_POSTGRESDB_HOST = "10.10.0.91";
       DB_POSTGRESDB_PORT = "5432";
       DB_POSTGRESDB_USER = "n8n";
       DB_POSTGRESDB_PASSWORD_FILE = config.sops.secrets.n8n_db_password.path;

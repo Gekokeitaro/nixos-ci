@@ -73,10 +73,12 @@ in {
       # nothing else on this host can connect as `postgres`. Everything local runs as the postgres
       # user (`one-shot-config`, the maintenance recipes). The network rules are scoped by address.
       local all      all    peer
-      host  n8n      n8n    192.168.18.22/24 scram-sha-256
-      host  hindsight hindsight 192.168.18.19/24 scram-sha-256
+      host  n8n      n8n    10.10.0.22/32 scram-sha-256
+      # Keep the LAN path for rollback during #76.
+      host  n8n      n8n    192.168.18.22/32 scram-sha-256
+      host  hindsight hindsight 192.168.18.19/32 scram-sha-256
       # The backup puller on nixos-ci: dumps only, never a write.
-      host  all   backup    192.168.18.10/24 scram-sha-256
+      host  all   backup    192.168.18.10/32 scram-sha-256
 
     '';
 
@@ -114,7 +116,12 @@ in {
         -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
     '';
   };
-  networking.firewall.allowedTCPPorts = [5432];
+  networking.firewall.extraCommands = ''
+    iptables -A nixos-fw -i eth1 -s 10.10.0.22 -d 10.10.0.91 -p tcp --dport 5432 -j nixos-fw-accept
+    iptables -A nixos-fw -i eth0 -s 192.168.18.22 -d 192.168.18.91 -p tcp --dport 5432 -j nixos-fw-accept
+    iptables -A nixos-fw -i eth0 -s 192.168.18.19 -d 192.168.18.91 -p tcp --dport 5432 -j nixos-fw-accept
+    iptables -A nixos-fw -i eth0 -s 192.168.18.10 -d 192.168.18.91 -p tcp --dport 5432 -j nixos-fw-accept
+  '';
 
   nix.settings.trusted-users = ["nixos-postgresql"];
 

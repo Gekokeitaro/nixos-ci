@@ -15,14 +15,15 @@ nixos-rebuild build-image --image-variant lxc --flake .#nixos-postgresql
 |---|---|---|
 | PostgreSQL | address in [INFRA.md](../../INFRA.md) | 5432 |
 
-Allowed in `networking.firewall.allowedTCPPorts` and via `enableTCPIP = true`.
+`enableTCPIP` enables the listener. Firewall rules restrict each path;
+HBA restricts each SCRAM login to a single source per rule.
 
 ## Databases
 
 | Database | Owner | Used by |
 |---|---|---|
-| `n8n` | `n8n` | `nixos-n8n` (`192.168.18.22/24`, scram-sha-256) |
-| `hindsight` | `hindsight` | `nixos-hindsight` (`192.168.18.19/24`, scram-sha-256) |
+| `n8n` | `n8n` | `nixos-n8n` (private, LAN rollback) |
+| `hindsight` | `hindsight` | `nixos-hindsight` (LAN) |
 
 The `hindsight` DB also has the `pgvector` extension installed.
 
@@ -43,8 +44,88 @@ A `one-shot-config` systemd service reads these secrets and runs
    from sops secrets and installs `pgvector` on the `hindsight` DB.
 3. Confirm: `sudo -u postgres psql -d n8n -c "\dt"` should connect without
    error.
-4. Start `nixos-n8n` and `nixos-hindsight` — they will connect to this host
-   over the LAN.
+4. Verify the client paths below before starting n8n and Hindsight.
+
+## Private database pilot
+
+1. Drain executions and pause dispatches. On each guest record `readlink -f
+   /run/current-system` and `readlink /nix/var/nix/profiles/system`; require
+   the active system to match the resolved profile. Before either dispatch,
+   pin the running closure on **both** guests. Stop on failure. If already
+   pinned, verify the direct target against the recorded path; never replace it.
+
+   ```bash
+   before=$(readlink -e /run/current-system) &&
+     test "$before" = "$(readlink -e /nix/var/nix/profiles/system)" &&
+     sudo ln -sT "$before" /nix/var/nix/gcroots/pilot76-before
+   ```
+
+   Check `sudo podman network inspect
+   $(sudo podman network ls -q)` on n8n for overlap with the [pilot subnet](../../INFRA.md#private-database-pilot-76).
+   Follow the [workspace runbook](../../../docs/runbooks/76-private-network.md)
+   for interface setup. Require `ip -4 route get 10.10.0.91` on n8n and
+   `ip -4 route get 10.10.0.22` on PostgreSQL to select `eth1` with the
+   corresponding private source. Require `ip -4 route show default` on both
+   to show only `eth0`. Stop on any mismatch.
+2. In Forgejo Actions dispatch **deploy-postgresql.yml** on reviewed `main`.
+   Both workflows are dispatch-only and switch via LAN. Wait for green.
+   On PostgreSQL run `sudo iptables -S nixos-fw` and
+   `sudo -u postgres psql -c 'SELECT * FROM pg_hba_file_rules WHERE error IS NOT NULL'`
+   (zero rows). Require four scoped TCP grants and no global grant for 5432.
+   From pi-agent, `timeout 5 bash -c 'echo >/dev/tcp/192.168.18.91/5432'`
+   must fail. Record `sudo -u postgres psql -Atc 'SELECT clock_timestamp()'`
+   after the switch. Open new LAN connections from both applications (recycle
+   idle pools if necessary). Require a `backend_start` later than that timestamp
+   for each client in the query below. On CI run `sudo systemctl start backup-db.service` and check
+   `sudo journalctl -u backup-db.service -n 15` for both successful dumps.
+3. From CT 202 authenticate through the running container before moving the client:
+
+   ```bash
+   sudo podman exec -i n8n node - <<'JS'
+   const { Client } = require(require.resolve('pg', { paths: ['/usr/local/lib/node_modules/n8n'] }));
+   const db = new Client({
+     host: '10.10.0.91', port: 5432, database: 'n8n', user: 'n8n',
+     password: require('node:fs').readFileSync(process.env.DB_POSTGRESDB_PASSWORD_FILE, 'utf8').trim(),
+     connectionTimeoutMillis: 5000, query_timeout: 5000
+   });
+   db.connect()
+     .then(() => db.query('SELECT current_user, current_database(), inet_client_addr(), inet_server_addr()'))
+     .then(result => console.log(result.rows))
+     .finally(() => db.end())
+     .catch(error => { console.error(error.message); process.exitCode = 1; });
+   JS
+   ```
+
+   Require exit 0 and `n8n`, `n8n`, `10.10.0.22`, `10.10.0.91` in order.
+   Record a new PostgreSQL timestamp before dispatching **deploy-n8n.yml** at the same `main` SHA.
+   Require green, `curl -fsS http://127.0.0.1:5678/healthz/readiness` on
+   n8n and a successful workflow. On PostgreSQL repeat:
+
+   ```bash
+   sudo -u postgres psql -c "SELECT usename, client_addr, backend_start FROM pg_stat_activity WHERE usename IN ('n8n','hindsight')"
+   ```
+
+   Require n8n sessions only from its private address, started after the second
+   timestamp, and Hindsight sessions only from its LAN address.
+4. **Rollback:** stop dispatches. Restore CT 202 first if changed. Verify the
+   pin matches that guest's recorded store path. Restore the profile directly
+   even if the old generation has been deleted:
+
+   ```bash
+   before=$(readlink -e /nix/var/nix/gcroots/pilot76-before) &&
+     test -x "$before/bin/switch-to-configuration" &&
+     sudo nix-env -p /nix/var/nix/profiles/system --set "$before" &&
+     sudo "$before/bin/switch-to-configuration" switch &&
+     test "$(readlink -e /run/current-system)" = "$before" &&
+     test "$(readlink -e /nix/var/nix/profiles/system)" = "$before"
+   ```
+
+   Check readiness and a fresh n8n LAN session. Keep the dual-path server
+   unless it failed; if necessary restore CT 901 from its own pin and recheck
+   both clients and backups. Skip guests whose profile and running system both match.
+   Remove private interfaces only after LAN recovery. Reconcile `main` before
+   resuming dispatches. After verified recovery or release of the rollback
+   window, run `sudo unlink /nix/var/nix/gcroots/pilot76-before` on both guests.
 
 ## SSH
 

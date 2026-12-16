@@ -38,6 +38,17 @@ Forgejo name, so a change that only exists on GitHub does not reach the runner u
 the mirror syncs (measured 2026-11-29: a guard fix pushed at 20:52 was still absent at
 21:31 and ran as the old file).
 
+## Private database pilot (#76)
+
+Target, pending activation: Proxmox adds `eth1` on `10.10.0.0/24` without a
+gateway. CT 202 (`10.10.0.22`) connects to CT 901 (`10.10.0.91:5432`) for
+`n8n` only. Keep the table's `eth0` addresses for SSH, default routes, webhooks,
+broker and rollback. PostgreSQL accepts LAN connections only from n8n, Hindsight
+and CI backups, each from its listed static address. No Podman subnet grant.
+
+Follow the [workspace runbook](../docs/runbooks/76-private-network.md) and
+[guest switch order](hosts/nixos-postgresql/README.md#private-database-pilot).
+
 ## Service dependencies
 
 - `nixos-ci` → `nixos-forgejo`: runner registration and Actions.

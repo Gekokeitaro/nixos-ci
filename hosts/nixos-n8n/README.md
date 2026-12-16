@@ -22,8 +22,8 @@ The runner URI uses `5679`.
 
 ## Dependencies
 
-- PostgreSQL at the address/port listed in [INFRA.md](../../INFRA.md)
-  (`nixos-postgresql` host, DB `n8n`).
+- PostgreSQL on the [private path](../../INFRA.md#private-database-pilot-76)
+  (DB `n8n`). Before dispatch, complete the [server checks](../nixos-postgresql/README.md#private-database-pilot).
 - Task runners on `nixos-n8n-runner` connect back to the broker at the URI
   listed in [INFRA.md](../../INFRA.md).
 
