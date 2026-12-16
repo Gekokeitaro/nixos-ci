@@ -48,7 +48,7 @@ class NetworkTest(unittest.TestCase):
             if line.strip() == "./common/config/pve-static.nix":
                 opted_in.add(host)
         self.assertEqual(opted_in, {
-            "nixos-ci", "nixos-forgejo", "nixos-llamaswap-rocm", "nixos-omniroute",
+            "nixos-ci", "nixos-forgejo", "nixos-hindsight", "nixos-llamaswap-rocm", "nixos-omniroute",
             "nixos-n8n", "nixos-n8n-runner", "nixos-pi-agent", "nixos-postgresql",
         })
         base = (ROOT / "common/config/default.nix").read_text(encoding="utf-8")

@@ -147,6 +147,7 @@
         modules = [
           nvf.nixosModules.default
           sops-nix.nixosModules.sops
+          ./common/config/pve-static.nix
           ./hosts/nixos-hindsight/configuration.nix
         ];
       };

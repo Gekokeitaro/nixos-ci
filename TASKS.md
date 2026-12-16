@@ -18,7 +18,7 @@ moves to the file that owns it.
    Switch ROCm first; verify the gateway reaches 8080 from its static source.
    Switch pi-agent from CI (both catalogues and fence together); check `pi-seed`,
    `pi-catalog`, `pi-fence`, `sudo -u pi-runner pi-fence-check` and `coreapi`.
-   Apply Hindsight's URL change. Verify authenticated inference from both clients
+   Apply Hindsight's static networking and gateway URL. Verify authenticated inference from both clients
    and check external consumers before dispatching `deploy-omniroute.yml`.
 3. Check gateway inference again. Move the remaining guests one at a time: PostgreSQL
    (check both databases and reconnect consumers), n8n, runner, Forgejo, then CI

@@ -9,7 +9,7 @@
 > configuration.
 
 Inventory checked 2026-12-06. CTIDs and static IPv4 checked 2026-12-15
-against ZFS and the Proxmox `eth0.network` files. A dash in CTID means
+against ZFS and the Proxmox `eth0.network` files (Hindsight: 2026-12-16). A dash in CTID means
 unverified; only numbered rows opt in to [ADR 0015](docs/adr/0015-pve-static-ipv4.md).
 
 ## Hosts
@@ -21,7 +21,7 @@ unverified; only numbered rows opt in to [ADR 0015](docs/adr/0015-pve-static-ipv
 | `nixos-llamaswap-rocm` | 111 | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080, 8098 | Proxmox GPU passthrough; 8098 is `benchapi` (reachable only from `192.168.18.22`, i.e. n8n) |
 | `nixos-llamaswap-vulkan` | — | llama.cpp on Vulkan, bench only | `192.168.18.12` | 8080 | Proxmox GPU passthrough (shared with the ROCm host; never serves, `docs/adr/0006`) |
 | `nixos-omniroute` | 302 | OmniRoute AI gateway | `192.168.18.32` | 20128 | `nixos-llamaswap-rocm` (8080) |
-| `nixos-hindsight` | — | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
+| `nixos-hindsight` | 109 | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
 | `nixos-n8n` | 202 | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |
 | `nixos-n8n-runner` | 222 | n8n task runners | `192.168.18.23` | 20128 | `nixos-n8n` (`192.168.18.22:5679`) |
 | `nixos-postgresql` | 901 | PostgreSQL + pgvector | `192.168.18.91` | 5432 | none |
