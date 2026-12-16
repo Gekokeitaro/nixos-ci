@@ -8,6 +8,15 @@ HOST = ROOT / "hosts/nixos-radiance"
 
 
 class Radiance(unittest.TestCase):
+    host = (HOST / "configuration.nix").read_text()
+
+    def test_service_identity_can_open_passed_gpu_nodes_without_sudo(self):
+        self.assertIn("users.users.radiance = {", self.host)
+        account = self.host.split("users.users.radiance = {")[1].split("};")[0]
+        self.assertIn("isSystemUser = true", account)
+        self.assertIn('extraGroups = ["render" "video"]', account)
+        self.assertNotIn("wheel", account)
+
     def test_dedicated_container_with_key_only_maintenance(self):
         flake = (ROOT / "flake.nix").read_text()
         self.assertRegex(flake, r"nixos-radiance = nixpkgs.lib.nixosSystem \{[^;]*;[^]]*"

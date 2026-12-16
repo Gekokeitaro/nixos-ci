@@ -9,6 +9,15 @@ in {
     extraGroups = ["wheel"];
     openssh.authorizedKeys.keys = [sshKeys.pablo sshKeys.nixosCiMay2026];
   };
-  environment.systemPackages = basePackages {inherit pkgs;};
+  users.groups.radiance = {};
+  users.users.radiance = {
+    isSystemUser = true;
+    group = "radiance";
+    extraGroups = ["render" "video"];
+  };
+  environment.systemPackages = basePackages {
+    inherit pkgs;
+    extra = [pkgs.rocmPackages.rocminfo];
+  };
   system.stateVersion = "26.05";
 }
