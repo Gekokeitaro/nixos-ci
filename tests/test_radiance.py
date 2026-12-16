@@ -15,6 +15,14 @@ class Radiance(unittest.TestCase):
     settings = yaml.safe_load((HOST / "radiance.yaml").read_text())
     model = settings["models"]["local"]
 
+    def test_one_gpu_one_32k_sequence_with_bounded_prefill(self):
+        self.assertEqual(self.settings.get("cards"), [0])
+        self.assertEqual(list(self.settings["models"]), ["local"])
+        self.assertEqual(self.model["tp"], 1)
+        self.assertEqual(self.model["max-num-seqs"], 1)
+        self.assertEqual(self.model["max-model-len"], 32768)
+        self.assertTrue(0 < self.model["max-num-batched-tokens"] <= 512)
+
     def test_listener_is_local_only(self):
         self.assertEqual(self.settings.get("server", {}).get("host"), "127.0.0.1")
         self.assertNotIn("allowedTCPPorts", self.host)
