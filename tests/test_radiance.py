@@ -11,6 +11,15 @@ class Radiance(unittest.TestCase):
     host = (HOST / "configuration.nix").read_text()
     package = HOST / "packages/radiance/default.nix"
 
+    def test_native_release_requires_installed_rdna2_plugin(self):
+        self.assertIn("import ./packages/radiance", self.host)
+        package = self.package.read_text()
+        for flag in ('cmakeBuildType = "Release"', "-DRAD_WITH_HIP=ON",
+                     "-DRAD_GPU_TARGETS=gfx1035", "-DCMAKE_HIP_ARCHITECTURES=gfx1035",
+                     "test -s $out/share/radiance/kernels/libr2d.so"):
+            self.assertIn(flag, package)
+        self.assertNotIn("HSA_OVERRIDE_GFX_VERSION", self.host + package)
+
     def test_upstream_tarball_matches_verified_flat_digest(self):
         self.assertTrue(self.package.exists(), "missing Radiance derivation")
         package = self.package.read_text()

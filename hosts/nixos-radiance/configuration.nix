@@ -1,6 +1,7 @@
 {pkgs, ...}: let
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
+  radiance = import ./packages/radiance {inherit pkgs;};
 in {
   imports = [../../common];
   networking.hostName = "nixos-radiance";
@@ -17,7 +18,7 @@ in {
   };
   environment.systemPackages = basePackages {
     inherit pkgs;
-    extra = [pkgs.rocmPackages.rocminfo];
+    extra = [radiance pkgs.rocmPackages.rocminfo];
   };
   system.stateVersion = "26.05";
 }
