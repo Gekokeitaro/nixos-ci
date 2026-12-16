@@ -15,6 +15,10 @@ class Radiance(unittest.TestCase):
     settings = yaml.safe_load((HOST / "radiance.yaml").read_text())
     model = settings["models"]["local"]
 
+    def test_bundled_drafter_stays_off(self):
+        self.assertEqual(self.model.get("num-speculative-tokens"), 0)
+        self.assertFalse(self.model.get("spec-ngram"))
+
     def test_one_gpu_one_32k_sequence_with_bounded_prefill(self):
         self.assertEqual(self.settings.get("cards"), [0])
         self.assertEqual(list(self.settings["models"]), ["local"])

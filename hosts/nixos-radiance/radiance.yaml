@@ -9,3 +9,4 @@ models:
     max-num-seqs: 1
     max-model-len: 32768
     max-num-batched-tokens: 512
+    num-speculative-tokens: 0
