@@ -28,6 +28,7 @@ in {
     openssh.authorizedKeys.keys = [
       sshKeys.poposOct2024
       sshKeys.nixosCiMay2026
+      sshKeys.deployRunner
     ];
   };
 

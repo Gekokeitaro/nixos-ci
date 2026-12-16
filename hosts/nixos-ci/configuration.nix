@@ -150,6 +150,7 @@ in {
       sshKeys.poposOct2024
       sshKeys.ibuki
       sshKeys.pablo
+      sshKeys.deployRunner
     ];
 
     packages = basePackages {

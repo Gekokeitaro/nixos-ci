@@ -1,0 +1,19 @@
+name: deploy-ci (stage only)
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-control-plane
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: host
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage CI for manual reboot and verify boot profile
+        run: bash scripts/deploy-host.sh nixos-ci 192.168.18.10

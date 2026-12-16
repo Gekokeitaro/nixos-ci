@@ -15,10 +15,8 @@ unified LLM routing layer by other services (e.g., `nixos-hindsight`).
 
 ## Deployment
 
-- Automated from Forgejo: a push to `main` of `nixos-ci` touching
-  `hosts/nixos-omniroute/`, `common/` or the flake runs `.forgejo/workflows/deploy-omniroute.yml`
-  (`nixos-rebuild switch` over SSH with the sops deploy key), and `workflow_dispatch` forces
-  one. A switch restarts the container, so **never push while a measurement runs**.
+- Dispatch `.forgejo/workflows/deploy-omniroute.yml` only after both clients
+  migrate (ADR 0016). A switch restarts the container; never dispatch during a run.
 - **The first apply is manual.** The deploy key is authorized in this host's
   `configuration.nix`, and a key cannot deploy itself: until that file has been applied on
   the host once, every workflow run fails with `Permission denied (publickey)`.

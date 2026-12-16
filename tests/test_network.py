@@ -8,6 +8,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NetworkTest(unittest.TestCase):
+    def test_runner_can_log_in_to_deployment_accounts(self):
+        for host in ("nixos-hindsight", "nixos-forgejo", "nixos-ci"):
+            with self.subTest(host=host):
+                config = (ROOT / "hosts" / host / "configuration.nix").read_text(encoding="utf-8")
+                account = config.split(f"users.users.{host} = {{")[1]
+                keys = account.split("openssh.authorizedKeys.keys = [")[1].split("];")[0]
+                self.assertIn("sshKeys.deployRunner", keys)
+
+    def test_gateway_waits_for_client_migration(self):
+        workflow = (ROOT / ".forgejo/workflows/deploy-omniroute.yml").read_text()
+        self.assertIn("  workflow_dispatch:", workflow)
+        self.assertNotIn("  push:", workflow)
+
     def test_gateway_clients_and_access_rules(self):
         gateway = "192.168.18.32"
         url = f"http://{gateway}:20128/v1"

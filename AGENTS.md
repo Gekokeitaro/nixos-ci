@@ -130,8 +130,7 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
     `{"ref":"main","inputs":{"target":"rocm"}}`; the endpoint has no numeric id,
     so renaming the file breaks that caller (ADR 0005).
 - `.forgejo/workflows/deploy-omniroute.yml` deploys the gateway:
-  - push to `main` touching `hosts/nixos-omniroute/`, `common/` or the flake →
-    `nixos-rebuild switch` against `nixos-omniroute`; `workflow_dispatch` forces one.
+  - Dispatch only, after both clients migrate (ADR 0016).
   - It authenticates with the same sops deploy key, so that key had to be added to
     `hosts/nixos-omniroute/configuration.nix`. **A key cannot deploy itself**: until
     that host has been applied by hand once, the workflow fails with
@@ -142,8 +141,9 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
   points `llamaBenchRunner` at the runner repository's published `main` (see
   `DECISIONS.md`). That change is not committed: the deployed pin can be ahead of
   the committed one and the job log is its record.
-- Only `nixos-llamaswap-rocm` and `nixos-omniroute` deploy on a push. The Vulkan
-  host deploys only when dispatched, and the rest of the hosts are applied by hand.
+- Only `nixos-llamaswap-rocm` deploys on a push. For Hindsight, Forgejo and CI,
+  read [bootstrap and post-reboot checks](README.md#manual-actions-and-first-access).
+  A green Forgejo or CI stage does not mean activation.
   A push to `main` is therefore a production action: do not push configuration that
   is not ready to deploy.
 - `.forgejo/workflows/deploy-postgresql.yml` is **dispatch only**, like `deploy-n8n.yml`:

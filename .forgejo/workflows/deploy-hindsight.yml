@@ -1,0 +1,19 @@
+name: deploy-hindsight
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hindsight
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: host
+    steps:
+      - uses: actions/checkout@v4
+      - name: Switch Hindsight and verify API readiness
+        run: bash scripts/deploy-host.sh nixos-hindsight 192.168.18.19

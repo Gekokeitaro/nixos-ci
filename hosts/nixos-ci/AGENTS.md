@@ -42,8 +42,8 @@ sops-nix with `defaultSopsFile = ./secrets.yaml` and
   `["host:host"]`, service `forgejo-runner-ci`.
 - `programs.ssh.extraConfig` maps `nixos-llamaswap-rocm` to the ROCm host
   address (see [INFRA.md](../../INFRA.md)).
-- User `nixos-ci` with `extraGroups = ["wheel"]` and three authorized keys
-  (PopOS OCT 2024, ibuki, pablo.bugarin.camara@gmail.com).
+- User `nixos-ci` has wheel access. For `deployRunner` bootstrap and the manual
+  reboot after `deploy-ci.yml`, see [the runbook](../../README.md#manual-actions-and-first-access).
 
 ## Deployment workflow
 

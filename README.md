@@ -60,7 +60,37 @@ What is still open is in [`TASKS.md`](TASKS.md).
 The deployment key is the sops secret `deploy-key`. A push to `main` is a
 production action.
 
-The rest of the hosts use the manual workflow below.
+### Manual Actions and first access
+
+Dispatch `deploy-<host>.yml` from the reviewed `main` revision in the Forgejo
+mirror. Follow the [cutover order](TASKS.md#static-lxc-cutover--verify-on-hosts-2026-12-15).
+Keep OmniRoute on its lease until both clients pass authenticated inference.
+
+**Bootstrap Hindsight and CI once, before their first dispatch.** The runner
+is a dynamic user, not root. Verify each SSH host key against its PVE console.
+As `nixos-hindsight` on Hindsight and `nixos-ci` on CI, from an existing
+operator session, append only the public `deployRunner` value from
+`common/ssh-keys.nix` (no Nix quotes or semicolon) as one line in
+`~/.ssh/authorized_keys`. Create `~/.ssh` with mode 700 and the file with
+mode 600 if absent; preserve existing keys. Check `sudo -n true`. The job
+checks SSH with the systemd credential and noninteractive sudo before building.
+Forgejo already declares the key for backups. Never copy the private credential.
+After activation, remove just the temporary line and verify runner access again.
+
+- `deploy-hindsight.yml` switches immediately. Green requires the expected
+  running generation and HTTP 200 on `/health`; verify inference separately.
+- `deploy-forgejo.yml` and `deploy-ci.yml` **stage only**. Drain jobs, keep
+  the PVE console open and record the old system profile. Stage Forgejo first.
+  Wait for the final job result. Compare `readlink -f /nix/var/nix/profiles/system`
+  with the logged generation before rebooting that CT manually. A failed stage
+  can still change the boot profile: inspect it before any restart; restore
+  the previous generation with `sudo nixos-rebuild boot --rollback` if changed.
+  After reboot require `readlink -f /run/current-system` to match the logged
+  path, `systemctl is-active forgejo` on Forgejo and a working Actions page.
+  Check the runner is online and completes a `check.yml` dispatch. Only then
+  repeat for CI, checking `systemctl is-active forgejo-runner-ci` there and
+  another successful `check.yml`. If activation fails, roll back from the
+  console and reboot before proceeding.
 
 ## Manual deployment workflow
 

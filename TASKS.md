@@ -8,7 +8,8 @@ moves to the file that owns it.
 ### Static LXC cutover — verify on hosts (2026-12-15)
 
 1. Drain runs and pause factory jobs and automatic deployments **before** mirror sync:
-   this flake change can switch both ROCm and OmniRoute on push. Keep the PVE console
+   this flake change can switch ROCm on push. Check for queued legacy gateway jobs.
+   [Bootstrap Hindsight and CI](README.md#manual-actions-and-first-access). Keep the PVE console
    and previous generations available. Build on CI with the new module included.
    For each [numbered CT](INFRA.md#hosts), confirm the static address and default
    route survive independently of DHCP. Stop if either depends on a lease.
@@ -18,10 +19,10 @@ moves to the file that owns it.
    Switch pi-agent from CI (both catalogues and fence together); check `pi-seed`,
    `pi-catalog`, `pi-fence`, `sudo -u pi-runner pi-fence-check` and `coreapi`.
    Apply Hindsight's URL change. Verify authenticated inference from both clients
-   and check external consumers before switching OmniRoute itself.
+   and check external consumers before dispatching `deploy-omniroute.yml`.
 3. Check gateway inference again. Move the remaining guests one at a time: PostgreSQL
    (check both databases and reconnect consumers), n8n, runner, Forgejo, then CI
-   from its console. Verify broker, Actions and runner registration. At **each** switch
+   (stage and reboot each separately per README). Verify broker, Actions and runner registration. At **each** switch
    and reboot require one expected global IPv4 on eth0, the default route, no active
    dhcpcd, both resolvers, working DNS, new SSH and service connections. Resume jobs
    and automatic deployment only after verification.

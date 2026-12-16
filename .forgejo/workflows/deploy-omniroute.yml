@@ -4,16 +4,7 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches:
-      - main
-    # Only a change that can alter this host pays for its rebuild. `common/` and the
-    # flake do, everything else does not.
-    paths:
-      - "hosts/nixos-omniroute/**"
-      - "common/**"
-      - "flake.nix"
-      - "flake.lock"
+  # Keep the lease until both clients have migrated (ADR 0016).
   workflow_dispatch:
 
 concurrency:
