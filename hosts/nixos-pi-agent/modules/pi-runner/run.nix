@@ -28,6 +28,7 @@
     with pkgs; [
       bash
       coreutils
+      diffutils # t06 writes cart.diff after the guarded edit
       util-linux # flock: the one-run-at-a-time lock is ''${flock -n 9} in run.sh
       systemd
       jq
