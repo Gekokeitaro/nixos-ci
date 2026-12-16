@@ -50,7 +50,11 @@ jobs:
       # The two gates above and the daily log audit, tested where they can be tested: a script and
       # its fixtures, no host involved.
       - name: Test the scripts
-        run: nix shell nixpkgs#python3 -c python3 -m unittest discover -s tests -v
+        run: |
+          nix shell --impure --expr '
+            let pkgs = (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux;
+            in pkgs.python3.withPackages (ps: [ps.pyyaml])
+          ' -c python3 -m unittest discover -s tests -v
 
       # A pin older than its limit is a decision nobody took: 45 days for nixpkgs and llama.cpp,
       # 90 for ai-tests. It measures age, not distance to the latest release — that needs the
