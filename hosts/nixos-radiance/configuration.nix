@@ -29,6 +29,7 @@ in {
       User = "radiance";
       ReadOnlyPaths = ["/models"];
       Restart = "no";
+      ExecCondition = "${pkgs.coreutils}/bin/test -f /models/local.rad";
       ExecStart = "${radiance}/bin/radiance --config ${settings}";
     };
   };

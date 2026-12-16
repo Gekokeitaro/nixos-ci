@@ -2,6 +2,8 @@
 from pathlib import Path
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / "hosts/nixos-radiance"
@@ -10,6 +12,13 @@ HOST = ROOT / "hosts/nixos-radiance"
 class Radiance(unittest.TestCase):
     host = (HOST / "configuration.nix").read_text()
     package = HOST / "packages/radiance/default.nix"
+    settings = yaml.safe_load((HOST / "radiance.yaml").read_text())
+    model = settings["models"]["local"]
+
+    def test_missing_model_skips_launch(self):
+        path = self.model["model"]
+        self.assertTrue(path.startswith("/models/"))
+        self.assertIn('ExecCondition = "${pkgs.coreutils}/bin/test -f ' + path + '"', self.host)
 
     def test_manual_service_runs_unprivileged_with_read_only_models(self):
         self.assertIn("systemd.services.radiance = {", self.host)
