@@ -11,6 +11,13 @@ class Radiance(unittest.TestCase):
     host = (HOST / "configuration.nix").read_text()
     package = HOST / "packages/radiance/default.nix"
 
+    def test_manual_service_runs_unprivileged_with_read_only_models(self):
+        self.assertIn("systemd.services.radiance = {", self.host)
+        self.assertNotRegex(self.host, r"wantedBy|requiredBy|multi-user.target")
+        for setting in ('User = "radiance"', 'ReadOnlyPaths = ["/models"]',
+                        'Restart = "no"', 'ExecStart = "${radiance}/bin/radiance --config'):
+            self.assertIn(setting, self.host)
+
     def test_native_release_requires_installed_rdna2_plugin(self):
         self.assertIn("import ./packages/radiance", self.host)
         package = self.package.read_text()

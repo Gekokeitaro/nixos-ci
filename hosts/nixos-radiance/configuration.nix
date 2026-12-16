@@ -2,6 +2,7 @@
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
   radiance = import ./packages/radiance {inherit pkgs;};
+  settings = ./radiance.yaml;
 in {
   imports = [../../common];
   networking.hostName = "nixos-radiance";
@@ -21,4 +22,14 @@ in {
     extra = [radiance pkgs.rocmPackages.rocminfo];
   };
   system.stateVersion = "26.05";
+  systemd.tmpfiles.rules = ["d /models 0755 root root -"];
+  systemd.services.radiance = {
+    description = "Radiance local inference";
+    serviceConfig = {
+      User = "radiance";
+      ReadOnlyPaths = ["/models"];
+      Restart = "no";
+      ExecStart = "${radiance}/bin/radiance --config ${settings}";
+    };
+  };
 }
