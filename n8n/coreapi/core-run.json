@@ -376,8 +376,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        0
+        -208,
+        -240
       ]
     },
     {
