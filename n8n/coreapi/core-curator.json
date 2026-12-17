@@ -113,7 +113,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyRepo/pi-factory-sandbox/issues?state=open&labels=pi:plan&type=issues&limit=20",
+        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyGrunts/pi-factory-sandbox/issues?state=open&labels=pi:plan&type=issues&limit=20",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -145,7 +145,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyRepo/pi-factory-sandbox/issues?state=open&labels=pi:approved&type=issues&limit=20",
+        "url": "http://192.168.18.31:3000/api/v1/repos/WitchyGrunts/pi-factory-sandbox/issues?state=open&labels=pi:approved&type=issues&limit=20",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -225,7 +225,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\n# -repair re-clones every night: the curator must read the code as it is, not as it was the first time.\n/run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task curator -repo 'https://192.168.18.31:3000/WitchyRepo/pi-factory-sandbox.git' -repair\necho prepped\n",
+        "command": "=set -eu\n# -repair re-clones every night: the curator must read the code as it is, not as it was the first time.\n/run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task curator -repo 'https://192.168.18.31:3000/WitchyGrunts/pi-factory-sandbox.git' -repair\necho prepped\n",
         "cwd": "/"
       },
       "name": "Prep",

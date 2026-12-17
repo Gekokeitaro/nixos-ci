@@ -347,6 +347,16 @@ ok("the newest issue wins", reciente(issues)[0].json.number === 3);
 ok("an empty issue list ends the branch", reciente([]).length === 0);
 ok("an error body fails the reconcile instead of skipping", (() => { try { reciente([{ json: { message: "boom" } }]); return false; } catch (e) { return String(e.message).includes("boom"); } })());
 
+const sandbox = "WitchyGrunts/pi-factory-sandbox";
+for (const workflow of [rc, cu]) {
+  const lists = ["Issues pi:plan", "Issues pi:approved"];
+  if (workflow === rc) lists.push("PRs cerradas");
+  for (const name of lists) {
+    const url = workflow.nodes.find((n) => n.name === name).parameters.url;
+    ok(`${workflow.name}: ${name} targets the sandbox`, url.includes(`/api/v1/repos/${sandbox}/`), url);
+  }
+}
+
 const candidateIssue = {
   number: 7,
   repository: { full_name: "WitchyRepo/pi-factory-sandbox" },
@@ -382,6 +392,8 @@ ok("the synthetic delivery keeps the author", sintetico.body.comment.user.login 
 ok("the synthetic delivery carries the clone url",
   sintetico.body.repository.clone_url === "http://192.168.18.31:3000/WitchyRepo/pi-factory-sandbox.git");
 ok("the synthetic delivery carries the labels", sintetico.body.issue.labels[0].id === 31);
+ok("a comment without a repo name falls back to the sandbox",
+  run(node("Evento sintético", rc), { nodes: { Candidato: { ...cand, repo_name: "" } } })[0].json.body.repository.full_name === sandbox);
 const replay = evento(sintetico.headers["x-forgejo-event-type"], sintetico.body);
 ok("the replayed delivery decides the same plan turn",
   replay.decision === "plan" && replay.phase === "plan" && replay.comment_id === 10, JSON.stringify(replay));
@@ -400,6 +412,9 @@ const openApproved = (number, updated = "2026-12-10T08:00:00Z") => ({
 });
 const planRow = (over = {}) => Object.assign({ id: 1, issue: 5, phase: "plan", state: "planned" }, over);
 const lost = aprobado([openApproved(5)], [planRow()]);
+ok("an approval without repository metadata clones the sandbox",
+  aprobado([{ ...openApproved(5), repository: undefined }], [planRow()])[0].json.body.repository.clone_url ===
+    `http://192.168.18.31:3000/${sandbox}.git`);
 ok("a planned approval is replayed once", lost.length === 1 && lost[0].json.found === true, JSON.stringify(lost));
 ok("the lost approval names the label delivery",
   lost[0].json.headers["x-forgejo-event-type"] === "issues" && lost[0].json.body.action === "labeled" && lost[0].json.body.label.name === "pi:approved",
@@ -434,6 +449,8 @@ const closedPr = (number, over = {}) => Object.assign({
   repository: { full_name: "WitchyRepo/pi-factory-sandbox" },
 }, over);
 const mergeLost = perdido([closedPr(9)]);
+ok("a merge without repository metadata clones the sandbox",
+  perdido([closedPr(9, { repository: undefined })]).body.repository.clone_url === `http://192.168.18.31:3000/${sandbox}.git`);
 ok("a merged pull request with a pi label is replayed", mergeLost.found === true, JSON.stringify(mergeLost));
 ok("the lost merge names the closed delivery",
   mergeLost.headers["x-forgejo-event-type"] === "pull_request" && mergeLost.body.action === "closed" && mergeLost.body.pull_request.merged === true,
@@ -1027,14 +1044,16 @@ pollTreatsBlip("curator", cu);
 // 24. The reconcile reads the newest page of comments, not the first: on a thread longer than one
 // page the oldest comment would be replayed forever and the new one never seen.
 {
-  const urlOf = (comments) => {
+  const urlOf = (comments, repository = { full_name: "o/r" }) => {
     const raw = String(rc.nodes.find((n) => n.name === "Comentarios").parameters.url);
     const expr = raw.replace(/^=\{\{/, "").replace(/\}\}$/, "");
     return run(
       "const url = (" + expr + ");\nreturn [{ json: { url } }];",
-      { input: [{ json: { number: 4, comments, repository: { full_name: "o/r" } } }] },
+      { input: [{ json: { number: 4, comments, repository } }] },
     )[0].json.url;
   };
+  ok("comments prefer the issue repo and fall back to the sandbox",
+    urlOf(3).includes("/repos/o/r/issues/4/") && urlOf(3, null).includes(`/repos/${sandbox}/issues/4/`));
   ok("a short thread reads page 1", urlOf(3).endsWith("/comments?limit=50&page=1"), urlOf(3));
   ok("a long thread reads its last page", urlOf(120).endsWith("/comments?limit=50&page=3"), urlOf(120));
   ok("an unknown count still reads page 1", urlOf(0).endsWith("/comments?limit=50&page=1"), urlOf(0));
@@ -1508,7 +1527,7 @@ for (const name of ["Sync build", "Sync supervise"]) {
   ok("curator: the prep re-clones every run",
     prepCmd.includes("pi-land prep -task curator -repo") &&
       prepCmd.includes("-repair") &&
-      prepCmd.includes("WitchyRepo/pi-factory-sandbox.git"),
+      prepCmd.includes(`/${sandbox}.git'`),
     prepCmd);
 
   const body = (rows) => run(node("Cuerpo curate", cu), { input: [], nodes: { Roles: rows } })[0].json;
