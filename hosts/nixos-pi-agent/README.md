@@ -1,7 +1,7 @@
 # nixos-pi-agent
 
 Coding-agent session host. Runs `pi-coding-agent` with inference through
-OmniRoute; n8n can SSH in and launch sessions.
+OmniRoute. The factory starts phases through coreapi and uses SSH as `n8n` for `pi-land`.
 
 ## Module options
 

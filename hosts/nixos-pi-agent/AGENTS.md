@@ -6,7 +6,7 @@ Context guide for LLM agents working on the `nixos-pi-agent` host.
 
 Coding-agent session host. Runs the `pi-coding-agent` tool, which sends
 inference to an OpenAI-compatible endpoint served by `nixos-omniroute`. The
-`nixos-n8n` key is authorized, so n8n can SSH in and launch sessions.
+factory starts phases through coreapi and uses SSH for `pi-land`.
 
 It is also the closed run host: the evaluation battery runs here as `pi-runner`,
 over a copy of `ai-tests/battery` seeded from a pinned revision, fenced by a
@@ -68,8 +68,8 @@ this unprivileged LXC can load no BPF program (gate B1, 2026-12-09).
   cage's writable `sessions/`.
 - `pi-land` — the only actor allowed to push a factory phase (`cmd/pi-land`
   from the same ai-tests pin). A CLI on PATH, not a service: the `pi-land`
-  system user owns `/var/lib/pi-land` (the Forgejo token lands there 0400 by
-  hand) and joins `pi-runner` for the task clones under
+  system user owns `/var/lib/pi-land` (sops installs `pi-land-token` as `token`, 0400)
+  and joins `pi-runner` for the task clones under
   `/var/lib/pi-agent/work/` (0770). Its verbs: `prep` lays out a task dir,
   the default lands a phase, `sync` pulls an issue/PR thread into the task
   dir as `issue.md`/`pr.md`, `comment` posts a file back onto it, and `issue`
@@ -158,9 +158,8 @@ What is still pending is rotating the OmniRoute key (`TASKS.md`).
 - `systemd.tmpfiles.rules` creates `~/.pi/`, `~/.pi/agent/`, and `~/.pi/agent/npm` directories;
   `pi-catalog` renders `~/.pi/agent/models.json` 0400 at boot, and `pi-agent-sync` copies
   `settings.json` on boot.
-- User `nixos-pi-agent` with `extraGroups = ["wheel"]` and four SSH keys
-  (PopOS OCT 2024, NixOS-CI MAY 2026, nixos-n8n SEP 2026, and the dev host's
-  `pablo.bugarin.camara@gmail.com`).
+- `nixos-pi-agent` belongs to `wheel`. Its legacy `nixosN8nSep2026` key still grants
+  administrative access. Keep the factory credential on the separate `n8n` account.
 - `piRunner.enable = true`: the `pi-runner` system account (no shell, no key),
   `/var/lib/pi-agent/{runs,harness,.pi/agent}`, `/run/pi-agent/run.lock`, the `pi-seed`
   unit that copies `battery/` and `node_modules/` from the packaged pin (`battery/runs` is a symlink to
@@ -330,19 +329,29 @@ cage as a battery — there is no `run.sh` and no verdict line. The task dir is
 land step is a privileged actor, not a run):
 `clone/` (the repo on branch `task/<task>`, read-only inside the cage), `work/` (what the phase
 authors; `pi-land` applies it onto the clone), `handoff/` (the phase's document, the fourth
-writable cage dir via `SANDBOX_HANDOFF`), `sessions/`, `tmp/`, and an optional `brief.md` the
-prep step deposits — it is appended to the prompt, which is how the issue's acceptance criteria
-reach a cage with no Forgejo route. `pi-land sync -task <id> -n <N>` refreshes the live
-conversation into `issue.md` (issue thread) or `pr.md` (PR thread incl. review comments) —
-bounded to the newest 30 comments with the full thread beside it as `*-full.md` — also
-appended to the prompt; `pi-land comment -task <id> -n <N> -file handoff/<phase>.md`
-carries a phase's handoff back onto the thread. `pi-run task` refuses a task whose `clone/` is missing. Done is the handoff file: `pi` exits, `pi-run` checks
-`$task_dir/$handoff` (default `handoff/<phase>.md`), exits 0 only when it exists — a missing
-one exits 4 — and writes `run.json` (stage `task`, verdict/result null) into the task dir. A phase
-the cap closes **after** its handoff is on disk is `done`, not `failed`: the document is the
-contract, and pi can spend minutes producing its closing message after writing it.
-Under the lock, before pi starts, `work/` is emptied: it is per-phase scratch, and a file a
-dead phase left behind must not ride into the next phase's land. The same scratch is bounded
+writable cage dir via `SANDBOX_HANDOFF`), `sessions/`, `tmp/`, `artifacts/` (per-run wiki
+snapshots) and an optional `brief.md` the prep step deposits — it is appended to the prompt, which is
+how the issue's acceptance criteria reach a cage with no Forgejo route. `pi-land sync -task <id> -n
+<N>` refreshes the live conversation into `issue.md` (issue thread) or `pr.md` (PR thread incl.
+review comments) — bounded to the newest 30 comments with the full thread beside it as `*-full.md` —
+also appended to the prompt; `pi-land comment -task <id> -n <N> -file handoff/<phase>.md` carries a
+phase's handoff back onto the thread.
+
+`pi-run task` requires an existing task directory and `clone/`. It creates missing scratch and
+handoff directories and rejects symlinks in those paths. It validates `--run-id` when supplied.
+After `pi` exits, `pi-run`
+checks that the handoff (default `handoff/<phase>.md`) and, except for `curate`, a non-empty regular
+`work/wiki.md` exist. After exit 0, missing, blank, symlinked or directory documents fail with exit 4. A
+`BLOCKED.md` question (regular non-empty file) fails with exit 5 and takes priority; degeneration
+records `degenerated`. A phase the cap closes (124/137) **after** both documents are on disk is
+`done` with exit 0; without them it stays `failed` with its original exit. A keepalive completion with incomplete documents
+retries once, first resetting scratch and the current handoff so the second attempt cannot reuse
+stale files. On success `pi-run` atomically copies the wiki to `artifacts/<run-id>/wiki.md`
+(0750 dirs, 0640 file) under the lock before the next run resets `work/`; a failed or duplicate
+snapshot name fails with exit 6. Manual runs without `--run-id` use `manual-<utc>-<pid>`. It writes
+`run.json` (stage `task`, verdict/result null) into the task dir. Under the lock, before pi starts,
+`work/` is emptied and the current handoff removed: `work/` is per-phase scratch, and a file a dead
+phase left behind must not ride into the next phase's land. The same scratch is bounded
 at the filesystem level by `systemd.tmpfiles.rules`: `work/<task>/work` empties on every
 boot, `work/<task>/tmp` ages out after 7 days, and a whole task dir ages out after 90 —
 `clone/`, `sessions/` and an unpublished `handoff/` die with it, so anything still wanted
@@ -363,35 +372,41 @@ read the line you added as Nix before pushing.
 
 `--role curator` with `--phase curate` is the one phase that is not a task: it maintains the wiki's
 four durable pages (`Architecture`, `How to Run`, `Decisions`, `Glossary`) and never a task page.
-The cage still has no network, so the pages reach it as files: `pi-land wiki -task _curator -export
+The cage still has no network, so the pages reach it as files: `pi-land wiki -task curator -export
 wiki` writes them into `$task_dir/wiki/` — a sibling of `work/`, because `pi-run` empties `work/`
 under its lock before the phase starts — and the phase writes the pages it changes under
 `$task_dir/work/wiki/`. The door publishes each one with `pi-land wiki -page <Title> -file
 work/wiki/<Title>.md`. It runs only while the factory is idle (no running or queued run, no open
 issue with `pi:plan` or `pi:approved`), has no issue and no branch, and decides nothing: a decision
 is appended, a replaced one is marked `Superseded by`, and a page past its review date gets a
-`Review due` line.
+`Review due` line. Use the [Forgejo HTTP endpoint](../../INFRA.md) for `prep -repair`.
 
 ### Operating the factory from n8n
 
-n8n has two surfaces on this host, both already in place:
+n8n uses two interfaces on this host:
 
 - **coreapi on 8097** (firewall: `192.168.18.22` only, bearer token the sops secret
   `coreapi-token`): `POST /runs` with `{"stage":"task","knobs":{…}}`
   launches a phase — knobs `task`, `phase`, `role`, `client_id`, `issue`,
   `timeout`; `GET /runs/{id}` polls it. This is the only way a phase starts.
-- **SSH as `nixos-pi-agent`** (key `nixosN8nSep2026`; wheel is NOPASSWD): the
-  `pi-land` binary is in `environment.systemPackages` so sudo's secure_path finds it.
-  **Two users, on purpose:** `prep` runs as root — it clones and then chowns the
-  task tree to `pi-land`/`pi-runner` so the cage can write — and every verb that
-  touches the clone afterwards (`sync`, `comment`, the land) runs **as `pi-land`**:
-  git refuses a repository owned by another user (`detected dubious ownership`),
-  so `sudo pi-land sync` fails where `sudo -u pi-land pi-land sync` works.
+- **SSH as `n8n`** (key `n8n factory DEC 2026`): sudoers allows `n8n` to run
+  `/run/current-system/sw/bin/pi-land prep *` as **root** and the same binary with any arguments
+  as **`pi-land`**. It grants no shell or standalone file commands. Every read check goes
+  through `pi-land inspect -task <id> -item <item>` (returns `yes`/`no` or the blocked question);
+  notifications go through `pi-land notify` with message on stdin; labels go through `pi-land
+  labels -action needs-human|remove-plan|clear-factory`. `n8n` authenticates to Forgejo inside
+  `pi-land`; no token travels in SSH commands.
+  **Two users, on purpose:** `prep` runs as root — it clones and then chowns the task tree to
+  `pi-land`/`pi-runner` so the cage can write — and every verb that touches the clone afterwards
+  (`sync`, `comment`, the land, wiki, labels) runs **as `pi-land`**: git refuses a repository owned
+  by another user (`detected dubious ownership`), so `sudo pi-land sync` fails where `sudo -u
+  pi-land pi-land sync` works.
 
 The order a task lives by, as n8n commands:
 
 ```bash
-sudo pi-land prep -task <id> -repo https://<forgejo>/<owner>/<repo> -brief <criteria.md>
+sudo pi-land prep -task <id> -repo http://<forgejo>/<owner>/<repo> -brief <criteria.md>
+sudo -u pi-land pi-land inspect -task <id> -item clone   # yes|no; work/SPEC.md etc.
 sudo -u pi-land pi-land sync  -task <id> -n <issue-or-pr>   # refresh issue.md/pr.md
 curl -X POST http://127.0.0.1:8097/runs …                   # or the .22 address, stage task
 sudo -u pi-land pi-land comment -task <id> -n <N> -file handoff/<phase>.md
@@ -399,6 +414,14 @@ sudo -u pi-land pi-land -task <id> -clone /var/lib/pi-agent/work/<id>/clone -pha
   -branch task/<id> -issue <N> -forgejo http://<forgejo>/api/v1
 # add -reopen only when the branch's last PR was closed unmerged and a new one is wanted
 ```
+
+A failed plan or build calls `pi-land notify` (message over stdin, bounded non-empty) and `pi-land labels
+-action needs-human`; `inspect`/`notify` failures do not skip the remaining notice or the label, and
+the node exits non-zero. A failed `supervise` closes its own claim and sends a sanitised reply
+on the original thread, skipping the blocked question and labels.
+`pi:cancel` uses the `N8N to CoreAPI` HTTP credential with a 45 s timeout,
+validates each reply body, aggregates one comment matched by run id, and ignores comments authored by
+`pi-bot` to avoid recursive cancellation notices.
 
 `prep` once per task (`-refresh` rewrites `brief.md` only, `-repair` re-clones a corrupt
 `clone/`); `sync` before every

@@ -190,9 +190,7 @@ variant. A bare id that is not in pi's catalog (`nixos-ci/hosts/nixos-pi-agent/c
 decides `needs-human` and starts nothing. The `alternate` is stored and selected with the other
 columns; the fallback that would use it is parked, not coded.
 
-Still owed: the `factory_tasks` table imported in n8n and this file imported once. The transport is in
-place: the bot user, its token on `.24`, and the SSH credential `pi-agent .24` (id
-`piagent024cred01`) that n8n uses for the `pi-land` verbs.
+Before activating either SSH workflow, check the [host and credential](#bringing-it-up).
 
 The reconcile is a **second workflow** (`core-reconcile.json`, id `wzIeIumuZtjaAtuP`: the API import
 is a PUT by id, so every template carries its pinned id, and `check-code-nodes.js` asserts it). It carries the schedule and nothing else, so pausing the cron
@@ -204,16 +202,22 @@ in `factory_tasks` (a lost plan). Each replays one synthetic event through the d
 fails the execution loudly when the door refuses it; an empty pass is silent, and each selector takes
 the oldest `updated_at` first so nothing starves.
 
-The curator is the **third workflow** (`core-curator.json`, no id, named `factory · curator`). It
+The curator is the **third workflow** (`core-curator.json`, named `factory · curator`). It
 runs on a daily schedule and on demand, and it does nothing unless the factory is idle: no running or
 queued run on coreapi, and no open issue with `pi:plan` or `pi:approved`. Then it re-clones the
-sandbox (`prep -repair`, so the pages describe the code as it is), exports the four durable pages
-(`wiki -task _curator -export wiki`, into `wiki/` — a sibling of `work/`, which `pi-run` empties),
-runs one `curate` phase on the `curator` row of `factory_roles`, and publishes each page the phase
-wrote with `-page`. A night that changes nothing ends green; a page that fails to publish fails the
+sandbox over HTTP (`prep -repair` against [Forgejo](../../INFRA.md), so the pages describe the
+code as it is), exports the four durable pages (`wiki -task curator -export wiki`, into `wiki/` — a
+sibling of `work/`, which `pi-run` empties), runs one `curate` phase on the `curator` row of
+`factory_roles`, and publishes each page the phase wrote with `-page`, guarded by
+`pi-land inspect`. A night that changes nothing ends green; a page that fails to publish fails the
 execution. It never writes a task page, never comments, never labels and never merges.
 
-**The wiki is a mirror, not a bible.** Each phase leaves `work/wiki.md`; `pi-land wiki` upserts
+**The wiki is a mirror, not a bible.** Each successful phase except `curate` must leave a non-empty
+regular `work/wiki.md`; `pi-run` snapshots it atomically to `artifacts/<run_id>/wiki.md` under the
+run lock before the next phase can reset `work/`. The door publishes only that snapshot with
+`pi-land wiki ... -file artifacts/<run_id>/wiki.md`; a missing, empty, symlinked or unreadable wiki,
+a snapshot failure (exit 6) or a publication failure fails the phase, closes its claim and notifies
+the human. Original phase failures still notify even when the wiki is absent. `pi-land wiki` upserts
 `Task <N>` with a facts table (status, issue, spec comment, PR, verified, depends on, blocks, phases,
 last actor) and the typed sections in a fixed order — a phase only writes its own — capped per
 section. The issue gets one pointer comment (`<!-- pi-wiki -->`, edited in place). `Home` lists the
@@ -222,18 +226,24 @@ from the tracker, sections untouched) and, with `-repo-slug`, needs no task clon
 of the four durable pages verbatim (a task title or `Home` is refused); `-export` materialises them in
 the task dir for a phase to read. **Links are resolved at publish:** Forgejo rewrites a relative href
 into `{owner}/{repo}/{path}`, outside `/wiki/`, so a link that names a durable page — by title, slug
-or file name — is written with that page's absolute url.
+or file name — is written with that page's absolute url. Landing and PR diffs exclude only the root
+`work/wiki.md`; subdirectory files such as `work/wiki/Architecture.md` stay part of the change.
 
 The chain, as wired: `plan` preps (when the task dir is missing), syncs, runs, polls, and either
-comments an opinion, or writes `SPEC.md` (and `new-issue.md` when the close splits one off), opens the split issue, comments the spec on the issue and removes `pi:plan`;
+comments an opinion, or writes `SPEC.md` (and `new-issue.md` when the close splits one off), opens the split issue, comments the spec on the issue, publishes its wiki snapshot and removes `pi:plan`;
 `pi:approved` reads `factory_tasks`, refuses to build unless the **newest** plan row is `planned` and
 no build row came after it, syncs and runs `implement` → land → `sync` of the PR → `review` → comment
 → `sync` → `integrate` → land only when the phase wrote files → comment. A phase that ends `failed`
-or `degenerated`, a `sync` that fails, a land whose push is refused and a comment that cannot be
-posted all reach the failure node, which comments the run id and applies `pi:needs-human`. **The row
+or `degenerated`, a `sync` that fails, a land whose push is refused, a wiki publication that fails and
+a comment that cannot be posted all reach the failure node, which comments the run id through
+`pi-land notify` (message on stdin) and applies `pi:needs-human` through `pi-land labels`.
+`supervise` also requires a wiki snapshot and publication. On failure it records the failed
+supervisor claim against the task issue and replies on the triggering issue or PR with a safe
+summary and retry instructions. It skips `BLOCKED.md` and leaves labels unchanged. **The row
 lands first and the note survives it:** `Detalle` captures the failing step's message before the
 insert, and the insert carries `onError: continueRegularOutput`, so a missing table cannot silence the
-human's only signal. A blocked phase overrides the note with its question and two paths: a blocked
+human's only signal; an `inspect` or `notify` failure still runs the remaining notification/closing
+steps and exits non-zero. A blocked phase overrides the note with its question and two paths: a blocked
 **build** offers re-approval, a blocked **plan** sends the human back into the dialogue (`comment
 again with pi:plan`), because there is no specification to approve yet. A merge
 replaces the label set of the pull request and of **every issue it closes** with the labels that are
@@ -243,8 +253,10 @@ first one is the task, and a `Cerrar issue` node collapses the fan-out so the wi
 The refresh node also strips those labels itself, because that branch has skipped the issue while the
 refresh ran; the page's `Status` reads the issue and a leftover `pi:*` would be visible in the wiki.
 
-Import it with the three HTTP nodes pointed at the **Header Auth** credential `N8N to CoreAPI`
-(`Authorization: Bearer <token>`), the same one the forms use.
+`pi:cancel` lists the task runs and cancels each one through the `N8N to CoreAPI` HTTP credential with
+a 45 s timeout. It validates every response body (`id`, `stage`, `state`), aggregates one comment
+matched by run id rather than reply order, and ignores comments authored by `pi-bot` so its own reply
+cannot trigger another cancellation.
 
 ## Bringing it up
 
@@ -257,14 +269,19 @@ host must run the `pi-land` the door calls before the door is imported — `Come
    that `factory_roles` holds the six role rows (`factory_roles.csv`): every phase reads its role
    row, and a missing one is `needs-human`, never a fallback model.
 2. **The host.** Push `ai-tests`, bump `aiTestsRev` with `nix run .#update-ai-tests`, and dispatch
-   `deploy-pi-agent`. The door validates `pi-land`'s exit codes, so it must be the matching build.
+   `deploy-pi-agent`. Pause the door and curator during the switch: the old commands lose sudo
+   access. Verify `pi-land inspect`, `notify`, `labels`, `wiki -file artifacts/<run_id>/wiki.md`
+   and `work` inspection excluding the root `wiki.md`. Verify coreapi passes the same `--run-id`
+   to `pi-run` that it returns to the workflow. Local tests simulate the CLI.
+   Check that SSH credential `pi-agent .24` (`piagent024cred01`) connects as `n8n` with the
+   `n8n factory DEC 2026` key. The export only references the credential. Check `N8N to CoreAPI`
+   for run requests and `Forgejo pi-bot` for Forgejo HTTP requests.
 3. **The workflows.** Import `core-run.json` from `/var/lib/n8n/workflows` (the built artifact; a
    hand in the container runs `podman exec n8n n8n import:workflow --input=/workflows/core-run.json`).
    It carries the live workflow's id
    (`j3hu5eE7KVHm7tRc`), so the import updates it in place instead of creating a second one with the
-   same webhook path. Then import `core-reconcile.json` and `core-curator.json`, which have no id and
-   arrive as new workflows named `factory · reconcile` and `factory · curator`. All arrive
-   **inactive** on purpose; enable them only after step 1. The split is deliberate: each has its own
+    same webhook path. Then import `core-reconcile.json` and `core-curator.json` by their pinned
+    ids. Enable the workflows only after steps 1 and 2. The split is deliberate: each has its own
    switch, so pausing the cron cannot silence the door, and pausing the curator does not stop the
    reconcile.
 4. **The test.** A fresh issue with a request, `pi:plan` on it, and a comment. The plan turn answers

@@ -1161,7 +1161,17 @@ for (const name of ["Fallo plan", "Fallo build"]) {
   ok(name + " quotes the blocked question and the right retry", blocked.stdout.includes(literal) &&
     blocked.stdout.includes(name === "Fallo plan" ? "comment again with pi:plan" : "apply pi:approved again"));
   for (const failVerb of ["inspect", "notify", "labels"]) {
-    ok(name + " propagates " + failVerb + " failure", simulate(name, { nodes, failVerb }).status !== 0);
+    const failed = simulate(name, { nodes, failVerb });
+    ok(name + " propagates " + failVerb + " failure", failed.status !== 0);
+    if (failVerb === "inspect") {
+      ok(name + " still notifies and closes the task when the blocked read fails",
+        failed.stderr.includes("notify -repo-slug pablo/x -n 7") &&
+        failed.stderr.includes("-action needs-human"), failed.stderr);
+    }
+    if (failVerb === "notify") {
+      ok(name + " still closes the task when the notification fails",
+        failed.stderr.includes("-action needs-human"), failed.stderr);
+    }
   }
 }
 for (const name of ["Aviso PR", "Aviso bloqueada", "Aviso sin spec"]) {
@@ -1215,6 +1225,12 @@ for (const name of ["Aviso PR", "Aviso bloqueada", "Aviso sin spec"]) {
   const blocked = report(approvedIssue, { code: 1 }, {});
   ok("blocked builds still ask for reapproval and look up labels",
     blocked.text.includes("stale-question") && blocked.text.includes("pi:approved") && blocked.calls.some(call => call.endsWith("-action needs-human")));
+  const notifyFail = simulate("Fallo build", {
+    nodes: { Evento: issue, "Detalle build": { detail: "run exit 1" }, "Guardar run sup": { run_id: rid } },
+    failVerb: "notify",
+  });
+  ok("supervisor failure reports a failed notification without relabeling",
+    notifyFail.status !== 0 && !notifyFail.stderr.includes("-action needs-human"), notifyFail.stderr);
 }
 
 // 29. The door's issue call must match the verb's contract: no -n (it opens issues, not comments),
@@ -1300,10 +1316,15 @@ for (const [name, wf] of [["door", fw], ["reconcile", rc], ["curator", cu]]) {
     ok("the cancellation reply cannot trigger another cancellation", reply("pi-bot").decision === "ignore");
     ok("a human comment still honors pi:cancel", reply("someone").decision === "cancel");
     const done = response({ ...first, state: "cancelled" });
+    const secondDone = response({ ...second, state: "cancelled" });
     const both = cancel(response({ runs: [first, ...ignored, second] }),
-      [done, response({ ...second, state: "cancelled" })], [first.id, second.id]);
+      [done, secondDone], [first.id, second.id]);
     ok("only confirmed cancellations count", !both.failed && both.text.includes(first.id) &&
       both.text.includes(second.id) && both.text.includes("Remove pi:cancel"));
+    const reversed = cancel(response({ runs: [first, second] }), [secondDone, done], [first.id, second.id]);
+    ok("cancellation replies are matched by run id, not reply order",
+      !reversed.failed && reversed.text.includes("stopped " + first.id) &&
+      reversed.text.includes("stopped " + second.id), JSON.stringify(reversed));
     for (const bad of [{ error: "transport" }, { statusCode: 500 }, response({}), response({ runs: [{ ...first, id: "../bad" }] })]) {
       const out = cancel(bad, [], []);
       ok("a failed list cannot look empty", out.failed && /fail/i.test(out.text) && !out.text.includes("nothing was running"));
@@ -1317,18 +1338,21 @@ for (const [name, wf] of [["door", fw], ["reconcile", rc], ["curator", cu]]) {
   }
 }
 
-// 34. Missing or unpublishable phase documentation fails the execution.
-for (const [name, phase] of [
-  ["Documentar plan", "plan"],
-  ["Documentar implement", "implement"],
-  ["Documentar review", "review"],
-  ["Documentar integrate", "integrate"],
-  ["Documentar sup", "supervise"],
+// 34. Missing or unpublishable phase documentation fails the execution. Each phase reads
+// its own run's immutable snapshot, not the shared scratch another run may overwrite.
+for (const [name, phase, runNode] of [
+  ["Documentar plan", "plan", "Guardar run"],
+  ["Documentar implement", "implement", "Guardar run impl"],
+  ["Documentar review", "review", "Guardar run rev"],
+  ["Documentar integrate", "integrate", "Guardar run int"],
+  ["Documentar sup", "supervise", "Guardar run sup"],
 ]) {
-  const result = simulate(name);
-  ok(name + " requires the phase wiki", result.status === 0 &&
-    result.stderr.includes("-phase " + phase) && result.stderr.includes("-file work/wiki.md") &&
-    simulate(name, { failVerb: "wiki" }).status !== 0);
+  const run = { run_id: phase + "-id" };
+  const result = simulate(name, { nodes: { [runNode]: run } });
+  const expected = `-file artifacts/${run.run_id}/wiki.md`;
+  ok(name + " requires its phase wiki snapshot", result.status === 0 &&
+    result.stderr.includes("-phase " + phase) && result.stderr.includes(expected) &&
+    simulate(name, { nodes: { [runNode]: run }, failVerb: "wiki" }).status !== 0, result.stderr);
 }
 
 // Walk the exported phase tail with fresh SSH items. A fan-out would publish or finish twice.

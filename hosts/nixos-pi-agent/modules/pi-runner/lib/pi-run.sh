@@ -1,8 +1,10 @@
 set -euo pipefail
 
+@TASK_DOCS@
+
 root=@ROOT@
 harness=$root/harness
-lock=/run/pi-agent/run.lock
+lock=@LOCK@
 
 die() { printf 'pi-run: %s\n' "$*" >&2; exit 2; }
 
@@ -24,7 +26,8 @@ usage() {
     "                       takes positionally; its own `--timeout` is a per-test ceiling" \
     "" \
     "  task runs one phase of one factory task instead of a battery: same slice, same" \
-    "  lock, same cage; done is the phase's handoff file on disk when pi exits 0." \
+    "  lock, same cage; done is the phase's handoff and (except curate) wiki documents on" \
+    "  disk, snapshotted to artifacts/<run-id>/wiki.md before the next phase can reset work/." \
     "" \
     "  The run happens inside pi-runner.slice and refuses to start while pi-fence-check fails:" \
     "  the fence is a netfilter chain keyed on the run uid, not on the slice."
@@ -172,8 +175,9 @@ jq -e --arg m "$model_id" '[.providers[]?.models[]?.id] | any(. == $m)' "$catalo
 # ---- task mode ----------------------------------------------------------
 # `pi-run task` is the factory's executor (handoff-factory.md §3): one phase of one
 # task inside the same slice, the same lock and the same cage as a battery. There is
-# no run.sh and no verdict line — pi exits, then the handoff file is checked, and the
-# exit code is the result: 0 only when pi exited 0 *and* handoff/<phase>.md exists.
+# no run.sh and no verdict line. pi exits, then the handoff and (except curate) the
+# wiki must be non-empty regular files; 0 only when pi exited 0 *and* both exist and
+# the wiki snapshot was kept under artifacts/<run-id>/wiki.md.
 # The generic flag loop above already took --model and --max-runtime; every other word
 # it did not know sits in args[], led by the verb itself.
 if [ "${args[0]:-}" = "task" ]; then
@@ -205,6 +209,9 @@ if [ "${args[0]:-}" = "task" ]; then
   esac
   [ -z "$issue" ] || [[ "$issue" =~ ^[0-9]+$ ]] ||
     die "--issue must be a positive integer, got '$issue'"
+  if [ -n "$run_id" ] && ! [[ "$run_id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+    die "--run-id must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\$, got '$run_id'"
+  fi
   [ -n "$handoff" ] || handoff="handoff/$phase.md"
   case "$handoff" in
     handoff/*.md) ;;
@@ -220,10 +227,27 @@ if [ "${args[0]:-}" = "task" ]; then
   # outside the slice — pi-land is the privileged actor, not a run — and its absence is a
   # refusal that names the missing step.
   task_dir=$root/work/$task
+  [ ! -L "$task_dir" ] || die "refusing symlinked task dir $task_dir"
   [ -d "$task_dir" ] ||
     die "no task dir $task_dir: nothing prepped task '$task' yet"
+  [ ! -L "$task_dir/clone" ] || die "refusing symlinked clone $task_dir/clone"
   [ -d "$task_dir/clone" ] ||
     die "no clone at $task_dir/clone: the task's prep step has not run"
+  check_task_path() {
+    local rel=$1 cur=$task_dir
+    while [ -n "$rel" ] && [ "$rel" != "." ]; do
+      cur=$cur/${rel%%/*}
+      [ ! -L "$cur" ] || die "refusing symlinked path $cur"
+      case "$rel" in
+        */*) rel=${rel#*/};;
+        *) break;;
+      esac
+    done
+  }
+  check_task_path work
+  check_task_path sessions
+  check_task_path tmp
+  check_task_path "$(dirname "$handoff")"
   mkdir -p "$task_dir/work" "$task_dir/sessions" "$task_dir/tmp" \
     "$task_dir/$(dirname "$handoff")"
 
@@ -236,10 +260,7 @@ if [ "${args[0]:-}" = "task" ]; then
   # dead phase left behind must not ride into the next phase's land, but
   # wiping before the lock would delete the files a live phase is writing.
   # sessions/, tmp/ and the other phases' handoffs stay — they are evidence.
-  find "$task_dir/work" -mindepth 1 -delete
-  # This phase's own handoff is not evidence: a re-run must rewrite it, or the
-  # done check passes on the document an earlier attempt left behind.
-  rm -f "$task_dir/$handoff"
+  task_reset "$task_dir" "$handoff"
 
   # Only pi-guard is needed from the harness — there is no run.sh — but it lives in the
   # seeded tree, so a missing seed still fails loudly here.
@@ -369,7 +390,7 @@ if [ "${args[0]:-}" = "task" ]; then
       brief="$brief Read the specification in the issue thread and the change: judge it against the acceptance criteria, name each finding with its file and line, and do not touch the code you review — write only the handoff and work/wiki.md, and a change you would make goes in the handoff as a finding, never into work/."
       ;;
     integrate)
-      brief="$brief Read the specification, the pull request and the reviewer's findings. Consolidate what was approved and respect the dependencies. Answer every reviewer finding in the handoff as a short table — finding, then 'fixed' with the file and line, or 'not fixed' with the reason — and say plainly when you changed nothing and why. Write under work/ only when a change is actually needed."
+      brief="$brief Read the specification, the pull request and the reviewer's findings. Consolidate what was approved and respect the dependencies. Answer every reviewer finding in the handoff as a short table — finding, then 'fixed' with the file and line, or 'not fixed' with the reason — and say plainly when you changed nothing and why. Write under work/ only when a change is actually needed. Write work/wiki.md even when no code changed: it records what you verified and what the human uses now."
       ;;
     supervise)
       brief="$brief This phase is a reading, not a change: do not edit code, do not open or close issues, do not approve or merge anything. Read the issue thread, the specification and the pull request thread, and answer the human's question only from what you can verify. The specification is the newest comment in the issue that begins with Specification; when there is none, say 'no specification' and treat the issue body as the only requirement. A file named SPEC.md in the clone is the repository's own document, not this task's. Write the handoff in exactly these sections: '## What I read'; '## Traceability', one line per acceptance criterion with the evidence that meets it or the gap; '## Handoff gaps', naming the role and the artefact it did not deliver; '## Open questions for the human'; '## What I could not verify'. End with: this is a reading, not an approval; the merge is yours."
@@ -426,21 +447,22 @@ if [ "${args[0]:-}" = "task" ]; then
     return "${PIPESTATUS[0]}"
   }
   set +e
-  # A phase is done when its handoff is on disk. pi writes the document and can then spend half
-  # an hour producing the closing message — nothing reads it, and the lock it holds is the
-  # factory's one run. A short grace lets the model finish its sentence, then the phase stops;
-  # the unit's exit takes the cage with it, and the state says done because the document exists.
+  # A phase is done when its handoff and (except curate) its wiki are on disk. pi writes
+  # the documents and can then spend half an hour producing the closing message — nothing
+  # reads it, and the lock it holds is the factory's one run. A short grace lets the model
+  # finish its sentence, then the phase stops; the unit's exit takes the cage with it, and
+  # the state says done because the documents exist.
   run_with_watch() {
     run_pi "$1" &
     pi_pid=$!
     while kill -0 "$pi_pid" 2>/dev/null; do
-      if [ -s "$task_dir/$handoff" ] && [ -s "$task_dir/work/wiki.md" ]; then
+      if task_docs_ok "$phase" "$task_dir" "$handoff"; then
         sleep 20
         if kill -0 "$pi_pid" 2>/dev/null; then
           kill -TERM "$pi_pid" 2>/dev/null
           sleep 5
           kill -KILL "$pi_pid" 2>/dev/null
-          printf 'pi-run: the handoff is on disk; pi stopped after writing it\n' | tee -a "$console"
+          printf 'pi-run: the phase documents are on disk; pi stopped after writing them\n' | tee -a "$console"
           wait "$pi_pid" 2>/dev/null
           return 0
         fi
@@ -459,53 +481,37 @@ if [ "${args[0]:-}" = "task" ]; then
   # keepalive can also starve pi's 300 s stream-idle limit: "Stream produced no non-ping SSE
   # event within 300000ms". Both are gateway faults, not the phase's, and one fresh session is
   # the whole remedy; the retry is named in the console.
-  if [ ! -f "$task_dir/$handoff" ] &&
+  if ! task_docs_ok "$phase" "$task_dir" "$handoff" &&
     grep -qs '"responseModel":"keepalive"' "$task_dir/sessions/"*"$sid"*.jsonl; then
     sid="$sid-r2"
     echo "pi-run: the gateway closed with a keepalive completion; retrying the phase once (session $sid)" | tee -a "$console"
+    task_reset "$task_dir" "$handoff"
     set +e
     run_with_watch "$sid"
     rc=$?
     set -e
   fi
 
-  # done is the handoff file, not the exit code alone: pi can exit 0 without writing it.
-  # A missing handoff turns the exit non-zero so the service reads failed, and 4 is the
-  # code that says "pi finished, the document did not".
-  run_state=done
-  run_error=
-  # A phase that cannot decide does not invent an answer: it writes work/BLOCKED.md and stops.
-  # The state is failed so nothing lands, and the question is what the failure note quotes;
-  # 5 is the code that says "the phase asks the human".
-  if [ -f "$task_dir/work/BLOCKED.md" ]; then
-    run_state=failed
-    run_error="the phase asks the human: $(head -c 600 "$task_dir/work/BLOCKED.md" | tr '\n' ' ')"
-    rc=5
-  # A truncation is a state of its own: pi exits non-zero when its output cap cuts the
-  # answer, so without this the record would say "failed" and hide the cause. `pi-land`
-  # refuses to land a "degenerated" record (DECISIONS.md, 2026-12-08, D5), and the console
-  # is the only place the sentence survives — pi writes no verdict for a task.
-  elif grep -q -e 'Response was truncated' -e 'the model reached its output token limit' "$console" 2>/dev/null; then
-    run_state=degenerated
-    run_error="degenerated: pi stopped at its output token limit; the phase is not landable; console $console"
-  elif [ "$rc" -eq 0 ] && [ ! -f "$task_dir/$handoff" ]; then
-    run_state=failed
-    run_error="no handoff: $task_dir/$handoff does not exist; the phase ended without its document"
-    rc=4
-  # The cap is not the phase's verdict. pi writes its document and can spend minutes producing
-  # the closing message; timeout(1) answers 124 and systemd's backstop 137. A non-empty handoff
-  # is the contract — `pi-run task` exits 0 only when it exists — so the phase is done.
-  elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-    if [ -s "$task_dir/$handoff" ]; then
-      run_state=done
-      rc=0
-      printf 'pi-run: the cap closed pi after the handoff was written; the phase is done\n' | tee -a "$console"
+  pi_rc=$rc
+  artifact_id=$run_id
+  if [ -z "$artifact_id" ]; then
+    artifact_id="manual-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  fi
+  task_result "$phase" "$rc" "$task_dir" "$handoff" "$console"
+  run_state=$TASK_RESULT_STATE
+  rc=$TASK_RESULT_RC
+  run_error=$TASK_RESULT_ERROR
+  if [ "$run_state" = done ] && task_requires_wiki "$phase"; then
+    if task_snapshot_wiki "$task_dir" "$artifact_id"; then
+      :
     else
       run_state=failed
-      run_error="the cap closed the phase before its handoff: $task_dir/$handoff is missing or empty"
+      run_error="no wiki snapshot: $task_dir/artifacts/$artifact_id/wiki.md could not be kept"
+      rc=6
     fi
-  elif [ "$rc" -ne 0 ]; then
-    run_state=failed
+  fi
+  if [ "$run_state" = done ] && { [ "$pi_rc" -eq 124 ] || [ "$pi_rc" -eq 137 ]; }; then
+    printf 'pi-run: the cap closed pi after its documents were written; the phase is done\n' | tee -a "$console"
   fi
   if [ "$run_state" = done ]; then
     printf 'task done: %s/%s\n' "$task" "$phase" | tee -a "$console"

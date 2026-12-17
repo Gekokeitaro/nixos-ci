@@ -49,15 +49,18 @@
     ]
   );
 
+  taskDocs = builtins.readFile ./lib/task-docs.sh;
   piRun = pkgs.writeShellScriptBin "pi-run" (
     lib.replaceStrings
-    ["@ROOT@" "@SYSTEMD@" "@RUN_PATH@" "@HARNESS_REV@" "@EXTENSIONS@"]
+    ["@ROOT@" "@LOCK@" "@SYSTEMD@" "@RUN_PATH@" "@HARNESS_REV@" "@EXTENSIONS@" "@TASK_DOCS@"]
     [
       root
+      lock
       "${pkgs.systemd}"
       runPath
       cfg.harnessRev
       (builtins.toJSON cfg.extensions)
+      taskDocs
     ]
     (builtins.readFile ./lib/pi-run.sh)
   );

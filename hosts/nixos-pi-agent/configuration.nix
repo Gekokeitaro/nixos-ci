@@ -136,8 +136,8 @@ in {
   };
 
   # pi-land: the only actor allowed to push a factory phase. No service and no
-  # port — n8n reaches it over SSH as nixos-pi-agent and runs `sudo pi-land …`
-  # (wheel is NOPASSWD here). It sits in systemPackages, not the user's, because
+  # port — the factory connects as `n8n` under the sudo rules below.
+  # It sits in systemPackages because
   # sudo's secure_path never looks at a user profile: a `pi-land` there would be
   # unresolvable exactly where n8n needs it. Its own user so the Forgejo token at
   # /var/lib/pi-land/token (0400, the sops secret `pi-land-token`, repository
@@ -184,10 +184,8 @@ in {
   # n8n's own login. The door used to arrive as `nixos-pi-agent`, a `wheel` user with NOPASSWD on
   # everything: a compromised n8n — an unauthenticated webhook on the LAN, a container of a few
   # hundred megabytes — was root here, with no cage and no fence. The key is the same one n8n
-  # already holds; only the account it opens changes. The sudoers names what the door actually
-  # runs: `pi-land` as root (prep, issue, wiki) and, as `pi-land`, the binary, `test` and `sh -c`.
-  # The residual is honest: `sh -c` is "anything as pi-land", an unprivileged user whose only power
-  # is a Forgejo token that writes issues and pull requests.
+  # already holds; only the account it opens changes. Root is used only to prep a task clone;
+  # every Forgejo and label operation runs as `pi-land` and authenticates inside `pi-land`.
   users.users.n8n = {
     isNormalUser = true;
     home = "/var/lib/n8n";
@@ -203,7 +201,8 @@ in {
       runAs = "root";
       commands = [
         {
-          command = "/run/current-system/sw/bin/pi-land";
+          # Only prep runs as root; arguments are matched so no other verb can be reached.
+          command = "/run/current-system/sw/bin/pi-land prep *";
           options = ["NOPASSWD"];
         }
       ];
@@ -214,14 +213,6 @@ in {
       commands = [
         {
           command = "/run/current-system/sw/bin/pi-land";
-          options = ["NOPASSWD"];
-        }
-        {
-          command = "/run/current-system/sw/bin/test";
-          options = ["NOPASSWD"];
-        }
-        {
-          command = "/run/current-system/sw/bin/sh";
           options = ["NOPASSWD"];
         }
       ];

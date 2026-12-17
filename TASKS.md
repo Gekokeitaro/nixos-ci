@@ -103,11 +103,12 @@ What is still missing or open:
   loading a model and reading its errors. Give it a DHCP reservation on the router (MAC → IP) so
   the lease cannot move; while it is a lease, something else may take `.100` and the UI stops
   loading while the factory keeps working. A second device that needs the UI gets its own line.
+- **`#44`: verify the factory cutover before enabling the door and curator.**
+  Check the pinned CLI and the SSH credential together as described in
+  [Bringing it up](n8n/coreapi/README.md#bringing-it-up). See [ADR 0020](docs/adr/0020-factory-wiki-and-permissions.md).
 - **`#82`: n8n has its own login (closed 2026-12-14).**
-  `hosts/nixos-pi-agent/configuration.nix` adds the `n8n` user, holding the key n8n already has,
-  with a sudoers that names only `pi-land` as root and `pi-land`/`test`/`sh -c` as `pi-land`. The
-  key was then removed from `nixos-pi-agent`: `/etc/ssh/authorized_keys.d/nixos-pi-agent` has six
-  keys and not that one, and `/etc/ssh/authorized_keys.d/n8n` has it. Measured as `n8n`: `pi-land`
+  At closure, sudoers allowed `pi-land` as root and `pi-land`, `test` and `sh` as `pi-land`.
+  The factory key moved from `nixos-pi-agent` to `n8n`. Measured then as `n8n`: `pi-land`
   runs, while `cat /etc/shadow` and `id` as `pi-land` answer *a password is required*. One drift
   found on the way: a hand-written `~/.ssh/authorized_keys` dated 2026-12-10 still carried the key
   and sshd reads it before the managed file, so it was shredded — the managed file is the only
