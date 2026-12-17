@@ -103,9 +103,6 @@ What is still missing or open:
   loading a model and reading its errors. Give it a DHCP reservation on the router (MAC → IP) so
   the lease cannot move; while it is a lease, something else may take `.100` and the UI stops
   loading while the factory keeps working. A second device that needs the UI gets its own line.
-- **`#44`: verify the factory cutover before enabling the door and curator.**
-  Check the pinned CLI and the SSH credential together as described in
-  [Bringing it up](n8n/coreapi/README.md#bringing-it-up). See [ADR 0020](docs/adr/0020-factory-wiki-and-permissions.md).
 - **`#82`: n8n has its own login (closed 2026-12-14).**
   At closure, sudoers allowed `pi-land` as root and `pi-land`, `test` and `sh` as `pi-land`.
   The factory key moved from `nixos-pi-agent` to `n8n`. Measured then as `n8n`: `pi-land`
