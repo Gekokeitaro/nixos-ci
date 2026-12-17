@@ -9,7 +9,11 @@ in {
   users.users.nixos-radiance = {
     isNormalUser = true;
     extraGroups = ["wheel"];
-    openssh.authorizedKeys.keys = [sshKeys.pablo sshKeys.nixosCiMay2026];
+    openssh.authorizedKeys.keys = [
+      sshKeys.pablo
+      sshKeys.nixosCiMay2026
+      sshKeys.deployRunner
+    ];
   };
   users.groups.radiance = {};
   users.users.radiance = {
@@ -21,6 +25,7 @@ in {
     inherit pkgs;
     extra = [radiance pkgs.rocmPackages.rocminfo];
   };
+  nix.settings.trusted-users = ["nixos-radiance"];
   system.stateVersion = "26.05";
   systemd.tmpfiles.rules = ["d /models 0755 root root -"];
   systemd.services.radiance = {

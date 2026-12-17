@@ -26,7 +26,11 @@ Bind the model directory at `/models` read-only (`ro=1`); make the file
 readable by the guest service user. Do not mount the host's whole `/dev`.
 
 Log in as `nixos-radiance` by key. Run `sudo nix-channel --update` and
-clone this repository inside the guest for later changes. From its root:
+clone this repository inside the guest for later changes. Later deploys run
+from Forgejo: dispatch `deploy-radiance.yml` on `main` (it switches the host
+over SSH as `nixos-radiance`); the first application of a new
+`deployRunner` key is still manual, because a key cannot deploy itself.
+From its root:
 
 ```bash
 sudo nixos-rebuild switch --flake .#nixos-radiance

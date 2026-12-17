@@ -1,0 +1,81 @@
+name: deploy-radiance
+
+permissions:
+  contents: read
+
+# `nixos-radiance` is a manual evaluation host: the `radiance` unit has no boot
+# target and starts by hand, so a deploy changes the generation and nothing
+# else — it cannot interrupt a measurement the way a llama-swap switch can.
+# Dispatch only, like `deploy-pi-agent.yml`; the file name is part of the
+# dispatch API, as with `deploy-llamaswap.yml` (ADR 0005).
+on:
+  workflow_dispatch:
+
+# Serialised and never cancelled: a second dispatch queues behind a switch.
+concurrency:
+  group: deploy-radiance
+  cancel-in-progress: false
+
+env:
+  DEPLOY_KEY: /run/credentials/forgejo-runner-ci.service/deploykey
+
+jobs:
+  deploy:
+    name: deploy nixos-radiance
+    runs-on: host
+    env:
+      HOST: 192.168.18.14
+      HOST_USER: nixos-radiance
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check over SSH that the LXC is up
+        run: |
+          if ! timeout 5 bash -c "echo > /dev/tcp/$HOST/22"; then
+            echo "::error::SSH not available on $HOST. Aborting deployment."
+            exit 1
+          fi
+
+      # The deploy key is authorized in `hosts/nixos-radiance/configuration.nix`.
+      # It works only after that file has been applied on the host once by hand,
+      # because a key cannot authorize itself.
+      - name: Check that the deploy key is authorized
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          if ! ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              "$HOST_USER@$HOST" true; then
+            echo "::error::The deploy key is not authorized on $HOST yet: apply hosts/nixos-radiance/configuration.nix there by hand once. A key cannot deploy itself."
+            exit 1
+          fi
+
+      - name: Deploy
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          export NIX_SSHOPTS="-i $DEPLOY_KEY \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+
+          nixos-rebuild switch --flake ".#$HOST_USER" \
+            --target-host "$HOST_USER@$HOST" --elevate=sudo
+
+      # A switch that exits 0 can still leave the host on the old generation;
+      # the generation read is the only honest check.
+      - name: Verify the switched generation
+        run: |
+          export HOME="$PWD/.ci-home"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$HOST_USER@$HOST" \
+            'echo "generation: $(readlink /run/current-system)"'

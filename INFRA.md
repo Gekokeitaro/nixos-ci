@@ -18,7 +18,7 @@ unverified; only numbered rows opt in to [ADR 0015](docs/adr/0015-pve-static-ipv
 |---|---|---|---|---|---|
 | `nixos-ci` | 107 | Build host + Forgejo runners | `192.168.18.10` | none | `nixos-forgejo` (`192.168.18.31:3000`) |
 | `nixos-forgejo` | 301 | Forgejo + Actions | `192.168.18.31` | 3000 | none |
-| `nixos-radiance` | — | [Manual Radiance evaluation](hosts/nixos-radiance/README.md) | unassigned | 8000 (loopback only) | Proxmox KFD + render node, read-only model mount |
+| `nixos-radiance` | 112 | [Manual Radiance evaluation](hosts/nixos-radiance/README.md) | `192.168.18.14` | 22, 8000 (loopback only) | Proxmox KFD + render node, read-only `/models` mount |
 | `nixos-llamaswap-rocm` | 111 | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080, 8098 | Proxmox GPU passthrough; 8098 is `benchapi` (reachable only from `192.168.18.22`, i.e. n8n) |
 | `nixos-llamaswap-vulkan` | — | llama.cpp on Vulkan, bench only | `192.168.18.12` | 8080 | Proxmox GPU passthrough (shared with the ROCm host; never serves, `docs/adr/0006`) |
 | `nixos-omniroute` | 302 | OmniRoute AI gateway | `192.168.18.32` | 20128 | `nixos-llamaswap-rocm` (8080) |
