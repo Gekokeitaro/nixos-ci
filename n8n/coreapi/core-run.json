@@ -625,7 +625,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land test -d /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/clone || /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task {{ $('Evento').first().json.task }} -repo '{{ $('Evento').first().json.clone_url }}'\necho prepped",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item clone)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\nif [ \"$answer\" = no ]; then\n  /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task \"$TASK\" -repo '{{ String($('Evento').first().json.clone_url).replace(/'/g, \"'\\\\''\") }}'\nfi\necho prepped",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -641,14 +641,16 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }}",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -664,7 +666,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "POST /runs (plan)",
@@ -842,7 +846,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/SPEC.md ]; then echo spec; else echo opinion; fi'",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item work/SPEC.md)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\nif [ \"$answer\" = yes ]; then echo spec; else echo opinion; fi",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -858,14 +862,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nL=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/labels\" | sed 's/},{/}\\n{/g' | grep '\"name\":\"pi:plan\"' | sed -E 's/.*\"id\":([0-9]+).*/\\1/')\nif [ -n \"$L\" ]; then\n  code=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -o /dev/null -w '%{http_code}' -X DELETE -H @- \"$API/issues/{{ $('Evento').first().json.number }}/labels/$L\")\n  case \"$code\" in\n    2*) echo removed ;;\n    404) echo already-gone ;;\n    *) echo \"cannot remove pi:plan: HTTP $code\" >&2; exit 1 ;;\n  esac\nelse\n  echo no-label\nfi",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land labels -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -action remove-plan",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -881,14 +886,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/plan.md ]; then /run/current-system/sw/bin/pi-land comment -role planner -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -file handoff/plan.md; else echo no-handoff; exit 1; fi'",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land comment -role planner -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -file handoff/plan.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -904,7 +910,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "Guardar plan",
@@ -1034,7 +1042,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\n# A build or a supervise can be the first phase of a task: a PR that closes an issue nobody planned,\n# a replayed approval. The chain has no Prep of its own, so the sync makes the tree first; without\n# it the phase dies on /work/<task>/clone (PR 28, 2026-12-12).\nTASK='{{ String($('Evento').first().json.task || '').replace(/'/g, '') }}'\n# The test runs as pi-land: the login user cannot traverse the task dir (0770, group pi-runner),\n# so a bare -d always says \"missing\" and prep then refuses a clone that is already there.\nif ! /run/wrappers/bin/sudo -n -u pi-land test -d \"/var/lib/pi-agent/work/$TASK/clone\"; then\n  /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task \"$TASK\" -repo '{{ String($('Evento').first().json.clone_url || '').replace(/'/g, '') }}'\nfi\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n {{ Number($('Evento').first().json.number) }}\n",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item clone)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\nif [ \"$answer\" = no ]; then\n  /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task \"$TASK\" -repo '{{ String($('Evento').first().json.clone_url).replace(/'/g, \"'\\\\''\") }}'\nfi\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'\n",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1050,7 +1058,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "Guardar run impl",
@@ -1195,7 +1205,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land -task {{ $('Evento').first().json.task }} -clone /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/clone -phase implement -branch task/{{ $('Evento').first().json.task }} -issue {{ $('Evento').first().json.number }} -forgejo http://192.168.18.31:3000/api/v1",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -clone /var/lib/pi-agent/work/'{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'/clone -phase implement -branch task/'{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -issue '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -forgejo http://192.168.18.31:3000/api/v1",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1211,7 +1221,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "PR del land",
@@ -1231,7 +1243,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }}",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('PR del land').first().json.pr).replace(/'/g, \"'\\\\''\") }}'",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1247,7 +1259,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "Cuerpo review",
@@ -1438,7 +1452,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/review.md ]; then /run/current-system/sw/bin/pi-land comment -role reviewer -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }} -file handoff/review.md; else echo no-handoff; exit 1; fi'",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land comment -role reviewer -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('PR del land').first().json.pr).replace(/'/g, \"'\\\\''\") }}' -file handoff/review.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1454,14 +1468,16 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }}",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('PR del land').first().json.pr).replace(/'/g, \"'\\\\''\") }}'",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1477,7 +1493,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "Cuerpo integrate",
@@ -1668,7 +1686,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -n \"$(find /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work -mindepth 1 -print -quit)\" ]; then echo yes; else echo no; fi'",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item work)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\necho \"$answer\"",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1684,14 +1702,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land -task {{ $('Evento').first().json.task }} -clone /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/clone -phase integrate -branch task/{{ $('Evento').first().json.task }} -issue {{ $('Evento').first().json.number }} -forgejo http://192.168.18.31:3000/api/v1",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -clone /var/lib/pi-agent/work/'{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'/clone -phase integrate -branch task/'{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -issue '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -forgejo http://192.168.18.31:3000/api/v1",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1707,14 +1726,16 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/integrate.md ]; then /run/current-system/sw/bin/pi-land comment -role integrator -task {{ $('Evento').first().json.task }} -n {{ $('PR del land').first().json.pr }} -file handoff/integrate.md; else echo no-handoff; exit 1; fi'",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land comment -role integrator -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('PR del land').first().json.pr).replace(/'/g, \"'\\\\''\") }}' -file handoff/integrate.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1730,7 +1751,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "Guardar build",
@@ -1802,7 +1825,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nRID='{{ $('Guardar run').isExecuted ? $('Guardar run').first().json.run_id : ($('Guardar run impl').isExecuted ? $('Guardar run impl').first().json.run_id : ($('Guardar run rev').isExecuted ? $('Guardar run rev').first().json.run_id : ($('Guardar run int').isExecuted ? $('Guardar run int').first().json.run_id : 'none'))) }}'\nEXEC='{{ $execution.id }}'\nDETAIL='{{ String($('Detalle plan').first().json.detail || '').replace(/'/g, '').replace(/\\s+/g, ' ').slice(0, 300) }}'\nQ=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/BLOCKED.md 2>/dev/null | tr '\\n' ' ' | cut -c1-300)\nMSG=\"The factory stopped on task {{ $('Evento').first().json.task }}. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Detail: $DETAIL\"\nif [ -n \"$Q\" ]; then\n  DETAIL=\"$Q\"\n  MSG=\"The phase asks the human: $Q\n\nAnswer in a comment. If the answer changes the specification, keep pi:plan and comment again so the planner recalculates it; otherwise remove pi:needs-human and comment again with pi:plan, and the planner closes the dialogue with your answer.\"\nfi\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\nL=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/labels\" | sed 's/},{/}\\n{/g' | grep '\"name\":\"pi:needs-human\"' | sed -E 's/.*\"id\":([0-9]+).*/\\1/')\nif [ -n \"$L\" ]; then\n  printf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"{\\\"labels\\\":[$L]}\" \"$API/issues/{{ $('Evento').first().json.number }}/labels\"\nfi\necho noted",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nEXEC='{{ String($execution.id).replace(/'/g, \"'\\\\''\") }}'\nDETAIL='{{ String(String($('Detalle plan').first().json.detail || '').replace(/\\s+/g, ' ').slice(0, 300)).replace(/'/g, \"'\\\\''\") }}'\nRID='{{ String($('Guardar run int').isExecuted ? $('Guardar run int').first().json.run_id : ($('Guardar run rev').isExecuted ? $('Guardar run rev').first().json.run_id : ($('Guardar run impl').isExecuted ? $('Guardar run impl').first().json.run_id : ($('Guardar run').isExecuted ? $('Guardar run').first().json.run_id : ('none'))))).replace(/'/g, \"'\\\\''\") }}'\nQ=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item blocked)\nMSG=\"The factory stopped on task $TASK. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Detail: $DETAIL\"\nif [ -n \"$Q\" ]; then\n  MSG=\"The phase asks the human: $Q\n\nAnswer in a comment. If the answer changes the specification, keep pi:plan and comment again so the planner recalculates it; otherwise remove pi:needs-human and comment again with pi:plan, and the planner closes the dialogue with your answer.\"\nfi\nprintf '%s' \"$MSG\" | /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land notify -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land labels -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -action needs-human",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1818,14 +1841,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nEXEC='{{ $execution.id }}'\nDETAIL='{{ String($('Detalle build').first().json.detail || '').replace(/'/g, '').replace(/\\s+/g, ' ').slice(0, 300) }}'\nDECISION='{{ String($('Evento').first().json.decision).replace(/[^a-z]/g, '') }}'\nif [ \"$DECISION\" = supervise ]; then\n  RID='{{ $('Guardar run sup').isExecuted ? ($('Guardar run sup').first().json.run_id || 'none') : 'none' }}'\n  MSG=\"> **supervisor** — task {{ $('Evento').first().json.task }}\n\nSupervisor failed. Detail: $DETAIL. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Mention @pi-bot again to retry.\"\n  FLAGS=-fsS\nelse\n  FLAGS=-s\n  RID='{{ $('Guardar run').isExecuted ? $('Guardar run').first().json.run_id : ($('Guardar run impl').isExecuted ? $('Guardar run impl').first().json.run_id : ($('Guardar run rev').isExecuted ? $('Guardar run rev').first().json.run_id : ($('Guardar run int').isExecuted ? $('Guardar run int').first().json.run_id : 'none'))) }}'\n  Q=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/BLOCKED.md 2>/dev/null | tr '\\n' ' ' | cut -c1-300)\n  MSG=\"The factory stopped on task {{ $('Evento').first().json.task }}. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Detail: $DETAIL\"\n  if [ -n \"$Q\" ]; then\n    DETAIL=\"$Q\"\n    MSG=\"The phase asks the human: $Q\n\nAnswer in a comment. If the answer changes the specification, add pi:plan and comment again so the planner recalculates it; otherwise remove pi:needs-human and apply pi:approved again to rerun the phase with the same specification.\"\n  fi\nfi\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl \"$FLAGS\" -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\nif [ \"$DECISION\" = supervise ]; then exit 0; fi\nL=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/labels\" | sed 's/},{/}\\n{/g' | grep '\"name\":\"pi:needs-human\"' | sed -E 's/.*\"id\":([0-9]+).*/\\1/')\nif [ -n \"$L\" ]; then\n  printf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"{\\\"labels\\\":[$L]}\" \"$API/issues/{{ $('Evento').first().json.number }}/labels\"\nfi\necho noted",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nEXEC='{{ String($execution.id).replace(/'/g, \"'\\\\''\") }}'\nDETAIL='{{ String(String($('Detalle build').first().json.detail || '').replace(/\\s+/g, ' ').slice(0, 300)).replace(/'/g, \"'\\\\''\") }}'\nif [ '{{ String($('Evento').first().json.decision).replace(/'/g, \"'\\\\''\") }}' = supervise ]; then\n  RID='{{ String($('Guardar run sup').isExecuted ? ($('Guardar run sup').first().json.run_id || 'none') : 'none').replace(/'/g, \"'\\\\''\") }}'\n  MSG=\"> **supervisor** — task $TASK\n\nSupervisor failed. Detail: $DETAIL. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Mention @pi-bot again to retry.\"\n  printf '%s' \"$MSG\" | /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land notify -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'\n  exit 0\nfi\nRID='{{ String($('Guardar run int').isExecuted ? $('Guardar run int').first().json.run_id : ($('Guardar run rev').isExecuted ? $('Guardar run rev').first().json.run_id : ($('Guardar run impl').isExecuted ? $('Guardar run impl').first().json.run_id : ($('Guardar run').isExecuted ? $('Guardar run').first().json.run_id : ('none'))))).replace(/'/g, \"'\\\\''\") }}'\nQ=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item blocked)\nMSG=\"The factory stopped on task $TASK. Run: $RID. n8n execution: http://192.168.18.22:5678/workflow/j3hu5eE7KVHm7tRc/executions/$EXEC. Detail: $DETAIL\"\nif [ -n \"$Q\" ]; then\n  MSG=\"The phase asks the human: $Q\n\nAnswer in a comment. If the answer changes the specification, add pi:plan and comment again so the planner recalculates it; otherwise remove pi:needs-human and apply pi:approved again to rerun the phase with the same specification.\"\nfi\nprintf '%s' \"$MSG\" | /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land notify -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land labels -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -action needs-human",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -1841,7 +1865,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -1915,7 +1940,7 @@
         "resource": "command",
         "operation": "execute",
         "cwd": "/",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/SPEC.md ]; then /run/current-system/sw/bin/pi-land comment -role planner -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -spec -file work/SPEC.md; else echo no-handoff; exit 1; fi'"
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land comment -role planner -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -spec -file work/SPEC.md"
       },
       "type": "n8n-nodes-base.ssh",
       "typeVersion": 1,
@@ -1930,7 +1955,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "name": "¿Cerrada?",
@@ -2290,7 +2317,7 @@
           "conditions": [
             {
               "id": "c--sync-ok-",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2323,7 +2350,7 @@
           "conditions": [
             {
               "id": "c--sync-build-ok-",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2356,7 +2383,7 @@
           "conditions": [
             {
               "id": "c--sync-pr-ok-",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2389,7 +2416,7 @@
           "conditions": [
             {
               "id": "c--sync-pr-ok-",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2422,7 +2449,7 @@
           "conditions": [
             {
               "id": "c-1",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2521,7 +2548,7 @@
           "conditions": [
             {
               "id": "c-4",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2554,7 +2581,7 @@
           "conditions": [
             {
               "id": "c-5",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2587,7 +2614,7 @@
           "conditions": [
             {
               "id": "c-6",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2620,7 +2647,7 @@
           "conditions": [
             {
               "id": "c-7",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2653,7 +2680,7 @@
           "conditions": [
             {
               "id": "c-8",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2686,7 +2713,7 @@
           "conditions": [
             {
               "id": "c-9",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2725,7 +2752,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nMSG=\"The build did not start: {{ String($('Estado plan').first().json.reason || 'the plan gate refused it').replace(/\"/g, '').replace(/\\\\/g, '').replace(/\\s+/g, ' ').slice(0, 200) }}.\"\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "command": "=set -eu\nMSG='The build did not start: ''{{ String(String($('Estado plan').first().json.reason || 'the plan gate refused it').slice(0, 200)).replace(/'/g, \"'\\\\''\") }}'.\nprintf '%s' \"$MSG\" | /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land notify -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -2741,7 +2768,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -2970,7 +2998,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nif /run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/SPEC.md; then\n  if /run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/new-issues.md; then\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land issue -task {{ $('Evento').first().json.task }} -file work/new-issues.md -append work/SPEC.md\n  elif /run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/new-issue.md; then\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land issue -task {{ $('Evento').first().json.task }} -file work/new-issue.md -append work/SPEC.md\n  else\n    echo no-issue\n  fi\nelse\n  echo no-spec\nfi",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item work/SPEC.md)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\nif [ \"$answer\" = no ]; then echo no-spec; exit 0; fi\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item work/new-issues.md)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\nif [ \"$answer\" = yes ]; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land issue -task \"$TASK\" -file work/new-issues.md -append work/SPEC.md\nelse\n  answer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item work/new-issue.md)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\n  if [ \"$answer\" = yes ]; then\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land issue -task \"$TASK\" -file work/new-issue.md -append work/SPEC.md\n  else\n    echo no-issue\n  fi\nfi",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -2986,7 +3014,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3000,7 +3030,7 @@
           "conditions": [
             {
               "id": "c-issue-ok",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -3090,7 +3120,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nMSG=\"The integration was skipped: the pull request is not open (state: {{ $json.state || 'unknown' }}).\"\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "command": "=set -eu\nMSG='The integration was skipped: the pull request is not open (state: ''{{ String($json.state || 'unknown').replace(/'/g, \"'\\\\''\") }}'').'\nprintf '%s' \"$MSG\" | /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land notify -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3106,7 +3136,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -3190,7 +3221,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nMSG=\"The build did not start: this issue waits for {{ $json.blocked || 'another issue' }}.\"\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"$API/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "command": "=set -eu\nMSG='The build did not start: this issue waits for ''{{ String($json.blocked || 'another issue').replace(/'/g, \"'\\\\''\") }}'.\nprintf '%s' \"$MSG\" | /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land notify -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3206,7 +3237,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -3246,14 +3278,14 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\nT=$(/run/wrappers/bin/sudo -n cat /var/lib/coreapi/token)\nIDS=$(printf '%s\\n' \"Authorization: Bearer $T\" | curl -s -H @- http://127.0.0.1:8097/runs | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>{const v=JSON.parse(s);const a=v.runs||v;process.stdout.write(a.filter(r=>r&&r.stage===\"task\"&&(r.state===\"running\"||r.state===\"queued\")).map(r=>r.id).join(\" \"))})')\nif [ -z \"$IDS\" ]; then\n  MSG=\"pi:cancel: nothing was running.\"\nelse\n  for id in $IDS; do\n    code=$(printf '%s\\n' \"Authorization: Bearer $T\" | curl -s -o /dev/null -w '%{http_code}' -X POST -H @- \"http://127.0.0.1:8097/runs/$id/cancel\")\n    echo \"cancel $id: $code\"\n  done\n  MSG=\"pi:cancel: stopped $IDS. Remove pi:cancel to let the factory move again.\"\nfi\nT2=$(/run/wrappers/bin/sudo -n -u pi-land cat /var/lib/pi-land/token)\nBODY=$(printf '%s' \"$MSG\" | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>process.stdout.write(JSON.stringify({body:s})))')\nprintf '%s\\n' \"Authorization: token $T2\" \"Content-Type: application/json\" | curl -s -o /dev/null -X POST -H @- -d \"$BODY\" \"http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}/issues/{{ $('Evento').first().json.number }}/comments\"\necho noted",
+        "command": "=set -eu\nprintf '%s' '{{ String($json.message).replace(/'/g, \"'\\\\''\") }}' | /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land notify -repo-slug '{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
       "typeVersion": 1,
       "position": [
-        1640,
-        60
+        2860,
+        -360
       ],
       "id": "cancelar-runs",
       "name": "Cancelar runs",
@@ -3262,7 +3294,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -3334,7 +3367,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set -eu\n# A build or a supervise can be the first phase of a task: a PR that closes an issue nobody planned,\n# a replayed approval. The chain has no Prep of its own, so the sync makes the tree first; without\n# it the phase dies on /work/<task>/clone (PR 28, 2026-12-12).\nTASK='{{ String($('Evento').first().json.task || '').replace(/'/g, '') }}'\n# The test runs as pi-land: the login user cannot traverse the task dir (0770, group pi-runner),\n# so a bare -d always says \"missing\" and prep then refuses a clone that is already there.\nif ! /run/wrappers/bin/sudo -n -u pi-land test -d \"/var/lib/pi-agent/work/$TASK/clone\"; then\n  /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task \"$TASK\" -repo '{{ String($('Evento').first().json.clone_url || '').replace(/'/g, '') }}'\nfi\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n {{ Number($('Evento').first().json.number) }}\n# The supervisor reads the issue for its specification and the pull request for the change. A\n# mention on a PR syncs pr.md only, and the issue thread — where a Specification comment would live —\n# was never written (measured on PR 28, 2026-12-12: the supervisor borrowed the repo's SPEC.md).\nif [ \"$TASK\" != \"{{ Number($('Evento').first().json.number) }}\" ]; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n \"$TASK\"\nfi\n\n",
+        "command": "=set -eu\nTASK='{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}'\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task \"$TASK\" -item clone)\ncase \"$answer\" in yes|no) ;; *) exit 1 ;; esac\nif [ \"$answer\" = no ]; then\n  /run/wrappers/bin/sudo -n /run/current-system/sw/bin/pi-land prep -task \"$TASK\" -repo '{{ String($('Evento').first().json.clone_url).replace(/'/g, \"'\\\\''\") }}'\nfi\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}'\n# The supervisor reads the issue for its specification and the pull request for the change. A\n# mention on a PR syncs pr.md only, and the issue thread — where a Specification comment would live —\n# was never written (measured on PR 28, 2026-12-12: the supervisor borrowed the repo's SPEC.md).\nif [ \"$TASK\" != '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' ]; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land sync -task \"$TASK\" -n \"$TASK\"\nfi\n\n",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3350,7 +3383,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3364,7 +3399,7 @@
           "conditions": [
             {
               "id": "c-13",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -3641,7 +3676,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=/run/wrappers/bin/sudo -n -u pi-land sh -c 'cd / && if [ -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/handoff/supervise.md ]; then /run/current-system/sw/bin/pi-land comment -role supervisor -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -file handoff/supervise.md; else echo no-handoff; exit 1; fi'",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land comment -role supervisor -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -file handoff/supervise.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3657,7 +3692,9 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3671,7 +3708,7 @@
           "conditions": [
             {
               "id": "c-15",
-              "leftValue": "={{ Boolean(Number($json.code) === 0) }}",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -3729,7 +3766,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase plan -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -phase plan -file work/wiki.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3745,14 +3782,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase implement -pr {{ $('PR del land').first().json.pr }} -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -phase implement -pr '{{ String($('PR del land').first().json.pr).replace(/'/g, \"'\\\\''\") }}' -file work/wiki.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3768,14 +3806,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase review -pr {{ $('PR del land').first().json.pr }} -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -phase review -pr '{{ String($('PR del land').first().json.pr).replace(/'/g, \"'\\\\''\") }}' -file work/wiki.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3791,14 +3830,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.number }} -phase integrate -pr {{ $('PR del land').first().json.pr }} -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -phase integrate -pr '{{ String($('PR del land').first().json.pr).replace(/'/g, \"'\\\\''\") }}' -file work/wiki.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3814,14 +3854,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\n/run/wrappers/bin/sudo -n -u pi-land test -f /var/lib/pi-agent/work/{{ $('Evento').first().json.task }}/work/wiki.md\nif [ $? -eq 0 ]; then /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task {{ $('Evento').first().json.task }} -n {{ $('Evento').first().json.linked_issue || $('Evento').first().json.number }} -phase supervise -file work/wiki.md || echo \"wiki failed\" >&2; else echo no-wiki; fi",
+        "command": "=set -eu\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.linked_issue || $('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -phase supervise -file work/wiki.md",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3837,7 +3878,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -3870,7 +3912,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\nTASK='{{ String($('Evento').first().json.task || '').replace(/'/g, '') }}'\nN=$(( {{ Number($('Evento').first().json.linked_issue || $('Evento').first().json.task || 0) }} ))\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -refresh -pr {{ $('Evento').first().json.number }} -task \"$TASK\" -n \"$N\" -phase merge -forgejo http://192.168.18.31:3000/api/v1 -repo-slug '{{ $('Evento').first().json.repo }}'\nRC=$?\nif [ \"$RC\" -ne 0 ]; then echo \"wiki failed (exit $RC)\" >&2; fi\n# The merge also strips the factory labels from every issue it closed: the page's Status reads\n# the issue, so a leftover pi:* is visible in the wiki, and this node runs on every merge while the\n# label branch has been seen to skip it. PUT replaces the whole set, so the kept ids are listed.\nT=$(/run/wrappers/bin/sudo -n cat /var/lib/pi-land/token)\nAPI=http://192.168.18.31:3000/api/v1/repos/{{ $('Evento').first().json.repo }}\nfor NUM in {{ ($('Evento').first().json.linked_issues || []).join(' ') }}; do\n  KEEP=$(printf '%s\\n' \"Authorization: token $T\" | curl -s -H @- \"$API/issues/$NUM/labels\" | sed 's/},{/}\\n{/g' | grep -v '\"name\":\"pi:' | sed -E 's/.*\"id\":([0-9]+).*/\\1/' | paste -sd, -)\n  printf '%s\\n' \"Authorization: token $T\" \"Content-Type: application/json\" |\n    curl -s -o /dev/null -X PUT -H @- -d \"{\\\"labels\\\":[$KEEP]}\" \"$API/issues/$NUM/labels\"\ndone\nexit 0",
+        "command": "=set -eu\nREPO='{{ String($('Evento').first().json.repo).replace(/'/g, \"'\\\\''\") }}'\nISSUES='{{ String(($('Evento').first().json.linked_issues || []).map(n => Number.isSafeInteger(n) && n > 0 ? n : 'invalid').join(' ')).replace(/'/g, \"'\\\\''\") }}'\nfor NUM in $ISSUES; do\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land labels -repo-slug \"$REPO\" -n \"$NUM\" -action clear-factory\ndone\n/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -refresh -pr '{{ String($('Evento').first().json.number).replace(/'/g, \"'\\\\''\") }}' -task '{{ String($('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -n '{{ String($('Evento').first().json.linked_issue || $('Evento').first().json.task).replace(/'/g, \"'\\\\''\") }}' -phase merge -forgejo http://192.168.18.31:3000/api/v1 -repo-slug \"$REPO\"",
         "cwd": "/"
       },
       "type": "n8n-nodes-base.ssh",
@@ -3886,7 +3928,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -3913,6 +3956,339 @@
       ],
       "id": "cerrar-issue",
       "name": "Cerrar issue"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Leer SPEC: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        200
+      ],
+      "id": "check-spec",
+      "name": "Check Leer SPEC"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Quitar pi:plan: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3440,
+        140
+      ],
+      "id": "check-unlabel",
+      "name": "Check Quitar pi:plan"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Leer work: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6280,
+        400
+      ],
+      "id": "check-touched",
+      "name": "Check Leer work"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Fallo plan: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        400
+      ],
+      "id": "check-fail-plan",
+      "name": "Check Fallo plan"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Fallo build: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        700
+      ],
+      "id": "check-fail-build",
+      "name": "Check Fallo build"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Aviso sin spec: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        700
+      ],
+      "id": "check-aviso-sin-spec",
+      "name": "Check Aviso sin spec"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Aviso PR: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        840
+      ],
+      "id": "check-aviso-pr",
+      "name": "Check Aviso PR"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Aviso bloqueada: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        560
+      ],
+      "id": "check-aviso-bloqueada",
+      "name": "Check Aviso bloqueada"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Cancelar runs: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -360
+      ],
+      "id": "check-cancelar-runs",
+      "name": "Check Cancelar runs"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar plan: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        1020
+      ],
+      "id": "check-documentar-plan",
+      "name": "Check Documentar plan"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar implement: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        700
+      ],
+      "id": "check-documentar-implement",
+      "name": "Check Documentar implement"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar review: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3160,
+        860
+      ],
+      "id": "check-documentar-review",
+      "name": "Check Documentar review"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar integrate: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5000,
+        780
+      ],
+      "id": "check-documentar-integrate",
+      "name": "Check Documentar integrate"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar sup: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        20
+      ],
+      "id": "check-documentar-sup",
+      "name": "Check Documentar sup"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Refrescar wiki: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        880
+      ],
+      "id": "check-refrescar-wiki",
+      "name": "Check Refrescar wiki"
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.18.24:8097/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 45000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "method": "GET"
+      },
+      "id": "cancel-list",
+      "name": "GET /runs (cancel)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        -480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "url": "=http://192.168.18.24:8097/runs/{{ $json.id }}/cancel",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 45000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "method": "POST"
+      },
+      "id": "cancel-post",
+      "name": "POST cancel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        -480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uzzxCTxX2LVhKgVE",
+          "name": "N8N to CoreAPI"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const runs = $json.body?.runs;\nconst failed = [{ json: { failed: true } }];\nif ($json.error || $json.statusCode !== 200 || !Array.isArray(runs)) return failed;\nconst ids = new Set();\nfor (const run of runs) {\n  if (!run || typeof run.stage !== 'string' || typeof run.state !== 'string') return failed;\n  if (run.stage !== 'task' || !['running', 'queued'].includes(run.state)) continue;\n  if (typeof run.id !== 'string' || !/^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$/.test(run.id)) return failed;\n  ids.add(run.id);\n}\nreturn ids.size ? [...ids].map(id => ({ json: { id } })) : [{ json: { empty: true } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -480
+      ],
+      "id": "cancel-select",
+      "name": "Seleccionar runs"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cancel-id",
+              "leftValue": "={{ Boolean($json.id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2200,
+        -480
+      ],
+      "id": "cancel-any",
+      "name": "¿Hay runs?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const selected = $('Seleccionar runs').all().map(item => item.json);\nif (selected[0].failed) return [{ json: { failed: true, message: 'pi:cancel: failed to list task runs.' } }];\nif (selected[0].empty) return [{ json: { failed: false, message: 'pi:cancel: nothing was running.' } }];\nconst replies = $input.all();\nlet failed = replies.length !== selected.length;\nconst lines = selected.map(({ id }, i) => {\n  const reply = replies[i]?.json;\n  const body = reply?.body;\n  const valid = !reply?.error && reply?.statusCode === 200 && body?.id === id && body.stage === 'task';\n  if (valid && body.state === 'cancelled') return 'stopped ' + id;\n  failed = true;\n  const state = valid && ['running', 'queued', 'done', 'failed', 'degenerated'].includes(body.state) ? body.state : 'unconfirmed';\n  return 'failed to cancel ' + id + ' (' + state + ')';\n});\nreturn [{ json: { failed, message: 'pi:cancel: ' + lines.join('; ') + '. Remove pi:cancel to let the factory move again.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -360
+      ],
+      "id": "cancel-summary",
+      "name": "Resumen cancel"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $('Resumen cancel').first().json;\nif (result.failed) throw new Error(result.message);\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -360
+      ],
+      "id": "cancel-result",
+      "name": "Resultado cancel"
     }
   ],
   "connections": {
@@ -4280,12 +4656,7 @@
       "main": [
         [
           {
-            "node": "Guardar plan",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Documentar plan",
+            "node": "Check Quitar pi:plan",
             "type": "main",
             "index": 0
           }
@@ -4704,7 +5075,7 @@
       "main": [
         [
           {
-            "node": "¿SPEC?",
+            "node": "Check Leer SPEC",
             "type": "main",
             "index": 0
           }
@@ -4715,7 +5086,7 @@
       "main": [
         [
           {
-            "node": "¿Tocó algo?",
+            "node": "Check Leer work",
             "type": "main",
             "index": 0
           }
@@ -5153,7 +5524,7 @@
       "main": [
         [
           {
-            "node": "Decisión",
+            "node": "Check Aviso sin spec",
             "type": "main",
             "index": 0
           }
@@ -5338,7 +5709,7 @@
       "main": [
         [
           {
-            "node": "Decisión",
+            "node": "Check Aviso PR",
             "type": "main",
             "index": 0
           }
@@ -5389,7 +5760,7 @@
       "main": [
         [
           {
-            "node": "Decisión",
+            "node": "Check Aviso bloqueada",
             "type": "main",
             "index": 0
           }
@@ -5400,7 +5771,7 @@
       "main": [
         [
           {
-            "node": "Cancelar runs",
+            "node": "GET /runs (cancel)",
             "type": "main",
             "index": 0
           }
@@ -5418,7 +5789,7 @@
       "main": [
         [
           {
-            "node": "Decisión",
+            "node": "Check Cancelar runs",
             "type": "main",
             "index": 0
           }
@@ -5654,7 +6025,7 @@
       "main": [
         [
           {
-            "node": "Sync PR",
+            "node": "Check Documentar implement",
             "type": "main",
             "index": 0
           }
@@ -5665,7 +6036,7 @@
       "main": [
         [
           {
-            "node": "Sync PR 2",
+            "node": "Check Documentar review",
             "type": "main",
             "index": 0
           }
@@ -5676,7 +6047,7 @@
       "main": [
         [
           {
-            "node": "Guardar build",
+            "node": "Check Documentar integrate",
             "type": "main",
             "index": 0
           }
@@ -5742,7 +6113,7 @@
       "main": [
         [
           {
-            "node": "Decisión",
+            "node": "Check Refrescar wiki",
             "type": "main",
             "index": 0
           }
@@ -5765,6 +6136,249 @@
         [
           {
             "node": "Refrescar wiki",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Leer SPEC": {
+      "main": [
+        [
+          {
+            "node": "¿SPEC?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Quitar pi:plan": {
+      "main": [
+        [
+          {
+            "node": "Guardar plan",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Documentar plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Leer work": {
+      "main": [
+        [
+          {
+            "node": "¿Tocó algo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallo plan": {
+      "main": [
+        [
+          {
+            "node": "Check Fallo plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallo build": {
+      "main": [
+        [
+          {
+            "node": "Check Fallo build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Aviso sin spec": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Aviso PR": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Aviso bloqueada": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Cancelar runs": {
+      "main": [
+        [
+          {
+            "node": "Resultado cancel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Documentar plan": {
+      "main": [
+        [
+          {
+            "node": "Check Documentar plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Documentar implement": {
+      "main": [
+        [
+          {
+            "node": "Sync PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Documentar review": {
+      "main": [
+        [
+          {
+            "node": "Sync PR 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Documentar integrate": {
+      "main": [
+        [
+          {
+            "node": "Guardar build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Documentar sup": {
+      "main": [
+        [
+          {
+            "node": "Check Documentar sup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Refrescar wiki": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /runs (cancel)": {
+      "main": [
+        [
+          {
+            "node": "Seleccionar runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seleccionar runs": {
+      "main": [
+        [
+          {
+            "node": "¿Hay runs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay runs?": {
+      "main": [
+        [
+          {
+            "node": "POST cancel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumen cancel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST cancel": {
+      "main": [
+        [
+          {
+            "node": "Resumen cancel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumen cancel": {
+      "main": [
+        [
+          {
+            "node": "Cancelar runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado cancel": {
+      "main": [
+        [
+          {
+            "node": "Decisión",
             "type": "main",
             "index": 0
           }

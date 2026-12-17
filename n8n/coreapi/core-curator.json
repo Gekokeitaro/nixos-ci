@@ -241,7 +241,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -264,7 +265,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -478,7 +480,7 @@
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/Architecture.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Architecture' -file 'work/wiki/Architecture.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"Architecture failed\" >&2; fi\n  echo \"Architecture rc=$RC\"\nelse\n  echo \"Architecture absent\"\nfi\nexit 0",
+        "command": "=set -eu\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task curator -item 'work/wiki/Architecture.md')\ncase \"$answer\" in\n  yes)\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Architecture' -file 'work/wiki/Architecture.md'\n    echo \"Architecture rc=0\" ;;\n  no) echo \"Architecture absent\" ;;\n  *) exit 1 ;;\nesac",
         "cwd": "/"
       },
       "name": "Publicar Architecture",
@@ -494,14 +496,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/How to Run.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'How to Run' -file 'work/wiki/How to Run.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"How to Run failed\" >&2; fi\n  echo \"How to Run rc=$RC\"\nelse\n  echo \"How to Run absent\"\nfi\nexit 0",
+        "command": "=set -eu\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task curator -item 'work/wiki/How to Run.md')\ncase \"$answer\" in\n  yes)\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'How to Run' -file 'work/wiki/How to Run.md'\n    echo \"How to Run rc=0\" ;;\n  no) echo \"How to Run absent\" ;;\n  *) exit 1 ;;\nesac",
         "cwd": "/"
       },
       "name": "Publicar How to Run",
@@ -517,14 +520,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/Decisions.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Decisions' -file 'work/wiki/Decisions.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"Decisions failed\" >&2; fi\n  echo \"Decisions rc=$RC\"\nelse\n  echo \"Decisions absent\"\nfi\nexit 0",
+        "command": "=set -eu\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task curator -item 'work/wiki/Decisions.md')\ncase \"$answer\" in\n  yes)\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Decisions' -file 'work/wiki/Decisions.md'\n    echo \"Decisions rc=0\" ;;\n  no) echo \"Decisions absent\" ;;\n  *) exit 1 ;;\nesac",
         "cwd": "/"
       },
       "name": "Publicar Decisions",
@@ -540,14 +544,15 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
-        "command": "=set +e\nif /run/wrappers/bin/sudo -n -u pi-land test -f '/var/lib/pi-agent/work/curator/work/wiki/Glossary.md'; then\n  /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Glossary' -file 'work/wiki/Glossary.md'\n  RC=$?\n  if [ \"$RC\" -ne 0 ]; then echo \"Glossary failed\" >&2; fi\n  echo \"Glossary rc=$RC\"\nelse\n  echo \"Glossary absent\"\nfi\nexit 0",
+        "command": "=set -eu\nanswer=$(/run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land inspect -task curator -item 'work/wiki/Glossary.md')\ncase \"$answer\" in\n  yes)\n    /run/wrappers/bin/sudo -n -u pi-land /run/current-system/sw/bin/pi-land wiki -task curator -page 'Glossary' -file 'work/wiki/Glossary.md'\n    echo \"Glossary rc=0\" ;;\n  no) echo \"Glossary absent\" ;;\n  *) exit 1 ;;\nesac",
         "cwd": "/"
       },
       "name": "Publicar Glossary",
@@ -563,7 +568,8 @@
           "id": "piagent024cred01",
           "name": "pi-agent .24"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -593,6 +599,84 @@
       ],
       "id": "curator-nota",
       "name": "Curator · nota"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Prep: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1892,
+        80
+      ],
+      "id": "check-curator-prep",
+      "name": "Check Prep"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Exportar wiki: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2116,
+        80
+      ],
+      "id": "check-curator-export",
+      "name": "Check Exportar wiki"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Publicar Architecture: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4356,
+        80
+      ],
+      "id": "check-curator-publicar-architecture",
+      "name": "Check Publicar Architecture"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Publicar How to Run: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4580,
+        80
+      ],
+      "id": "check-curator-publicar-how-to-run",
+      "name": "Check Publicar How to Run"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Publicar Decisions: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4804,
+        80
+      ],
+      "id": "check-curator-publicar-decisions",
+      "name": "Check Publicar Decisions"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Publicar Glossary: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5028,
+        80
+      ],
+      "id": "check-curator-publicar-glossary",
+      "name": "Check Publicar Glossary"
     }
   ],
   "connections": {
@@ -701,7 +785,7 @@
       "main": [
         [
           {
-            "node": "Exportar wiki",
+            "node": "Check Prep",
             "type": "main",
             "index": 0
           }
@@ -712,7 +796,7 @@
       "main": [
         [
           {
-            "node": "Roles",
+            "node": "Check Exportar wiki",
             "type": "main",
             "index": 0
           }
@@ -825,7 +909,7 @@
       "main": [
         [
           {
-            "node": "Publicar How to Run",
+            "node": "Check Publicar Architecture",
             "type": "main",
             "index": 0
           }
@@ -836,7 +920,7 @@
       "main": [
         [
           {
-            "node": "Publicar Decisions",
+            "node": "Check Publicar How to Run",
             "type": "main",
             "index": 0
           }
@@ -847,7 +931,7 @@
       "main": [
         [
           {
-            "node": "Publicar Glossary",
+            "node": "Check Publicar Decisions",
             "type": "main",
             "index": 0
           }
@@ -855,6 +939,72 @@
       ]
     },
     "Publicar Glossary": {
+      "main": [
+        [
+          {
+            "node": "Check Publicar Glossary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Prep": {
+      "main": [
+        [
+          {
+            "node": "Exportar wiki",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Exportar wiki": {
+      "main": [
+        [
+          {
+            "node": "Roles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Publicar Architecture": {
+      "main": [
+        [
+          {
+            "node": "Publicar How to Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Publicar How to Run": {
+      "main": [
+        [
+          {
+            "node": "Publicar Decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Publicar Decisions": {
+      "main": [
+        [
+          {
+            "node": "Publicar Glossary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Publicar Glossary": {
       "main": [
         [
           {

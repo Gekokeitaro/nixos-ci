@@ -536,22 +536,60 @@ checkStructure("curator", cu);
 ok("the door arrives inactive by default", fw.active === false);
 ok("the reconcile arrives inactive by default", rc.active === false);
 ok("the reconcile carries its stable workflow id", rc.id === "wzIeIumuZtjaAtuP");
-
-// 16. A comment node's guard must run as the group that owns the task tree: nixos-pi-agent cannot
-// traverse /var/lib/pi-agent (0750 pi-runner), so its -f test says no while the handoff is there.
-function checkCommentsAsPiLand(name, w) {
-  const bad = [];
-  for (const node of w.nodes) {
-    if (node.type !== "n8n-nodes-base.ssh") continue;
-    if (!/^Comentar /.test(node.name)) continue;
-    const cmd = String(node.parameters.command || "");
-    if (!cmd.includes("-u pi-land sh -c")) bad.push(node.name);
-  }
-  ok(name + ": comment guards run as pi-land", bad.length === 0, bad.join(", "));
+// Run exported commands with a fake privilege boundary. No SSH, credentials or network.
+function simulate(name, { workflow = fw, nodes = {}, json = {}, answer = "yes", failVerb = "" } = {}) {
+  const command = workflow.nodes.find(n => n.name === name).parameters.command;
+  const data = { Evento: approvedIssue, "PR del land": { pr: 52 }, ...nodes };
+  const lookup = key => ({ isExecuted: key in data, first: () => ({ json: data[key] }) });
+  const script = command.slice(1).replace(/\{\{(.*?)\}\}/g, (_, expr) =>
+    new Function("$", "$execution", "$json", "return (" + expr + ")")(lookup, { id: "1093" }, json))
+    .replaceAll("/run/wrappers/bin/sudo", "fake_sudo");
+  const input = `
+curl() { exit 91; }
+fake_sudo() {
+  [ "$1" = -n ] || return 92
+  shift
+  if [ "$1" = -u ] && [ "$2" = pi-land ]; then shift 2; else [ "$2" = prep ] || return 93; fi
+  [ "$1" = /run/current-system/sw/bin/pi-land ] || return 94
+  shift
+  echo "$*" >&2
+  [ "$1" != "$FAIL_VERB" ] || return 95
+  case "$1" in inspect) printf '%s' "$ANSWER";; notify) cat;; esac
 }
-checkCommentsAsPiLand("door", fw);
-checkCommentsAsPiLand("reconcile", rc);
-checkCommentsAsPiLand("curator", cu);
+${script}\n`;
+  return require("node:child_process").spawnSync("bash", ["-s"], {
+    input, encoding: "utf8", env: { ...process.env, ANSWER: answer, FAIL_VERB: failVerb },
+  });
+}
+for (const n of fw.nodes.filter(n => n.name.startsWith("Comentar "))) {
+  const reply = simulate(n.name);
+  ok(n.name + " requires a readable document as pi-land",
+    reply.status === 0 && reply.stderr.includes("comment -role ") && simulate(n.name, { failVerb: "comment" }).status !== 0);
+}
+for (const [name, yes, no] of [["Leer SPEC", "spec", "opinion"], ["Leer work", "yes", "no"]]) {
+  ok(name + " distinguishes absence from read failure", simulate(name).stdout.trim() === yes &&
+    simulate(name, { answer: "no" }).stdout.trim() === no && simulate(name, { failVerb: "inspect" }).status !== 0);
+}
+for (const workflow of [fw, cu]) {
+  for (const ssh of workflow.nodes.filter(n => n.type.endsWith(".ssh"))) {
+    const targets = workflow.connections[ssh.name]?.main.flat() || [];
+    const gate = workflow.nodes.find(n => n.name === targets[0]?.node);
+    const accepts = json => {
+      if (gate?.type.endsWith(".if")) {
+        const expr = gate.parameters.conditions.conditions[0].leftValue;
+        return new Function("$json", "return (" + expr.slice(3, -2) + ")")(json) === true;
+      }
+      if (!gate?.parameters.jsCode) return false;
+      try { return run(gate.parameters.jsCode, { input: [{ json }] }).length === 1; }
+      catch { return false; }
+    };
+    ok(ssh.name + " only accepts explicit SSH success", targets.length === 1 && accepts({ code: 0 }) &&
+      [{}, { code: null }, { code: 1 }, { code: 0, error: "transport" }].every(v => !accepts(v)) &&
+      (!ssh.onError || ssh.onError === "stopWorkflow" ||
+        (ssh.onError === "continueRegularOutput" && /Detalle /.test(workflow.connections[gate.name]?.main[1]?.[0]?.node))));
+  }
+}
+
 
 // 16b. The spec comment carries the marker the later briefs look for. Without -spec the next phase
 // reads "the newest comment that begins with Specification" and finds nothing to implement.
@@ -688,9 +726,17 @@ const doorEdge = (from, to) => edge("door", fw, from, to);
 doorEdge("Forgejo webhook", "Roles");
 doorEdge("Evento", "¿Cerrada?");
 doorEdge("¿Cerrada?", "¿Cancelar?");
-doorEdge("¿Cancelar?", "Cancelar runs");
+doorEdge("¿Cancelar?", "GET /runs (cancel)");
+doorEdge("GET /runs (cancel)", "Seleccionar runs");
+doorEdge("Seleccionar runs", "¿Hay runs?");
+doorEdge("¿Hay runs?", "POST cancel");
+doorEdge("¿Hay runs?", "Resumen cancel");
+doorEdge("POST cancel", "Resumen cancel");
+doorEdge("Resumen cancel", "Cancelar runs");
 doorEdge("¿Cancelar?", "¿Plan?");
-doorEdge("Cancelar runs", "Decisión");
+doorEdge("Cancelar runs", "Check Cancelar runs");
+doorEdge("Check Cancelar runs", "Resultado cancel");
+doorEdge("Resultado cancel", "Decisión");
 doorEdge("¿Cerrada?", "Etiquetas PR");
 doorEdge("Etiquetas PR", "Filtrar pi PR");
 doorEdge("Filtrar pi PR", "Guardar PR");
@@ -727,13 +773,16 @@ doorEdge("Abrir issue", "¿Issue ok?");
 doorEdge("¿Issue ok?", "Comentar spec");
 doorEdge("¿Issue ok?", "Detalle plan");
 doorEdge("¿SPEC?", "Comentar plan");
-doorEdge("Leer SPEC", "¿SPEC?");
+doorEdge("Leer SPEC", "Check Leer SPEC");
+doorEdge("Check Leer SPEC", "¿SPEC?");
 doorEdge("Comentar spec", "¿Comentado spec?");
 doorEdge("¿Comentado spec?", "Guardar plan · spec");
 doorEdge("Guardar plan · spec", "Quitar pi:plan");
-doorEdge("Quitar pi:plan", "Documentar plan");
+doorEdge("Quitar pi:plan", "Check Quitar pi:plan");
+doorEdge("Check Quitar pi:plan", "Documentar plan");
 doorEdge("¿Comentado spec?", "Detalle plan");
-doorEdge("Quitar pi:plan", "Guardar plan");
+doorEdge("Quitar pi:plan", "Check Quitar pi:plan");
+doorEdge("Check Quitar pi:plan", "Guardar plan");
 doorEdge("Comentar plan", "¿Comentado plan?");
 doorEdge("¿Comentado plan?", "Guardar plan");
 doorEdge("Guardar plan", "Documentar plan");
@@ -771,10 +820,12 @@ doorEdge("Dependencias", "Estado deps");
 doorEdge("Estado deps", "¿Libre de bloqueos?");
 doorEdge("¿Libre de bloqueos?", "Reclamar build");
 doorEdge("¿Libre de bloqueos?", "Aviso bloqueada");
-doorEdge("Aviso bloqueada", "Decisión");
+doorEdge("Aviso bloqueada", "Check Aviso bloqueada");
+doorEdge("Check Aviso bloqueada", "Decisión");
 doorEdge("Reclamar build", "Sync build");
 doorEdge("¿Planificado?", "Aviso sin spec");
-doorEdge("Aviso sin spec", "Decisión");
+doorEdge("Aviso sin spec", "Check Aviso sin spec");
+doorEdge("Check Aviso sin spec", "Decisión");
 doorEdge("Sync build", "¿Sync build ok?");
 doorEdge("¿Sync build ok?", "POST /runs (evento)");
 doorEdge("¿Sync build ok?", "Detalle build");
@@ -795,7 +846,8 @@ doorEdge("¿Land ok?", "Detalle build");
 doorEdge("¿Hecho impl?", "Detalle build");
 doorEdge("¿Land ok?", "PR del land");
 doorEdge("PR del land", "Documentar implement");
-doorEdge("Documentar implement", "Sync PR");
+doorEdge("Documentar implement", "Check Documentar implement");
+doorEdge("Check Documentar implement", "Sync PR");
 doorEdge("Sync PR", "¿Sync PR ok?");
 doorEdge("¿Sync PR ok?", "Cuerpo review");
 doorEdge("¿Sync PR ok?", "Detalle build");
@@ -813,14 +865,16 @@ doorEdge("¿Hecho rev?", "Comentar review");
 doorEdge("¿Hecho rev?", "Detalle build");
 doorEdge("Comentar review", "¿Comentado review?");
 doorEdge("¿Comentado review?", "Documentar review");
-doorEdge("Documentar review", "Sync PR 2");
+doorEdge("Documentar review", "Check Documentar review");
+doorEdge("Check Documentar review", "Sync PR 2");
 doorEdge("¿Comentado review?", "Detalle build");
 doorEdge("Sync PR 2", "¿Sync PR 2 ok?");
 doorEdge("¿Sync PR 2 ok?", "Estado PR");
 doorEdge("Estado PR", "¿PR abierta?");
 doorEdge("¿PR abierta?", "Cuerpo integrate");
 doorEdge("¿PR abierta?", "Aviso PR");
-doorEdge("Aviso PR", "Decisión");
+doorEdge("Aviso PR", "Check Aviso PR");
+doorEdge("Check Aviso PR", "Decisión");
 doorEdge("¿Sync PR 2 ok?", "Detalle build");
 doorEdge("Cuerpo integrate", "Run integrate");
 doorEdge("Run integrate", "Guardar run int");
@@ -834,7 +888,8 @@ doorEdge("Espera int", "Ver int");
 doorEdge("Ver int", "¿Corre int?");
 doorEdge("¿Hecho int?", "Leer work");
 doorEdge("¿Hecho int?", "Detalle build");
-doorEdge("Leer work", "¿Tocó algo?");
+doorEdge("Leer work", "Check Leer work");
+doorEdge("Check Leer work", "¿Tocó algo?");
 doorEdge("¿Tocó algo?", "Land integrate");
 doorEdge("Land integrate", "¿Land int ok?");
 doorEdge("¿Land int ok?", "Detalle build");
@@ -842,7 +897,8 @@ doorEdge("¿Tocó algo?", "Comentar integrate");
 doorEdge("¿Land int ok?", "Comentar integrate");
 doorEdge("Comentar integrate", "¿Comentado integrate?");
 doorEdge("¿Comentado integrate?", "Documentar integrate");
-doorEdge("Documentar integrate", "Guardar build");
+doorEdge("Documentar integrate", "Check Documentar integrate");
+doorEdge("Check Documentar integrate", "Guardar build");
 doorEdge("¿Comentado integrate?", "Detalle build");
 doorEdge("Detalle build", "Guardar build fallo");
 doorEdge("Guardar build fallo", "Fallo build");
@@ -851,7 +907,8 @@ doorEdge("Guardar fallo", "Fallo plan");
 doorEdge("Guardar issue", "Cerrar issue");
 doorEdge("Cerrar issue", "Refrescar wiki");
 doorEdge("¿Issue enlazada?", "Refrescar wiki");
-doorEdge("Refrescar wiki", "Decisión");
+doorEdge("Refrescar wiki", "Check Refrescar wiki");
+doorEdge("Check Refrescar wiki", "Decisión");
 const recEdge = (from, to) => edge("reconcile", rc, from, to);
 recEdge("Cada 10 min", "¿Corre algo?");
 recEdge("¿Corre algo?", "Ocupado");
@@ -1090,25 +1147,27 @@ tokenOnStdin("door", fw);
 tokenOnStdin("reconcile", rc);
 tokenOnStdin("curator", cu);
 
-// 28. A failure note must stand on its own: the run id (from the Set node that accepted it, not
-// from the failing item), the clickable n8n execution and the failed step's own message. The
-// message is captured by `Detalle …` before the row insert, because the note now runs after it.
-for (const [name, detalle] of [["Fallo plan", "Detalle plan"], ["Fallo build", "Detalle build"]]) {
-  const cmd = String((fw.nodes.find((n) => n.name === name) || { parameters: {} }).parameters.command || "");
-  ok(
-    name + " carries the run, the execution link and the detail",
-    cmd.includes("$execution.id") && cmd.includes("executions/$EXEC") && cmd.includes("$('" + detalle + "').first().json.detail") && cmd.includes("Detail: $DETAIL") && !cmd.includes("$json.id || 'unknown'"),
-  );
-  ok(name + " builds the comment body without jq", cmd.includes("node -e") && cmd.includes("JSON.stringify({body:s})") && !cmd.includes("jq -Rs"), cmd.slice(0, 120));
-  // A blocked plan has no specification to re-approve: its note sends the human back into the
-  // dialogue. A blocked build does have one, and re-approving is the way to rerun it.
-  const expectsApproval = name === "Fallo build";
-  ok(
-    name + " quotes the phase's question",
-    cmd.includes("BLOCKED.md") && cmd.includes('DETAIL="$Q"') && cmd.includes("pi:plan") &&
-      (expectsApproval ? cmd.includes("apply pi:approved again") : cmd.includes("comment again with pi:plan")),
-    cmd.slice(0, 120),
-  );
+// 28. Notification text travels literally over stdin, even through shell interpolation.
+const literal = "don't expand $(echo unsafe) `echo unsafe` $HOME";
+for (const name of ["Fallo plan", "Fallo build"]) {
+  const nodes = { [name.replace("Fallo", "Detalle")]: { detail: literal },
+    "Guardar run": { run_id: "20261215T201901Z-c69610" } };
+  const normal = simulate(name, { nodes, answer: "" });
+  const blocked = simulate(name, { nodes, answer: literal });
+  ok(name + " reports the run, execution and literal detail", normal.status === 0 &&
+    normal.stdout.includes("20261215T201901Z-c69610") && normal.stdout.includes("executions/1093") &&
+    normal.stdout.includes("Detail: " + literal) && normal.stderr.includes("-action needs-human"));
+  ok(name + " quotes the blocked question and the right retry", blocked.stdout.includes(literal) &&
+    blocked.stdout.includes(name === "Fallo plan" ? "comment again with pi:plan" : "apply pi:approved again"));
+  for (const failVerb of ["inspect", "notify", "labels"]) {
+    ok(name + " propagates " + failVerb + " failure", simulate(name, { nodes, failVerb }).status !== 0);
+  }
+}
+for (const name of ["Aviso PR", "Aviso bloqueada", "Aviso sin spec"]) {
+  const args = { nodes: { "Estado plan": { reason: literal } }, json: { state: literal, blocked: literal } };
+  const note = simulate(name, args);
+  ok(name + " notifies once with literal text", note.status === 0 && note.stdout.includes(literal) &&
+    note.stderr.trim() === "notify -repo-slug pablo/x -n 7" && simulate(name, { ...args, failVerb: "notify" }).status !== 0);
 }
 
 // Execution 1093: a supervisor failure must finish the same task as the claim.
@@ -1132,28 +1191,13 @@ for (const [name, detalle] of [["Fallo plan", "Detalle plan"], ["Fallo build", "
   const build = row("Guardar build fallo", approvedIssue);
   ok("a failed build stays a build", build.issue === 7 && build.phase === "build" && build.state === "failed" && build.last_comment_id === null);
 
-  // Run the exported command offline, including JSON encoding and the choice of thread.
+  // Run the exported command offline, including the choice of thread.
   const rid = "20261215T201901Z-c69610";
   function report(event, failure, runs) {
     const detail = run(node("Detalle build", fw), { input: [{ json: failure }], nodes: { Evento: event } })[0].json;
     const nodes = { Evento: event, "Detalle build": detail, ...runs };
-    const cmd = params("Fallo build").command.slice(1)
-      .replace(/\{\{(.*?)\}\}/g, (_, expr) => evaluate(expr, nodes))
-      .replaceAll("/run/wrappers/bin/sudo", "fake_sudo");
-    const input = `
-fake_sudo() { case "$*" in *token) echo private-token;; *) echo stale-question;; esac; }
-curl() {
-  cat >/dev/null
-  echo "\${!#}" >&2
-  while [ "$#" -gt 0 ]; do
-    if [ "$1" = -d ]; then echo "$2" >&2; break; fi
-    shift
-  done
-}
-${cmd}`;
-    const result = require("node:child_process").spawnSync("bash", ["-s"], { input, encoding: "utf8" });
-    const [url, body, ...other] = result.stderr.trim().split("\n");
-    return { url, text: JSON.parse(body).body, other, status: result.status };
+    const { stdout, stderr, status } = simulate("Fallo build", { nodes, answer: "stale-question" });
+    return { text: stdout, calls: stderr.trim().split("\n"), status };
   }
   for (const [event, failure, runs, expected] of [
     [issue, { state: "failed", exit: 1, error: "private-error" }, { "Guardar run sup": { run_id: rid } }, /exit 1/i],
@@ -1161,7 +1205,7 @@ ${cmd}`;
   ]) {
     const reply = report(event, failure, runs);
     ok(`supervisor failure replies once on #${event.number} without relabeling`,
-      reply.status === 0 && reply.url.endsWith(`/repos/pablo/x/issues/${event.number}/comments`) && !reply.other.length, JSON.stringify(reply));
+      reply.status === 0 && reply.calls.join() === `notify -repo-slug pablo/x -n ${event.number}`, JSON.stringify(reply));
     ok(`supervisor failure on #${event.number} reports safe diagnostics`,
       /supervisor/i.test(reply.text) && /failed/i.test(reply.text) && expected.test(reply.text) &&
       reply.text.includes("executions/1093") && (!failure.exit || reply.text.includes(rid)) &&
@@ -1169,7 +1213,7 @@ ${cmd}`;
   }
   const blocked = report(approvedIssue, { code: 1 }, {});
   ok("blocked builds still ask for reapproval and look up labels",
-    blocked.text.includes("stale-question") && blocked.text.includes("pi:approved") && blocked.other.some((url) => url.endsWith("/labels")));
+    blocked.text.includes("stale-question") && blocked.text.includes("pi:approved") && blocked.calls.some(call => call.endsWith("-action needs-human")));
 }
 
 // 29. The door's issue call must match the verb's contract: no -n (it opens issues, not comments),
@@ -1199,13 +1243,12 @@ ${cmd}`;
   ok("a failed check blocks", deps([{ message: "boom" }]).free === false);
 }
 
-// 31. The close removes `pi:plan` by looking the label up by name. A DELETE with an id from the
-// payload 404s when the id is stale or absent, the label stays, and the next human comment silently
-// reopens the dialogue against a plan that is already closed.
+// 31. pi-land resolves the plan label by name, never by a stale delivery id.
 {
-  const n = fw.nodes.find((x) => x.name === "Quitar pi:plan") || { parameters: {} };
-  const cmd = String(n.parameters.command || "");
-  ok("door: the plan label is removed by name", n.type === "n8n-nodes-base.ssh" && cmd.includes('"pi:plan"') && cmd.includes("-X DELETE") && !cmd.includes("plan_label_id"), cmd.slice(0, 120));
+  const result = simulate("Quitar pi:plan");
+  ok("door: remove the plan label by name", result.status === 0 &&
+    result.stderr.trim() === "labels -repo-slug pablo/x -n 7 -action remove-plan" &&
+    simulate("Quitar pi:plan", { failVerb: "labels" }).status !== 0);
 }
 
 // 32. An SSH node without its credential imports with an empty dropdown and fails before the
@@ -1218,19 +1261,59 @@ for (const [name, wf] of [["door", fw], ["reconcile", rc], ["curator", cu]]) {
   ok(name + ": every SSH node carries the host credential", bad.length === 0, bad.join(", "));
 }
 
-// 33. pi:cancel stops what is running, from the human's surface. It cancels only task runs, and it
-// says so on the issue; the label stays until the human removes it.
+// 33. Exercise both branches without a server or a real SSH connection.
 {
-  const cmd = String((fw.nodes.find((n) => n.name === "Cancelar runs") || { parameters: {} }).parameters.command || "");
-  ok(
-    "door: pi:cancel cancels task runs and reports",
-    cmd.includes('r.stage==="task"') && cmd.includes("/cancel") && cmd.includes("Remove pi:cancel") && cmd.includes("-H @-"),
-    cmd.slice(0, 120),
-  );
+  const find = name => fw.nodes.find(n => n.name === name);
+  const list = find("GET /runs (cancel)"), post = find("POST cancel");
+  ok("door: no token reads or privileged shell utilities", [fw, cu].every(workflow =>
+    workflow.nodes.every(n => !/\/token|sudo -n (?:-u pi-land )?(?:cat|test|sh)\b/.test(n.parameters.command || ""))));
+  ok("door: cancellation uses authenticated CoreAPI requests", list && post &&
+    list.parameters.method === "GET" && list.parameters.url === "http://192.168.18.24:8097/runs" &&
+    post.parameters.method === "POST" && post.parameters.url === "=" + list.parameters.url + "/{{ $json.id }}/cancel" &&
+    post.parameters.options.timeout > 30000 && [list, post].every(n =>
+      n.credentials.httpHeaderAuth.name === "N8N to CoreAPI" && n.parameters.options.response.response.fullResponse &&
+      n.onError === "continueRegularOutput" && n.alwaysOutputData));
+  if (list && post) {
+    const first = { stage: "task", state: "running", id: "20261215T201901Z-c69610" };
+    const second = { ...first, state: "queued", id: "20261215T201902Z-c69611" };
+    const response = body => ({ statusCode: 200, body });
+    const cancel = (payload, replies, expected) => {
+      const selected = run(node("Seleccionar runs", fw), { input: [{ json: payload }] });
+      const expr = find("¿Hay runs?").parameters.conditions.conditions[0].leftValue;
+      const targets = selected.filter(item => new Function("$json", "return (" + expr.slice(3, -2) + ")")(item.json));
+      ok("cancel selects exactly the eligible ids", targets.map(item => item.json.id).join() === expected.join());
+      const input = targets.length ? replies.map(json => ({ json })) : selected;
+      const summary = run(node("Resumen cancel", fw), { input, nodes: { "Seleccionar runs": selected } });
+      const note = simulate("Cancelar runs", { json: summary[0].json });
+      ok("one cancellation comment, no label changes", summary.length === 1 && note.status === 0 &&
+        note.stderr.trim() === "notify -repo-slug pablo/x -n 7");
+      let failed = false;
+      try { run(node("Resultado cancel", fw), { input: [{ json: { code: 0 } }], nodes: { "Resumen cancel": summary } }); }
+      catch { failed = true; }
+      return { text: note.stdout, failed };
+    };
+    const ignored = [{ ...first, stage: "core" }, { ...second, state: "done" }];
+    const empty = cancel(response({ runs: ignored }), [], []);
+    ok("no eligible task reports nothing running", !empty.failed && empty.text.includes("nothing was running"));
+    const done = response({ ...first, state: "cancelled" });
+    const both = cancel(response({ runs: [first, ...ignored, second] }),
+      [done, response({ ...second, state: "cancelled" })], [first.id, second.id]);
+    ok("only confirmed cancellations count", !both.failed && both.text.includes(first.id) &&
+      both.text.includes(second.id) && both.text.includes("Remove pi:cancel"));
+    for (const bad of [{ error: "transport" }, { statusCode: 500 }, response({}), response({ runs: [{ ...first, id: "../bad" }] })]) {
+      const out = cancel(bad, [], []);
+      ok("a failed list cannot look empty", out.failed && /fail/i.test(out.text) && !out.text.includes("nothing was running"));
+    }
+    for (const bad of [{ error: "transport" }, { ...done, statusCode: 500 }, done, response(second), response({ ...second, state: "done" })]) {
+      const out = cancel(response({ runs: [first, second] }), [done, bad], [first.id, second.id]);
+      ok("partial cancellation reports the failed id and fails after notification",
+        out.failed && out.text.includes(first.id) && out.text.includes(second.id) && /fail/i.test(out.text) &&
+        !out.text.includes("stopped " + second.id));
+    }
+  }
 }
 
-// 34. Every phase leaves its typed section, and a wiki failure must never block the build: the node
-// runs the verb, reports a failure to stderr, and exits 0.
+// 34. Missing or unpublishable phase documentation fails the execution.
 for (const [name, phase] of [
   ["Documentar plan", "plan"],
   ["Documentar implement", "implement"],
@@ -1238,21 +1321,10 @@ for (const [name, phase] of [
   ["Documentar integrate", "integrate"],
   ["Documentar sup", "supervise"],
 ]) {
-  const n = fw.nodes.find((x) => x.name === name) || { parameters: {} };
-  const cmd = String(n.parameters.command || "");
-  ok(
-    "door: " + name + " documents the phase",
-    n.type === "n8n-nodes-base.ssh" && cmd.includes("pi-land wiki") && cmd.includes(`-phase ${phase}`) && cmd.includes("-file work/wiki.md") && cmd.includes("wiki failed"),
-    cmd.slice(0, 120),
-  );
-  // The guard reads the file the verb reads. It tested <task>/wiki.md one level above the phase's
-  // scratch, so every phase answered "no-wiki" and nothing was ever published.
-  const guardLine = cmd.split("\n").find((l) => l.includes("test -f")) || "";
-  ok(
-    "door: " + name + " guards the file the verb reads",
-    guardLine.trim().endsWith("}/work/wiki.md"),
-    guardLine.trim().slice(-60),
-  );
+  const result = simulate(name);
+  ok(name + " requires the phase wiki", result.status === 0 &&
+    result.stderr.includes("-phase " + phase) && result.stderr.includes("-file work/wiki.md") &&
+    simulate(name, { failVerb: "wiki" }).status !== 0);
 }
 
 // 35. The failed row lands even when the note cannot: the insert runs before the comment, so a
@@ -1344,7 +1416,9 @@ for (const name of ["Sync build", "Sync supervise"]) {
   // always says "missing", prep runs, and prep refuses a clone that is already there.
   ok(
     "door: " + name + " asks pi-land whether the tree exists",
-    cmd.includes("sudo -n -u pi-land test -d"),
+    simulate(name).stderr.includes("inspect -task 7 -item clone") &&
+      !simulate(name).stderr.includes("prep ") && simulate(name, { answer: "no" }).stderr.includes("prep ") &&
+      simulate(name, { failVerb: "inspect" }).status !== 0,
     cmd.slice(0, 160),
   );
 }
@@ -1359,37 +1433,20 @@ for (const name of ["Sync build", "Sync supervise"]) {
   );
 }
 
-// 36. A merge freezes the task page: the cleanup refreshes it on both exits of the linked-issue
-// question, and a wiki that cannot be written never blocks the merge.
+// 36. A merge cleans every linked issue before refreshing the page without a clone.
 {
-  const n = fw.nodes.find((x) => x.name === "Refrescar wiki") || { parameters: {} };  const cmd = String(n.parameters.command || "");
-  ok(
-    "door: the merge refreshes the wiki page",
-    n.type === "n8n-nodes-base.ssh" &&
-      cmd.includes("-u pi-land") &&
-      cmd.includes("pi-land wiki -refresh") &&
-      cmd.includes("-task") &&
-      cmd.includes("-phase merge") &&
-      // The refresh regenerates the header, so it must be told which pull request it names;
-      // without -pr the page loses its link to the PR the merge just closed.
-      cmd.includes("-pr {{ $('Evento').first().json.number }}") &&
-      // The merge event carries the repository; with the slug the refresh needs no task clone, and
-      // the task dir may have aged out by then.
-      cmd.includes("-repo-slug") && cmd.includes("-forgejo"),
-    cmd.slice(0, 160),
-  );
-  // The label branch has skipped the issue more than once while this node ran on every merge, and
-  // the page's Status reads the issue: the cleanup rides with the refresh.
-  ok(
-    "door: the merge strips the issue labels in the refresh",
-    cmd.includes("issues/$NUM/labels") && cmd.includes("'\"name\":\"pi:'") && cmd.includes("linked_issues"),
-    cmd.slice(-160),
-  );
-  ok(
-    "door: the wiki refresh cannot block the merge",
-    cmd.includes("set +e") && cmd.includes("wiki failed") && cmd.trimEnd().endsWith("exit 0"),
-    cmd.slice(-90),
-  );
+  const nodes = { Evento: { ...approvedIssue, number: 52, linked_issue: 7, linked_issues: [7, 9] } };
+  const refresh = simulate("Refrescar wiki", { nodes });
+  const calls = refresh.stderr.trim().split("\n");
+  ok("door: clear each linked issue before refreshing with the PR and repo",
+    refresh.status === 0 && calls.length === 3 &&
+    calls[0] === "labels -repo-slug pablo/x -n 7 -action clear-factory" &&
+    calls[1] === "labels -repo-slug pablo/x -n 9 -action clear-factory" &&
+    calls[2].includes("wiki -refresh -pr 52 -task 7 -n 7 -phase merge") &&
+    calls[2].includes("-forgejo") && calls[2].includes("-repo-slug pablo/x"), refresh.stderr);
+  for (const failVerb of ["labels", "wiki"]) {
+    ok("door: refresh exposes " + failVerb + " failure", simulate("Refrescar wiki", { nodes, failVerb }).status !== 0);
+  }
   // A PUT of `{labels: []}` answers an empty array, which n8n turns into zero items: without the
   // flag the cleanup stops at the write and the refresh never runs.
   const writes = ["Guardar PR", "Guardar issue"].map((n) => fw.nodes.find((x) => x.name === n));
@@ -1568,14 +1625,13 @@ for (const name of ["Sync build", "Sync supervise"]) {
   for (const page of pages) {
     const n = cu.nodes.find((x) => x.name === "Publicar " + page) || { parameters: {} };
     const cmd = String(n.parameters.command || "");
+    const present = simulate(n.name, { workflow: cu });
+    const absent = simulate(n.name, { workflow: cu, answer: "no" });
     ok("curator: " + page + " is guarded and published",
-      n.type === "n8n-nodes-base.ssh" &&
-        cmd.includes("test -f '/var/lib/pi-agent/work/curator/work/wiki/" + page + ".md'") &&
-        cmd.includes("-page '" + page + "'") &&
-        cmd.includes("-file 'work/wiki/" + page + ".md'") &&
-        cmd.includes(page + " failed\" >&2") &&
-        cmd.trimEnd().endsWith("exit 0"),
-      cmd.slice(0, 160));
+      present.stderr.includes("-item work/wiki/" + page + ".md") &&
+      present.stderr.includes("-page " + page + " -file work/wiki/" + page + ".md") &&
+      present.stdout.includes(page + " rc=0") && absent.stdout.includes(page + " absent") &&
+      !absent.stderr.includes("-page") && simulate(n.name, { workflow: cu, failVerb: "wiki" }).status !== 0);
   }
 
   const resumen = (out) => run(node("Resumen", cu), {
