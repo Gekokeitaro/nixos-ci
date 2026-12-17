@@ -24,7 +24,7 @@ jobs:
     name: deploy nixos-radiance
     runs-on: host
     env:
-      HOST: 192.168.18.14
+      HOST: 192.168.18.12
       HOST_USER: nixos-radiance
 
     steps:
