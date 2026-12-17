@@ -207,9 +207,13 @@ case "${TEST_SCENARIO:?}" in
       printf 'second run facts\n' >"$wiki"
     fi
     ;;
-  retry-nowiki)
+  retry-nowiki|keepalive-blocked|keepalive-blank)
     if [ ! -e "$TEST_COUNT" ]; then
       : >"$TEST_COUNT"
+      case "$TEST_SCENARIO" in
+        keepalive-blocked) printf 'Need a decision?\n' >"$work/BLOCKED.md" ;;
+        keepalive-blank) printf ' \t\n' >"$work/BLOCKED.md" ;;
+      esac
       printf 'first handoff\n' >"$doc"
       printf '{"responseModel":"keepalive"}\n' >"$sdir/$sid.jsonl"
       exit 0
@@ -450,6 +454,20 @@ same "$(cat "$root/work/t16b/handoff/plan.md")" "second handoff"
 same "$(cat "$root/work/t16b/artifacts/run-retry-nowiki/wiki.md")" "second wiki after retry"
 contains "$tmp/out" "retrying the phase once"
 contains "$root/work/t16b/run.json" '"state": "done"'
+
+new_task t16c
+label="a keepalive without a wiki preserves the question and skips the retry"
+invoke plan planner keepalive-blocked run-keepalive-blocked
+same "$RC" "5"
+contains "$root/work/t16c/work/BLOCKED.md" "Need a decision?"
+contains "$root/work/t16c/run.json" "Need a decision?"
+not_ok grep -qF "retrying the phase once" "$tmp/out"
+
+new_task t16d
+label="a blank BLOCKED file still allows a keepalive retry"
+invoke plan planner keepalive-blank run-keepalive-blank
+same "$RC" "0"
+same "$(cat "$root/work/t16d/handoff/plan.md")" "second handoff"
 
 new_task t17
 label="a manual run without a run id gets a safe snapshot name"

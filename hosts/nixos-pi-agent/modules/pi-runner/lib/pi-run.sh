@@ -482,6 +482,7 @@ if [ "${args[0]:-}" = "task" ]; then
   # event within 300000ms". Both are gateway faults, not the phase's, and one fresh session is
   # the whole remedy; the retry is named in the console.
   if ! task_docs_ok "$phase" "$task_dir" "$handoff" &&
+    ! task_doc_ok "$task_dir/work/BLOCKED.md" &&
     grep -qs '"responseModel":"keepalive"' "$task_dir/sessions/"*"$sid"*.jsonl; then
     sid="$sid-r2"
     echo "pi-run: the gateway closed with a keepalive completion; retrying the phase once (session $sid)" | tee -a "$console"
