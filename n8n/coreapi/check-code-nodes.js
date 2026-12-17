@@ -1296,6 +1296,9 @@ for (const [name, wf] of [["door", fw], ["reconcile", rc], ["curator", cu]]) {
     const ignored = [{ ...first, stage: "core" }, { ...second, state: "done" }];
     const empty = cancel(response({ runs: ignored }), [], []);
     ok("no eligible task reports nothing running", !empty.failed && empty.text.includes("nothing was running"));
+    const reply = login => evento("issue_comment", commentOn(["pi:cancel"], { login, body: empty.text }));
+    ok("the cancellation reply cannot trigger another cancellation", reply("pi-bot").decision === "ignore");
+    ok("a human comment still honors pi:cancel", reply("someone").decision === "cancel");
     const done = response({ ...first, state: "cancelled" });
     const both = cancel(response({ runs: [first, ...ignored, second] }),
       [done, response({ ...second, state: "cancelled" })], [first.id, second.id]);
@@ -1670,6 +1673,10 @@ for (const name of ["Sync build", "Sync supervise"]) {
     exportCmd.startsWith("=set -eu") && !exportCmd.includes("||"), exportCmd);
 
   const prepCmd = String((cu.nodes.find((n) => n.name === "Prep") || { parameters: {} }).parameters.command || "");
+  const repair = simulate("Prep", { workflow: cu });
+  ok("curator: repair uses the trusted HTTP clone URL", repair.status === 0 &&
+    repair.stderr.trim() === `prep -task curator -repo http://192.168.18.31:3000/${sandbox}.git -repair` &&
+    simulate("Prep", { workflow: cu, failVerb: "prep" }).status !== 0, repair.stderr);
   // The clone is re-made every run: the curator reads the code, and a clone from the first night
   // describes a repository that no longer exists. -repair removes clone/ only, never work/ or wiki/.
   ok("curator: the prep re-clones every run",
