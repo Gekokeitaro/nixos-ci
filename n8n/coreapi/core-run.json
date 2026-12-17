@@ -863,7 +863,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -887,7 +888,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -1703,7 +1705,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -2963,38 +2966,6 @@
     },
     {
       "parameters": {
-        "resource": "row",
-        "operation": "insert",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "factory_tasks"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "issue": "={{ Number($('Evento').first().json.number) }}",
-            "task": "={{ String($('Evento').first().json.task) }}",
-            "phase": "plan",
-            "state": "planned",
-            "pr": "",
-            "last_comment_id": "={{ Number($('Evento').first().json.comment_id) }}"
-          }
-        }
-      },
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1960,
-        1000
-      ],
-      "id": "guardar-plan-spec",
-      "name": "Guardar plan · spec",
-      "executeOnce": true,
-      "alwaysOutputData": true
-    },
-    {
-      "parameters": {
         "authentication": "privateKey",
         "resource": "command",
         "operation": "execute",
@@ -3137,7 +3108,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3783,7 +3755,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3807,7 +3780,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3831,7 +3805,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3855,7 +3830,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3879,7 +3855,8 @@
           "name": "pi-agent .24"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -3959,10 +3936,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Leer SPEC: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-spec-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         3000,
         200
@@ -3972,10 +3969,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Quitar pi:plan: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-unlabel-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         3440,
         140
@@ -3985,10 +4002,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Leer work: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-touched-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         6280,
         400
@@ -4037,10 +4074,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Aviso PR: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-aviso-pr-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         2640,
         840
@@ -4076,10 +4133,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar plan: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-documentar-plan-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         2240,
         1020
@@ -4089,10 +4166,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar implement: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-documentar-implement-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         1800,
         700
@@ -4102,10 +4199,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar review: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-documentar-review-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         3160,
         860
@@ -4115,10 +4232,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar integrate: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-documentar-integrate-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         5000,
         780
@@ -4128,10 +4265,30 @@
     },
     {
       "parameters": {
-        "jsCode": "if ($json.code !== 0 || $json.error || $json.signal) throw new Error('Documentar sup: SSH failed (exit ' + ($json.code ?? 'missing') + ')');\nreturn $input.all();"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "check-documentar-sup-ok",
+              "leftValue": "={{ Boolean($json.code === 0 && !$json.error && !$json.signal) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
         1760,
         20
@@ -4289,6 +4446,39 @@
       ],
       "id": "cancel-result",
       "name": "Resultado cancel"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-retirar-plan",
+              "leftValue": "={{ String($('Leer SPEC').first().json.stdout || '').trim() }}",
+              "rightValue": "spec",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2460,
+        1020
+      ],
+      "id": "retirar-plan",
+      "name": "¿Retirar pi:plan?"
     }
   ],
   "connections": {
@@ -5441,7 +5631,7 @@
       "main": [
         [
           {
-            "node": "Guardar plan",
+            "node": "Documentar plan",
             "type": "main",
             "index": 0
           }
@@ -5459,7 +5649,7 @@
       "main": [
         [
           {
-            "node": "Guardar plan · spec",
+            "node": "Documentar plan",
             "type": "main",
             "index": 0
           }
@@ -5630,17 +5820,6 @@
         [
           {
             "node": "Cuerpo integrate",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Guardar plan · spec": {
-      "main": [
-        [
-          {
-            "node": "Quitar pi:plan",
             "type": "main",
             "index": 0
           }
@@ -5996,7 +6175,7 @@
       "main": [
         [
           {
-            "node": "Guardar sup",
+            "node": "Documentar sup",
             "type": "main",
             "index": 0
           }
@@ -6004,17 +6183,6 @@
         [
           {
             "node": "Detalle build",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Guardar plan": {
-      "main": [
-        [
-          {
-            "node": "Documentar plan",
             "type": "main",
             "index": 0
           }
@@ -6048,17 +6216,6 @@
         [
           {
             "node": "Check Documentar integrate",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Guardar sup": {
-      "main": [
-        [
-          {
-            "node": "Documentar sup",
             "type": "main",
             "index": 0
           }
@@ -6150,6 +6307,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -6160,9 +6324,11 @@
             "node": "Guardar plan",
             "type": "main",
             "index": 0
-          },
+          }
+        ],
+        [
           {
-            "node": "Documentar plan",
+            "node": "Detalle plan",
             "type": "main",
             "index": 0
           }
@@ -6174,6 +6340,13 @@
         [
           {
             "node": "¿Tocó algo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
             "type": "main",
             "index": 0
           }
@@ -6221,6 +6394,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -6265,6 +6445,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -6276,6 +6463,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Detalle build",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -6284,6 +6478,13 @@
         [
           {
             "node": "Guardar build",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
             "type": "main",
             "index": 0
           }
@@ -6379,6 +6580,60 @@
         [
           {
             "node": "Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Retirar pi:plan?": {
+      "main": [
+        [
+          {
+            "node": "Quitar pi:plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Guardar plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Documentar plan": {
+      "main": [
+        [
+          {
+            "node": "¿Retirar pi:plan?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Documentar sup": {
+      "main": [
+        [
+          {
+            "node": "Guardar sup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detalle build",
             "type": "main",
             "index": 0
           }

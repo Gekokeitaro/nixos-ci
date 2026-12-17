@@ -776,16 +776,16 @@ doorEdge("¿SPEC?", "Comentar plan");
 doorEdge("Leer SPEC", "Check Leer SPEC");
 doorEdge("Check Leer SPEC", "¿SPEC?");
 doorEdge("Comentar spec", "¿Comentado spec?");
-doorEdge("¿Comentado spec?", "Guardar plan · spec");
-doorEdge("Guardar plan · spec", "Quitar pi:plan");
-doorEdge("Quitar pi:plan", "Check Quitar pi:plan");
-doorEdge("Check Quitar pi:plan", "Documentar plan");
+doorEdge("¿Comentado spec?", "Documentar plan");
+doorEdge("Documentar plan", "Check Documentar plan");
+doorEdge("Check Documentar plan", "¿Retirar pi:plan?");
+doorEdge("¿Retirar pi:plan?", "Quitar pi:plan");
+doorEdge("¿Retirar pi:plan?", "Guardar plan");
 doorEdge("¿Comentado spec?", "Detalle plan");
 doorEdge("Quitar pi:plan", "Check Quitar pi:plan");
 doorEdge("Check Quitar pi:plan", "Guardar plan");
 doorEdge("Comentar plan", "¿Comentado plan?");
-doorEdge("¿Comentado plan?", "Guardar plan");
-doorEdge("Guardar plan", "Documentar plan");
+doorEdge("¿Comentado plan?", "Documentar plan");
 doorEdge("¿Comentado plan?", "Detalle plan");
 doorEdge("Detalle plan", "Guardar fallo");
 doorEdge("¿Lanzar?", "Estado build");
@@ -810,8 +810,9 @@ doorEdge("¿Corre sup?", "¿Hecho sup?");
 doorEdge("¿Hecho sup?", "Comentar supervise");
 doorEdge("¿Hecho sup?", "Detalle build");
 doorEdge("Comentar supervise", "¿Comentado sup?");
-doorEdge("¿Comentado sup?", "Guardar sup");
-doorEdge("Guardar sup", "Documentar sup");
+doorEdge("¿Comentado sup?", "Documentar sup");
+doorEdge("Documentar sup", "Check Documentar sup");
+doorEdge("Check Documentar sup", "Guardar sup");
 doorEdge("¿Comentado sup?", "Detalle build");
 doorEdge("Estado build", "Estado plan");
 doorEdge("Estado plan", "¿Planificado?");
@@ -1325,6 +1326,96 @@ for (const [name, phase] of [
   ok(name + " requires the phase wiki", result.status === 0 &&
     result.stderr.includes("-phase " + phase) && result.stderr.includes("-file work/wiki.md") &&
     simulate(name, { failVerb: "wiki" }).status !== 0);
+}
+
+// Walk the exported phase tail with fresh SSH items. A fan-out would publish or finish twice.
+{
+  const tails = [
+    ["¿Bien?", "spec", "plan", "Guardar run", "planned"],
+    ["¿Bien?", "opinion", "plan", "Guardar run", "opinion"],
+    ["¿Hecho impl?", "", "implement", "Guardar run impl", "Sync PR"],
+    ["¿Hecho rev?", "", "review", "Guardar run rev", "Sync PR 2"],
+    ["¿Hecho int?", "yes", "integrate", "Guardar run int", "built"],
+    ["¿Hecho int?", "no", "integrate", "Guardar run int", "built"],
+    ["¿Hecho sup?", "", "supervise", "Guardar run sup", "done"],
+  ];
+  function walk(start, answer, phase, runName, fault, failure) {
+    const sup = phase === "supervise";
+    const event = { ...approvedIssue, decision: sup ? "supervise" : phase === "plan" ? "plan" : "build",
+      task: "7", number: sup ? 52 : 7, linked_issue: sup ? 7 : null, comment_id: 33 };
+    const nodes = { Evento: event, [runName]: { run_id: phase + "-id" } };
+    if (["review", "integrate"].includes(phase)) nodes["Guardar run impl"] = { run_id: "implement-id" };
+    if (phase === "integrate") nodes["Guardar run rev"] = { run_id: "review-id" };
+    if (["review", "integrate"].includes(phase)) nodes["PR del land"] = { pr: 52 };
+    const trace = [];
+    let json = { state: fault === start ? "failed" : "done", exit: 1 };
+    const value = expr => typeof expr === "string" && expr.startsWith("={{")
+      ? new Function("$json", "$", `return (${expr.slice(3, -2)})`)(json,
+        key => ({ isExecuted: key in nodes, first: () => ({ json: nodes[key] }) })) : expr;
+    for (let name = start; name; ) {
+      if (trace.length > 20) throw Error("cycle");
+      const n = fw.nodes.find(x => x.name === name);
+      const p = n.parameters;
+      let output = 0;
+      if (["Sync PR", "Sync PR 2"].includes(name)) return [...trace, name];
+      if (n.type.endsWith(".if")) {
+        const c = p.conditions.conditions[0];
+        output = value(c.leftValue) === (c.operator.operation === "true" ? true : c.rightValue) ? 0 : 1;
+      } else if (p.command) {
+        trace.push(name);
+        if (name.startsWith("Fallo ")) {
+          const note = simulate(name, { nodes, answer: "" });
+          if (note.status || !note.stdout.includes(phase + "-id") ||
+              !note.stderr.includes(`notify -repo-slug pablo/x -n ${event.number}\n`) ||
+              (sup && note.stderr.includes("labels"))) throw Error("wrong failure notification");
+        }
+        if (fault === name && failure.error && n.onError !== "continueRegularOutput") throw Error("transport stopped");
+        const stdout = name === "Land implement" ? "/pulls/52" : name.startsWith("Leer ") ? answer : "";
+        json = fault === name ? failure : { code: 0, stdout };
+      } else if (p.jsCode) {
+        json = run(p.jsCode, { nodes, input: [{ json }] })[0].json;
+        if (name.startsWith("Detalle ")) trace.push(name);
+      } else {
+        json = Object.fromEntries(Object.entries(p.columns.value).map(([k, v]) => [k, value(v)]));
+        trace.push(`${json.phase}/${json.state}/${json.issue}/${json.task}`);
+      }
+      nodes[name] = json;
+      const next = fw.connections[name]?.main[output] || [];
+      if (next.length > 1) throw Error("fan-out at " + name);
+      name = next[0]?.node;
+    }
+    return trace;
+  }
+  for (const [start, answer, phase, runName, end] of tails) {
+    const wiki = "Documentar " + (phase === "supervise" ? "sup" : phase);
+    const group = phase === "plan" ? "plan" : "build";
+    const claim = phase === "supervise" ? phase : group;
+    const success = end.startsWith("Sync") ? end : `${claim}/${end}/7/7`;
+    const failed = [`Detalle ${group}`, `${claim}/failed/7/7`, `Fallo ${group}`];
+    const prefix = phase === "plan" ? ["Leer SPEC", ...(answer === "spec" ? ["Abrir issue", "Comentar spec"] : ["Comentar plan"])]
+      : phase === "implement" ? ["Land implement"]
+      : phase === "integrate" ? ["Leer work", ...(answer === "yes" ? ["Land integrate"] : []), "Comentar integrate"]
+      : [`Comentar ${phase}`];
+    const path = [...prefix, wiki, ...(answer === "spec" ? ["Quitar pi:plan"] : [])];
+    function check(fault, failure, expected) {
+      const label = `${phase} ${answer} ${fault || "success"} ${JSON.stringify(failure)}`;
+      try {
+        const trace = walk(start, answer, phase, runName, fault, failure);
+        ok(label, trace.join() === expected.join(), trace.join());
+      } catch (e) { ok(label, false, e.message); }
+    }
+    check(null, {}, [...path, success]);
+    check(start, {}, failed);
+    for (const failure of [{ code: 1 }, { error: "transport" }]) {
+      check(wiki, failure, [...prefix, wiki, ...failed]);
+      for (const step of ["Leer SPEC", "Quitar pi:plan", "Leer work"]) {
+        if (path.includes(step)) check(step, failure, [...path.slice(0, path.indexOf(step) + 1), ...failed]);
+      }
+    }
+  }
+  const notice = fw.nodes.find(n => n.name === "Aviso PR");
+  ok("a failed closed-PR notice closes the build claim", notice.onError === "continueRegularOutput" &&
+    fw.connections["Check Aviso PR"].main[1]?.[0]?.node === "Detalle build");
 }
 
 // 35. The failed row lands even when the note cannot: the insert runs before the comment, so a
