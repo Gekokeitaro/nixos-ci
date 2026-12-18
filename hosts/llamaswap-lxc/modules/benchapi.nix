@@ -2,6 +2,7 @@
 # the same lock.
 {
   config,
+  lib,
   pkgs,
   hostName,
   ...
