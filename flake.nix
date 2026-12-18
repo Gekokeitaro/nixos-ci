@@ -52,6 +52,7 @@
         specialArgs = {inherit inputs;};
         modules = [
           nvf.nixosModules.default
+          ./common/config/pve-static.nix
           ./hosts/nixos-radiance/configuration.nix
         ];
       };

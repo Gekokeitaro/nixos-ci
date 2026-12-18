@@ -84,7 +84,7 @@ class NetworkTest(unittest.TestCase):
                 opted_in.add(host)
         self.assertEqual(opted_in, {
             "nixos-ci", "nixos-forgejo", "nixos-hindsight", "nixos-llamaswap-rocm", "nixos-omniroute",
-            "nixos-n8n", "nixos-n8n-runner", "nixos-pi-agent", "nixos-postgresql",
+            "nixos-n8n", "nixos-n8n-runner", "nixos-pi-agent", "nixos-postgresql", "nixos-radiance",
         })
         base = (ROOT / "common/config/default.nix").read_text(encoding="utf-8")
         self.assertNotIn("pve-static.nix", base)
