@@ -20,7 +20,6 @@ unverified; only numbered rows opt in to [ADR 0015](docs/adr/0015-pve-static-ipv
 | `nixos-forgejo` | 301 | Forgejo + Actions | `192.168.18.31` | 3000 | none |
 | `nixos-radiance` | 112 | [Manual Radiance evaluation](hosts/nixos-radiance/README.md) | `192.168.18.12` | 22, 8000 (loopback only) | Proxmox KFD + render node, read-only `/models` mount |
 | `nixos-llamaswap-rocm` | 111 | llama-swap + llama.cpp (ROCm) | `192.168.18.11` | 8080, 8098 | Proxmox GPU passthrough; 8098 is `benchapi` (reachable only from `192.168.18.22`, i.e. n8n) |
-| `nixos-llamaswap-vulkan` | — | llama.cpp on Vulkan, bench only | `192.168.18.12` | 8080 | Proxmox GPU passthrough (shared with the ROCm host; never serves, `docs/adr/0006`) |
 | `nixos-omniroute` | 302 | OmniRoute AI gateway | `192.168.18.32` | 20128 | `nixos-llamaswap-rocm` (8080) |
 | `nixos-hindsight` | 109 | Hindsight data platform | `192.168.18.19` | 8888, 9999 | OmniRoute, PostgreSQL |
 | `nixos-n8n` | 202 | n8n automation | `192.168.18.22` | 5678, 5679 | PostgreSQL |

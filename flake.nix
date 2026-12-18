@@ -104,25 +104,12 @@
           ./hosts/nixos-n8n-runner/configuration.nix
         ];
       };
-      nixos-llamaswap-vulkan = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = {
-          inherit inputs;
-          isLlamacppRocm = false;
-          hostName = "nixos-llamaswap-vulkan";
-        };
-        modules = [
-          nvf.nixosModules.default
-          ./hosts/llamaswap-lxc/configuration.nix
-        ];
-      };
       nixos-llamaswap-rocm = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         specialArgs = {
           inherit inputs;
           # https://discourse.nixos.org/t/flakes-idiomatic-way-to-pass-inputs-to-configuration-nix/12379/2
           # specialArgs passes arbitrary values.
-          isLlamacppRocm = true;
           hostName = "nixos-llamaswap-rocm";
         };
         modules = [

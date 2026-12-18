@@ -10,7 +10,7 @@
 | ----------------------------------------------------- | ------------------------------------------------------------ |
 | [nixos-ci](hosts/nixos-ci/)                           | Dev machine + Forgejo runners and automatic ROCm deploy      |
 | [nixos-forgejo](hosts/nixos-forgejo/)                 | Self-hosted Git forge (Forgejo)                              |
-| [nixos-llamaswap-<vulkan/ROCm>](hosts/llamaswap-lxc/) | Local LLM inference via llama-swap + llama-cpp (Vulkan/ROCm) |
+| [nixos-llamaswap-rocm](hosts/llamaswap-lxc/)              | Local LLM inference via llama-swap + llama-cpp (ROCm)   |
 | [nixos-calibre-web-auto](hosts/nixos-calibre-wa/)     | Calibre-Web-Automated + pCloud library                       |
 | [nixos-n8n](hosts/nixos-n8n/)                         | n8n workflow automation (OCI + PostgreSQL)                   |
 | [nixos-n8n-runner](hosts/nixos-n8n-runner/)           | n8n external task runners (OCI)                              |

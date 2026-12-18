@@ -336,15 +336,6 @@ growing. The top level still holds 7 loose GGUFs (55.6 GB) that no model file ci
    `t07` probe, not a full role suite. Neither is a scale-0/1 A/B. Remaining: prove the POST, then
    measure scale 0 against scale 1 on the same tests (the bare id has no role suite, so start with
    `--triage` on the DavidAU entry and only spend a CORE if it does not lose).
-8. **Two packaging cleanups the Vulkan review found (2026-11-27) — now optional (`docs/adr/0006`).**
-   In
-   `hosts/llamaswap-lxc/packages/llama-cpp/default.nix`: `-DGGML_CUDA_FA_ALL_QUANTS=ON` is a
-   CUDA/HIP-only option and is passed on the Vulkan host too — make it
-   `lib.optionals isLlamacppRocm`. And add an assert that the Vulkan build actually carries
-   `-DGGML_VULKAN=ON` in `oldAttrs.cmakeFlags`, the way the build-number pair is asserted, so a
-   wrong `vulkanSupport` ternary fails at evaluation instead of shipping a CPU-only binary. If
-   chosen, both need a rebuild and a deploy of `nixos-llamaswap-vulkan` (dispatch,
-   `target: vulkan`); with the profile demoted to a bench, they are not prerequisites for serving.
 10. **A deploy rebuilds llama.cpp from scratch when the GC has taken the closure (2026-11-29).**
     `nix-gc.service` on `.10` deleted **1564 paths / 9.8 GiB** at 18:52 with
     `--delete-older-than 3d` (`common/config/default.nix`), including ROCm 7.2.4 and the
@@ -430,8 +421,7 @@ tools the instruments call, because a unit's PATH is not the login shell's), `tm
 192.168.18.22 --dport 8098 -j nixos-fw-accept`. That rule is `networking.firewall.extraCommands`
 on purpose: the iptables backend is the default here (`networking.nftables.enable` is false), and
 its sibling `extraInputRules` is declared by the nftables backend and **silently ignored** by this
-one — a rule that evaluates and does not exist. Service and port are both gated on
-`isLlamacppRocm`: only the ROCm host serves, the Vulkan one is bench-only.
+one — a rule that evaluates and does not exist. The service and port live on the ROCm host.
 
 Landed on 2026-12-05: `/var/lib/benchapi/token` (0400, written by hand), the `nix build` and the
 switch, `systemctl is-active benchapi`, `ss -ltnp` on 8098, and a connection from `192.168.18.100`

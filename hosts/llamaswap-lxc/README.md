@@ -1,25 +1,16 @@
 # llamaswap-lxc
 
-LXC for serving local LLMs via llama-swap + llama-cpp. Two GPU backends share
-the same `configuration.nix` and diverge only through `specialArgs` in
-`flake.nix`.
+LXC for serving local LLMs via llama-swap + llama-cpp on ROCm. The host's
+`configuration.nix` is used by the `nixos-llamaswap-rocm` flake output, with its
+`hostName` passed from `flake.nix`.
 
-| Flake target | Backend | Flake `specialArgs` |
-|---|---|---|
-| `nixos-llamaswap-vulkan` | Vulkan (RADV) | `isLlamacppRocm = false` |
-| `nixos-llamaswap-rocm` | ROCm | `isLlamacppRocm = true` |
-
-The llama-cpp package is the upstream Nix one tuned for the latest version
-with either backend. See `packages/llama-cpp/default.nix`. Updates via
+The llama-cpp package is the upstream Nix one tuned for the latest version on
+ROCm. See `packages/llama-cpp/default.nix`. Updates via
 `nix run .#update-llama-cpp`.
 
 ## Build
 
 ```bash
-# Vulkan
-nixos-rebuild build-image --image-variant lxc --flake .#nixos-llamaswap-vulkan
-
-# ROCm
 nixos-rebuild build-image --image-variant lxc --flake .#nixos-llamaswap-rocm
 ```
 
@@ -46,8 +37,6 @@ To expose the AMD iGPU to the unprivileged LXC:
 
    ```bash
    ls -l /dev/dri
-   # Vulkan
-   nix shell nixpkgs#vulkan-tools -c vulkaninfo --summary
    # ROCm
    nix shell nixpkgs#rocmPackages.rocminfo -c rocminfo
    ```
@@ -98,7 +87,7 @@ prerequisites and the add-model checklist:
 ## SSH
 
 ```bash
-ssh nixos-llamaswap-vulkan@<IP>  # or nixos-llamaswap-rocm@<IP>
+ssh nixos-llamaswap-rocm@<IP>
 ```
 
 ## Apply changes
@@ -109,18 +98,15 @@ workflow on `nixos-ci`. Pushing to `main` runs `nixos-rebuild switch` against
 `llamaswap-rocm` branch runs `nixos-rebuild test`: it activates the configuration
 in the running system without making it the boot default, so a reboot reverts it.
 
-`nixos-llamaswap-vulkan` is not reached by a push: it deploys when the
-`deploy-llamaswap` workflow is dispatched with `target: vulkan` (or `both`, which
-deploys ROCm first and requires it to succeed). That is the same
-`nixos-rebuild switch` the line below runs by hand. A dispatch refuses to run
-while a measurement is alive on the host. Remote, for the by-hand bootstrap:
+A dispatch of `deploy-llamaswap.yml` deploys the same host and refuses to run
+while a measurement is alive on it. Remote, for the by-hand bootstrap:
 
 ```bash
-nixos-rebuild switch --flake .#nixos-llamaswap-vulkan --target-host <user>@<ip> --elevate=sudo
+nixos-rebuild switch --flake .#nixos-llamaswap-rocm --target-host <user>@<ip> --elevate=sudo
 ```
 
 Inside the container (after `nix-channel --update`):
 
 ```bash
-sudo nixos-rebuild switch --flake .#nixos-llamaswap-vulkan
+sudo nixos-rebuild switch --flake .#nixos-llamaswap-rocm
 ```

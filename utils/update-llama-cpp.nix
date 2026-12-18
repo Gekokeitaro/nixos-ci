@@ -166,7 +166,6 @@ pkgs.writeShellApplication {
       pkgs = builtins.getAttr \"$SYSTEM\" flake.inputs.nixpkgs.legacyPackages;
       pkg = import \"$PACKAGE_DIR\" {
         inherit pkgs;
-        isLlamacppRocm = false;
       };
     in pkg.npmDeps
     "

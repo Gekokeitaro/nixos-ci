@@ -1,11 +1,10 @@
 {
   config,
   pkgs,
-  isLlamacppRocm ? false,
   hostName,
   ...
 }: let
-  llamaCpp = import ./packages/llama-cpp {inherit pkgs isLlamacppRocm;};
+  llamaCpp = import ./packages/llama-cpp {inherit pkgs;};
   llama-server = "${llamaCpp}/bin/llama-server";
 
   # 1-June-26. FIX: DeviceLost seems to happen because between calls to model swaps there is not enough
@@ -27,12 +26,11 @@ in {
     ./modules/benchapi.nix
   ];
 
-  # benchapi's bearer is a secret only the ROCm host reads, so sops is enabled there alone: Vulkan
-  # shares this file through `specialArgs` and serves no API. The age key is derived from the
+  # The benchapi bearer is a secret this ROCm host reads. The age key is derived from the
   # host's SSH key (`.sops.yaml` lists the derived public key), so there is no second key to keep
   # by hand, and a reinstalled host must be re-added as a recipient — which is the honest answer,
   # because its identity changed.
-  sops = pkgs.lib.mkIf isLlamacppRocm {
+  sops = {
     defaultSopsFile = ./secrets.yaml;
     age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
     secrets.benchapi_token = {
@@ -59,7 +57,6 @@ in {
       inherit pkgs;
       extra = with pkgs; [
         jq
-        vulkan-tools
         radeontop
         config.benchRunner.scripts
       ];
@@ -93,8 +90,7 @@ in {
   # `:8080` answers four sources instead of the LAN: the host itself, `coreapi` (`.24`) whose
   # occupancy gate reads `/running` and `/slots`, OmniRoute (`.32`) which forwards every model
   # call, and the dev host (`.100`) whose browser is the only UI for loading a model and reading
-  # its errors. Loopback is accepted earlier in `nixos-fw`. Both llama-swap hosts share this file:
-  # the Vulkan host never serves, so the binds cost it nothing, and its own UI keeps working.
+  # its errors. Loopback is accepted earlier in `nixos-fw`.
   # `.100` is a DHCP lease — `TASKS.md` holds the reservation that keeps this line true.
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -p tcp -s 192.168.18.11 --dport 8080 -j nixos-fw-accept
@@ -103,7 +99,7 @@ in {
     iptables -A nixos-fw -p tcp -s 192.168.18.100 --dport 8080 -j nixos-fw-accept
   '';
 
-  nix.settings.trusted-users = ["nixos-llamaswap-rocm" "nixos-llamaswap-vulkan"];
+  nix.settings.trusted-users = ["nixos-llamaswap-rocm"];
 
   system.stateVersion = "26.05";
 }

@@ -77,7 +77,7 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 │   │   ├── models/            # One .nix file per model; archived/ keeps dead ones.
 │   │   └── packages/
 │   │       └── llama-cpp/
-│   │           └── default.nix  # Parameterized llama-cpp override (Vulkan/ROCm).
+│   │           └── default.nix  # Parameterized llama-cpp override (ROCm).
 │   ├── nixos-pi-agent/        # pi-coding-agent sessions; inference via OmniRoute
 │   │   ├── config/            # models.json, settings.json
 │   │   ├── modules/
@@ -111,10 +111,9 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
   - push to `main` → `nixos-rebuild switch` against `nixos-llamaswap-rocm`;
   - push to `llamaswap-rocm` → `nixos-rebuild test` (activates in the running
     system without making it the boot default; a reboot reverts it);
-  - `workflow_dispatch` takes `target`: `rocm` (the default), `vulkan` or `both`.
-    Vulkan **never** runs on a push; with `both`, the Vulkan job needs the ROCm
-    job and refuses unless it ended `success`, so the bench cannot end on a
-    different generation than production.
+  - `workflow_dispatch` accepts `target`: `rocm` (the only value). The workflow
+    name and the `target: rocm` input stay because n8n dispatches them by name
+    (ADR 0005, ADR 0021).
   - A **dispatch** refuses while a measurement is alive on its target host
     (`bench_model.sh`, `spec-bench.sh`, `rss-ladder.sh`, `ctx-ceiling.sh`,
     `llama-bench`): a switch restarts llama-swap and kills the run, so the job
@@ -179,9 +178,8 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
   (e.g., `isLlamacppRocm`, `hostName`).
 - `?` is used for default values in module arguments
   (`isLlamacppRocm ? false`).
-- `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm` share
-  `hosts/llamaswap-lxc/configuration.nix`; only `specialArgs` differ.
-  `hostName` has no default there and is mandatory.
+- `nixos-llamaswap-rocm` uses `hosts/llamaswap-lxc/configuration.nix`; its
+  `hostName` comes from `specialArgs` and has no default.
 
 ### Packages (overrides)
 

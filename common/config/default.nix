@@ -2,8 +2,7 @@
   services.dbus.implementation = "dbus";
   boot.isContainer = true;
 
-  # Base graphics stack (Mesa, libdrm). The specific drivers (Vulkan/ROCm)
-  # are added per host, according to the profile.
+  # Base graphics stack (Mesa, libdrm). The specific ROCm drivers are added per host.
   hardware.graphics.enable = true;
 
   # https://gysli.ng/posts/tech/proxmox-nixos/

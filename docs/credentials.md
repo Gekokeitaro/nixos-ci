@@ -25,8 +25,7 @@ credential (`/run/credentials/forgejo-runner-ci.service/deploykey`), not a hand-
 ## The benchapi token
 
 `benchapi_token` lives in `hosts/llamaswap-lxc/secrets.yaml` (recipients `nixos-ci` and
-`nixos-llamaswap-rocm`). The ROCm host is the only one that enables sops — `hosts/llamaswap-lxc/configuration.nix`
-is shared with Vulkan, so the block is `mkIf isLlamacppRocm` — and its age key is derived from its
+`nixos-llamaswap-rocm`). The host enables sops unconditionally and its age key is derived from its
 SSH host key (`sops.age.sshKeyPaths`), so a reinstalled host must be re-added as a recipient. The
 `benchapi` unit reads `/run/secrets/benchapi_token`; the 0400 file at `/var/lib/benchapi/token` is
 gone (removed 2026-12-14). Rotate with `sops set hosts/llamaswap-lxc/secrets.yaml

@@ -2,7 +2,7 @@
 
 **Date**: 2026-11-27
 
-**Status**: Accepted. Supersedes ADR 0004.
+**Status**: Accepted. Superseded by [ADR 0021](0021-retire-vulkan-backend.md).
 
 ## Context
 

@@ -117,22 +117,19 @@
 
 <h2 id="what">1. What it is</h2>
 
-<p>One NixOS container that serves local GGUF models over an OpenAI-compatible API. A single
-<code>configuration.nix</code> produces both GPU backends through <code>specialArgs</code> in
+<p>One NixOS container that serves local GGUF models over an OpenAI-compatible API. Its
+<code>configuration.nix</code> is built as the <code>nixos-llamaswap-rocm</code> flake output from
 <code>flake.nix</code>:</p>
 
 <table>
   <thead><tr><th>Flake output</th><th>Backend</th><th>Role</th></tr></thead>
   <tbody>
     <tr><td><code>nixos-llamaswap-rocm</code></td><td>ROCm</td><td>the serving host; deploys from <code>main</code></td></tr>
-    <tr><td><code>nixos-llamaswap-vulkan</code></td><td>Vulkan (RADV)</td><td>bench only; never serves</td></tr>
   </tbody>
 </table>
 
-<p>The ROCm host is where <code>pi</code> sends work, through OmniRoute
-(<code>192.168.18.32:20128</code>), and where the batteries run. The Vulkan host exists to compare
-backends and is not a serving fallback: it loses the device under every configuration tried, and
-the wedge takes the ROCm host with it.</p>
+<p>The host is where <code>pi</code> sends work, through OmniRoute
+(<code>192.168.18.32:20128</code>), and where the batteries run.</p>
 
 <div class="note">
   <p><strong>Two layers, never confused.</strong> A <strong>GGUF</strong> is a file on
@@ -331,8 +328,8 @@ for work outside CI.</p>
     <td>takes effect and survives a reboot</td></tr>
     <tr><td>push to branch <code>llamaswap-rocm</code></td><td><code>nixos-rebuild test</code></td>
     <td>activates now, <strong>a reboot reverts it</strong></td></tr>
-    <tr><td>dispatch <code>target: vulkan</code> or <code>both</code></td><td>the same workflow</td>
-    <td>Vulkan only, or ROCm first and Vulkan only if ROCm succeeded</td></tr>
+    <tr><td>dispatch <code>target: rocm</code></td><td>the same workflow</td>
+    <td>the same host; refuses while a measurement is alive</td></tr>
   </tbody>
 </table>
 
@@ -361,10 +358,9 @@ for work outside CI.</p>
   <code>llama-server</code>, which is killed with <code>signal: aborted</code> and cuts the stream —
   recorded by the harness as <code>ERR_API</code>. Raise it on the Proxmox kernel with
   <code>amdgpu.gttsize=16384 ttm.pages_limit=4194304</code>, or keep the model inside 13.9 GiB.</li>
-  <li><strong>Each backend reports a different total, and neither is the container.</strong> ROCm's
-  <code>ROCm0</code> reports the GTT alone (16384 MiB); Vulkan's <code>Vulkan0</code> reports
-  VRAM + GTT = 20480 MiB. The cgroup is 18 GiB, so a Vulkan configuration that fits its own budget
-  can still be OOM-killed. Read the ceiling from the container.</li>
+  <li><strong>ROCm reports a different total, and it is not the container.</strong>
+  <code>ROCm0</code> reports the GTT alone (16384 MiB), while the cgroup is 18 GiB. Read the ceiling
+  from the container.</li>
   <li><strong>Context and memory ceilings</strong> are workspace rules, not host ones: 32k of window
   at minimum and 256k at most, 16 GiB of RAM, one GGUF at a time. They are in the workspace
   <code>AGENTS.md</code>, which wins if this page and it ever disagree.</li>
@@ -419,8 +415,7 @@ for work outside CI.</p>
   <thead><tr><th>Path</th><th>Holds</th></tr></thead>
   <tbody>
     <tr><td><code>hosts/llamaswap-lxc/configuration.nix</code></td>
-    <td>The whole host, parameterised: <code>isLlamacppRocm</code> and <code>hostName</code> come from
-    <code>flake.nix</code>.</td></tr>
+    <td>The whole host; <code>hostName</code> comes from <code>flake.nix</code>.</td></tr>
     <tr><td><code>hosts/llamaswap-lxc/models/*.nix</code></td>
     <td>One file per model, plus <code>lib/</code> for the shared fragments and
     <code>default.nix</code> which unions them and rejects a duplicate id.</td></tr>
@@ -435,7 +430,7 @@ for work outside CI.</p>
     <td>What is still open, on this host and in the repository.</td></tr>
     <tr><td><code>INFRA.md</code></td><td>Addresses and ports of every host.</td></tr>
     <tr><td><code>DECISIONS.md</code>, <code>docs/adr/</code></td>
-    <td>Why the host is built this way; <code>0006</code> is why Vulkan never serves.</td></tr>
+    <td>Why the host is built this way.</td></tr>
     <tr><td><code>skills/model-files/</code>, <code>skills/sampling/</code></td>
     <td>The procedures: adding a model, and the sampler chain with its filters.</td></tr>
   </tbody>

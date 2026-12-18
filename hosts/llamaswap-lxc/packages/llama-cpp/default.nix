@@ -1,6 +1,5 @@
 {
   pkgs,
-  isLlamacppRocm,
 }: let
   lib = pkgs.lib;
 
@@ -40,9 +39,9 @@ in
   "llama-cpp: versions.uiPath looks wrong ('${versions.uiPath}'); it is a repository path such as ui/apps/chat.";
   (
     pkgs.llama-cpp.override {
-      rocmSupport = isLlamacppRocm;
+      rocmSupport = true;
       blasSupport = true;
-      vulkanSupport = !isLlamacppRocm;
+      vulkanSupport = false;
     }
   )
   .overrideAttrs (oldAttrs: {
@@ -67,17 +66,6 @@ in
       prependToVar cmakeFlags "-DLLAMA_BUILD_NUMBER:STRING=${buildNumber}"
       prependToVar cmakeFlags "-DLLAMA_BUILD_COMMIT:STRING=${buildCommit}"
     '';
-
-    # https://github.com/ggml-org/llama.cpp/issues/21724
-    # https://drakerossman.com/blog/how-to-patch-a-package-source-on-nixos
-    # 30-May-26: In my case, DeviceLost is only fixed with the value set to 1, at the cost of a significant performance loss.
-    # The viable workaround is still raising lockup_timeout.
-    # However I have found performance gains experimenting with nodes_per_submit, so I keep the patch for fine-tuning.
-    # 24-Jun-26: https://github.com/ggml-org/llama.cpp/pull/24872 -> FIXED b9782
-    #postPatch = ''
-    #  substituteInPlace ggml/src/ggml-vulkan/ggml-vulkan.cpp \
-    #  --replace-fail "int nodes_per_submit = 100;" "int nodes_per_submit = 1;"
-    #'';
 
     # Enable native CPU optimizations (AVX, AVX2, etc.)
     #
@@ -115,8 +103,6 @@ in
         "-DCMAKE_BUILD_TYPE=Release"
         "-DGGML_NATIVE=ON"
         "-DGGML_CUDA_FA_ALL_QUANTS=ON"
-      ]
-      ++ lib.optionals isLlamacppRocm [
         "-DCMAKE_HIP_ARCHITECTURES=${targetGPU}"
         "-DGPU_TARGETS=${targetGPU}"
       ];

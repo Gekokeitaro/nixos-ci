@@ -4,11 +4,10 @@ Context guide for LLM agents working on the `llamaswap-lxc` host.
 
 ## Purpose
 
-Serves local LLM models via llama-swap + llama-cpp with GPU acceleration.
-`configuration.nix` is parameterized by `specialArgs` to produce two flake
-outputs: `nixos-llamaswap-vulkan` and `nixos-llamaswap-rocm`; the GPU
-environment, the bench runner's pin and the benchapi service live in
-`modules/{gpu,bench-runner,benchapi}.nix`.
+Serves local LLM models via llama-swap + llama-cpp on ROCm.
+`configuration.nix` is parameterized by `hostName` from `specialArgs` to produce
+the `nixos-llamaswap-rocm` flake output; the GPU environment, the bench runner's
+pin and the benchapi service live in `modules/{gpu,bench-runner,benchapi}.nix`.
 
 ## Services & ports
 
@@ -44,21 +43,15 @@ environment, the bench runner's pin and the benchapi service live in
 
 ## Deployment
 
-- Both hosts deploy from one workflow, `.forgejo/workflows/deploy-llamaswap.yml`.
+- Deployed by `.forgejo/workflows/deploy-llamaswap.yml`.
 - `nixos-llamaswap-rocm` is deployed automatically from `main` by the Forgejo
   workflow on `nixos-ci`. Pushing to `main` runs `nixos-rebuild switch`.
 - The `llamaswap-rocm` branch runs `nixos-rebuild test`: it activates the
   configuration in the running system without making it the boot default, so a
   reboot reverts it.
-- `nixos-llamaswap-vulkan` is the comparison bench and **never deploys on a
-  push**: dispatch the workflow with `target: vulkan`, or `target: both` to bring
-  it up to the generation ROCm just got (ROCm first, and Vulkan only if ROCm
-  succeeded). Dispatch from **Forgejo** — the runner lives on `nixos-ci`, so a
-  dispatch on the GitHub mirror queues with nowhere to run. Applying it by hand is
-  still possible and is the bootstrap the deploy key needs.
-- A dispatch fails while a measurement is alive on its target host, on either
-  host, instead of restarting llama-swap under it. n8n's dispatch of `target:
-  rocm` therefore waits for a battery to end; only a push can still cut one.
+- A dispatch fails while a measurement is alive on the host instead of restarting
+  llama-swap under it. n8n's dispatch of `target: rocm` therefore waits for a
+  battery to end; only a push can still cut one.
 
 ## Dependencies
 
@@ -79,13 +72,16 @@ environment, the bench runner's pin and the benchapi service live in
 
 ## Secrets
 
-No sops-nix configuration. GPU/cache paths are not secret.
+sops-nix supplies `benchapi_token` from `secrets.yaml`, with the age key derived
+from the host's SSH host key; see [docs/credentials.md](../../docs/credentials.md).
+GPU/cache paths are not secret.
 
 ## Special config
 
-- `specialArgs`: `isLlamacppRocm` (bool) and `hostName` are passed from
-  `flake.nix`; default `isLlamacppRocm ? false`.
-- `llamaCpp = import ./packages/llama-cpp {inherit pkgs isLlamacppRocm;}`.
+- `specialArgs`: `hostName` is passed from `flake.nix` and is mandatory.
+- `llamaCpp = import ./packages/llama-cpp {inherit pkgs;};` is ROCm-only:
+  `rocmSupport = true`, other GPU backends disabled, HIP architecture flags
+  unconditional.
 - `llama-server-delayed`: wrapper script adds `sleep 2` before exec to avoid
   DeviceLost errors on model swap (GPU needs time to clear state).
 - A model id is unique across `models/`: a duplicate aborts evaluation.
@@ -95,9 +91,8 @@ No sops-nix configuration. GPU/cache paths are not secret.
   [`skills/model-files/references/module-shape.md`](../../skills/model-files/references/module-shape.md).
 - A speculative preset is a second attribute in the same file (`"… MTP"`),
   sharing the base `cmd` and `filters` through a `let`, not by repeating them.
-- Vulkan profile: `AMD_VULKAN_ICD=RADV`, `vulkan-loader`, `hardware.graphics.extraPackages`.
-- ROCm profile: `rocmPackages.clr{,.icd}`, `HSA_OVERRIDE_GFX_VERSION=10.3.0`.
-- Both: `GGML_VK_MAX_NODES_PER_SUBMIT=1`, `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1`.
+- ROCm profile: `rocmPackages.clr{,.icd}`, `HSA_OVERRIDE_GFX_VERSION=10.3.0`,
+  `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1`.
 - `MESA_SHADER_CACHE_DIR` / `XDG_CACHE_HOME` → `/var/cache/llama-swap` for the
   llama-swap systemd service.
 - **The child's output is in no log.** llama-swap 268 swallows `llama-server`'s stdout: its
@@ -110,8 +105,8 @@ No sops-nix configuration. GPU/cache paths are not secret.
   `W srv stop: cancel task` plus `slot release`. **A cancel is not a server failure**: it is
   llama-swap cancelling the upstream after its client side went away, so it points above
   llama-swap — OmniRoute, or the `pi`↔OmniRoute leg. Raising `logLevel` belongs there.
-- User `nixos-llamaswap-vulkan` or `nixos-llamaswap-rocm` (per `hostName`)
-  with `extraGroups = ["wheel" "render" "video"]`.
+- User `nixos-llamaswap-rocm` (per `hostName`) with
+  `extraGroups = ["wheel" "render" "video"]`.
 
 ## Constraints
 
@@ -132,23 +127,9 @@ No sops-nix configuration. GPU/cache paths are not secret.
   (`signal: aborted`) and cuts the stream mid-write — the harness records that as
   `ERR_API`. Raise the window with `amdgpu.gttsize=16384 ttm.pages_limit=4194304` on the
   Proxmox kernel (`pages_limit` is in 4 KiB pages), or keep the model inside 16 GiB.
-- **Each backend reports a different total, and neither is the container (2026-11-27).**
-  On the ROCm host `ROCm0` reports the GTT alone (16384 MiB); on the Vulkan host
-  `Vulkan0` reports **VRAM + GTT = 20480 MiB** (`mem_info_vram_total` 4096 plus
-  `mem_info_gtt_total` 16384), while the container's cgroup is 18 GiB. The 2 GiB
-  difference is headroom the backend believes it has and the cgroup will not grant:
-  a Vulkan configuration that fits its own budget can still be OOM-killed. Read the
-  ceiling from the container, never from the device total.
-- **Both containers share one `/dev/dri`, so a Vulkan experiment is a serving outage of unknown
-  length.** A wedged Vulkan device degrades the ROCm host minutes later, with `llama-swap` still
-  up and the GPU answering at a fraction of its `tg64` baseline
-  (`llama-bench-runner/measurements/qwen3.5-9b-ud-q4_k_xl/vulkan.md`). Schedule a Vulkan
-  measurement as one.
-- **`GGML_VK_MAX_NODES_PER_SUBMIT=1` is Vulkan-only and has no evidence behind it.** The variable
-  is read in `ggml-vulkan.cpp` and nowhere in the ROCm path, so on `nixos-llamaswap-rocm` it does
-  nothing; the 2026-11-27 claim that it prevents a device loss was refuted on 2026-11-29, and it
-  costs generation speed with no gain. It stays only because nothing serves on Vulkan — never
-  cite it as protection.
+- **`ROCm0` reports the GTT alone (16384 MiB), not the container's limit
+  (2026-11-27).** The container's cgroup is 18 GiB; read the ceiling from the
+  container, never from the device total.
 - `hostName` specialArg is mandatory - the module has no default.
 
 ## Modification guide

@@ -1,10 +1,8 @@
 # The API n8n calls: it starts the same instruments the manual path does, one at a time, and holds
-# the same lock. Only the ROCm host serves, so only it runs the service.
+# the same lock.
 {
   config,
-  lib,
   pkgs,
-  isLlamacppRocm ? false,
   hostName,
   ...
 }: let
@@ -25,7 +23,7 @@ in {
     "d /var/lib/benchapi/runs 0750 ${hostName} users -"
   ];
 
-  systemd.services.benchapi = lib.mkIf isLlamacppRocm {
+  systemd.services.benchapi = {
     description = "benchapi: the HTTP surface that starts one instrument run at a time";
     wantedBy = [ "multi-user.target" ];
     after = [ "llama-swap.service" ];
@@ -73,7 +71,7 @@ in {
   # useless: it is declared by the nftables backend and silently ignored by this one, so the rule
   # would evaluate and then not exist. If the host ever moves to nftables this fails the build
   # with "extraCommands is incompatible with the nftables based firewall" instead.
-  networking.firewall.extraCommands = lib.mkIf isLlamacppRocm ''
+  networking.firewall.extraCommands = ''
     iptables -A nixos-fw -p tcp -s 192.168.18.22 --dport ${toString benchapiPort} -j nixos-fw-accept
   '';
 }
