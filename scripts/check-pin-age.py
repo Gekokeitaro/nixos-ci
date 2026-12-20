@@ -72,6 +72,17 @@ def check(repo, today):
     return findings
 
 
+def report_pins(findings):
+    stale = 0
+    for name, date, age, limit in findings:
+        verdict = "OK"
+        if age > limit:
+            stale += 1
+            verdict = "STALE"
+        print(f"{name:<10} pinned {date}  {age:>4} days  limit {limit:>3}  {verdict}")
+    return stale
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description="Fail on a pin older than its limit.")
     parser.add_argument("--repo", default=".", help="the nixos-ci checkout")
@@ -88,14 +99,7 @@ def main(argv):
         return 2
 
     today = datetime.date.fromisoformat(args.today)
-    findings = check(repo, today)
-
-    stale = 0
-    for name, date, age, limit in findings:
-        verdict = "STALE" if age > limit else "OK"
-        if age > limit:
-            stale += 1
-        print(f"{name:<10} pinned {date}  {age:>4} days  limit {limit:>3}  {verdict}")
+    stale = report_pins(check(repo, today))
     if stale and not args.report:
         print(f"pin-age: FAIL — {stale} pin(s) older than their limit. Rotate it, or write why it waits.", file=sys.stderr)
         return 1

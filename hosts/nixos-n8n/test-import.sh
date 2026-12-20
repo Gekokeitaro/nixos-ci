@@ -10,6 +10,15 @@ sed -n "/^    text = ''$/,/^    '';\$/p" "$(dirname "$0")/configuration.nix" |
   sed '1d;$d;s|keyfile=.*|keyfile=$tmp/key|;s|/var/lib/n8n/workflows|$tmp|g' > "$tmp/import"
 
 sleep() { :; }
+put_workflow() {
+  [[ $1 == *' -X PUT '* ]] || exit 1
+  echo PUT >> "$tmp/trace"
+  if [[ $(wc -l < "$tmp/trace") -lt 4 || $scenario == rejected ]]; then
+    status=404; body='Cannot PUT /api/v1/workflows/FqUHrs9xouzxrTtf'
+  else
+    body='{"activeVersionId":"published"}'
+  fi
+}
 curl() {
   local url=${!#} args=" $* " body status=200
   while [[ $1 != -o ]]; do shift; done
@@ -25,19 +34,13 @@ curl() {
         *) body='{"data":[]}' ;;
       esac ;;
     */api/v1/workflows/FqUHrs9xouzxrTtf)
-      [[ $args == *' -X PUT '* ]] || exit 1
-      echo PUT >> "$tmp/trace"
-      if [[ $(wc -l < "$tmp/trace") -lt 4 || $scenario == rejected ]]; then
-        status=404; body='Cannot PUT /api/v1/workflows/FqUHrs9xouzxrTtf'
-      else
-        body='{"activeVersionId":"published"}'
-      fi ;;
+      put_workflow "$args" ;;
     *) echo unexpected >> "$tmp/trace"; exit 1 ;;
   esac
   echo "$body" > "$2"
   echo "$status"
 }
-export -f curl sleep
+export -f curl sleep put_workflow
 for scenario in ready denied down rejected; do
   : > "$tmp/trace"
   rc=0

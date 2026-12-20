@@ -43,47 +43,59 @@ EXPRESSION = re.compile(r"\{\{(.*?)\}\}", re.S)
 FIELD = re.compile(r"json\.([A-Za-z_][A-Za-z0-9_]*)")
 
 
+def shell_commands(data):
+    for node in data.get("nodes", []):
+        command = (node.get("parameters") or {}).get("command")
+        if isinstance(command, str):
+            yield node.get("name", "?"), command
+
+
+def field_expressions(data):
+    for name, command in shell_commands(data):
+        for expression in EXPRESSION.findall(command):
+            fields = FIELD.findall(expression)
+            if fields:
+                yield name, expression, fields
+
+
 def scan(path):
     """Return (checked, inline_sanitised, findings) for one workflow file."""
     data = json.loads(open(path, encoding="utf-8").read())
     checked = sanitised = 0
     findings = []
-    for node in data.get("nodes", []):
-        command = (node.get("parameters") or {}).get("command")
-        if not isinstance(command, str):
+    for name, expression, fields in field_expressions(data):
+        checked += 1
+        if set(fields).issubset(SAFE_FIELDS):
             continue
-        for expression in EXPRESSION.findall(command):
-            fields = FIELD.findall(expression)
-            if not fields:
-                continue
-            checked += 1
-            if all(field in SAFE_FIELDS for field in fields):
-                continue
-            if "replace(" in expression:
-                sanitised += 1
-                continue
-            findings.append((node.get("name", "?"), fields, expression.strip()[:90]))
+        if "replace(" in expression:
+            sanitised += 1
+            continue
+        findings.append((name, fields, expression.strip()[:90]))
     return checked, sanitised, findings
 
 
+def report_workflow(path):
+    checked, sanitised, findings = scan(path)
+    print(f"{path}: {checked} shell expressions, {sanitised} sanitised inline, {len(findings)} raw")
+    for node, fields, expression in findings:
+        print(f"  {path}: {node}: {', '.join(fields)} is not validated at the door: {expression}")
+    return len(findings)
+
+
+def check_workflows(paths, report):
+    raw = sum(report_workflow(path) for path in paths)
+    if raw and not report:
+        print("check-shell-interpolation: FAIL — validate the field in `Evento` or quote it inline.", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv):
-    report = "--report" in argv
     paths = [a for a in argv[1:] if not a.startswith("-")]
     if not paths:
         print(__doc__.strip().splitlines()[-1], file=sys.stderr)
         return 2
-    failed = False
-    for path in paths:
-        checked, sanitised, findings = scan(path)
-        print(f"{path}: {checked} shell expressions, {sanitised} sanitised inline, {len(findings)} raw")
-        for node, fields, expression in findings:
-            print(f"  {path}: {node}: {', '.join(fields)} is not validated at the door: {expression}")
-        if findings and not report:
-            failed = True
-    if failed:
-        print("check-shell-interpolation: FAIL — validate the field in `Evento` or quote it inline.", file=sys.stderr)
-        return 1
-    return 0
+    return check_workflows(paths, "--report" in argv)
 
 
 if __name__ == "__main__":

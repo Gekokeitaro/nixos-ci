@@ -59,25 +59,33 @@ task_result() {
   fi
 }
 
-# Copy this run's wiki before releasing the lock: the next phase or retry wipes work/.
-task_snapshot_wiki() {
-  local task_dir=$1
-  local id=$2
-  local wiki="$task_dir/work/wiki.md"
-  local artifacts="$task_dir/artifacts"
-  [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || return 1
-  task_doc_ok "$wiki" || return 1
+task_prepare_artifacts() {
+  local task_dir=$1 artifacts="$1/artifacts"
   [ -d "$task_dir" ] && [ ! -L "$task_dir" ] || return 1
   [ ! -L "$artifacts" ] || return 1
   mkdir -p "$artifacts" || return 1
   [ -d "$artifacts" ] && [ ! -L "$artifacts" ] || return 1
   chmod 0750 "$artifacts" || return 1
-  local dir="$artifacts/$id" tmp="$artifacts/$id/.wiki.md.$$"
+}
+
+task_create_snapshot_dir() {
+  local dir=$1
   if [ -e "$dir" ] || [ -L "$dir" ]; then
     return 1
   fi
   mkdir "$dir" || return 1
   chmod 0750 "$dir" || return 1
+}
+
+# Copy this run's wiki before releasing the lock: the next phase or retry wipes work/.
+task_snapshot_wiki() {
+  local task_dir=$1 id=$2
+  local wiki="$task_dir/work/wiki.md" dir="$task_dir/artifacts/$id"
+  local tmp="$dir/.wiki.md.$$"
+  [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || return 1
+  task_doc_ok "$wiki" || return 1
+  task_prepare_artifacts "$task_dir" || return 1
+  task_create_snapshot_dir "$dir" || return 1
   if ! cp "$wiki" "$tmp" || ! chmod 0640 "$tmp" || ! mv "$tmp" "$dir/wiki.md"; then
     rm -rf "$dir"
     return 1
