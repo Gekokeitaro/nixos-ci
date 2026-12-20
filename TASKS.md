@@ -5,13 +5,6 @@ moves to the file that owns it.
 
 ## Pending
 
-### #76 — verify the private database pilot
-
-After static source verification, follow the [guest switch order](hosts/nixos-postgresql/README.md#private-database-pilot).
-Record routes, Podman subnet, new PostgreSQL sessions, negative access check,
-Hindsight and backup results, and the [runbook](../docs/runbooks/76-private-network.md)
-observation window in #76. Keep both n8n paths until rollback is released.
-
 ### Static LXC cutover — verify on hosts (2026-12-15)
 
 1. Drain runs and pause factory jobs and automatic deployments **before** mirror sync:
