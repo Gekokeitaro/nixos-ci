@@ -27,7 +27,6 @@ in {
   };
   nix.settings.trusted-users = ["nixos-radiance"];
   system.stateVersion = "26.05";
-  systemd.tmpfiles.rules = ["d /models 0755 root root -"];
   systemd.services.radiance = {
     description = "Radiance local inference";
     serviceConfig = {

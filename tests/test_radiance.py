@@ -65,6 +65,9 @@ class Radiance(unittest.TestCase):
                         'Restart = "no"', 'ExecStart = "${radiance}/bin/radiance --config'):
             self.assertIn(setting, self.host)
 
+    def test_tmpfiles_does_not_touch_read_only_models_mount(self):
+        self.assertNotRegex(self.host, r"systemd\.tmpfiles\b[^;]*\B/models\b")
+
     def test_native_release_requires_installed_rdna2_plugin(self):
         self.assertIn("import ./packages/radiance", self.host)
         package = self.package.read_text()
