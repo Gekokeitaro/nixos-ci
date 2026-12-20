@@ -1,5 +1,6 @@
 {
   pkgs,
+  rocmSdk ? null,
 }: let
   lib = pkgs.lib;
 
@@ -21,6 +22,19 @@
     rev = versions.rev;
     hash = versions.hash;
   };
+
+  # Shim nixpkgs' rocmPackages interface when building against TheRock.
+  rocmPackagesShim = {
+    clr =
+      rocmSdk
+      // {
+        hipClangPath = "${rocmSdk}/lib/llvm/bin";
+        localGpuTargets = [targetGPU];
+        gpuTargets = [targetGPU];
+      };
+    hipblas = rocmSdk;
+    rocblas = rocmSdk;
+  };
 in
   assert lib.assertMsg (builtins.match "v[0-9]+\\.[0-9]+\\.[0-9]+" versions.version != null)
   "llama-cpp: versions.version must be a release tag such as v1.0.0; got '${versions.version}'.";
@@ -38,11 +52,16 @@ in
   assert lib.assertMsg (builtins.match "[a-z0-9_/-]+" versions.uiPath != null)
   "llama-cpp: versions.uiPath looks wrong ('${versions.uiPath}'); it is a repository path such as ui/apps/chat.";
   (
-    pkgs.llama-cpp.override {
-      rocmSupport = true;
-      blasSupport = true;
-      vulkanSupport = false;
-    }
+    pkgs.llama-cpp.override (
+      {
+        rocmSupport = true;
+        blasSupport = true;
+        vulkanSupport = false;
+      }
+      // lib.optionalAttrs (rocmSdk != null) {
+        rocmPackages = rocmPackagesShim;
+      }
+    )
   )
   .overrideAttrs (oldAttrs: {
     version = versions.version;
@@ -59,6 +78,13 @@ in
     nativeCheckInputs =
       [(pkgs.python3.withPackages (ps: [ps.numpy ps.torch ps.safetensors ps.transformers]))]
       ++ (oldAttrs.nativeCheckInputs or []);
+
+    env =
+      (oldAttrs.env or {})
+      // lib.optionalAttrs (rocmSdk != null) {
+        ROCM_PATH = "${rocmSdk}";
+        HIP_PATH = "${rocmSdk}";
+      };
 
     # nixpkgs' pair is filtered out of `cmakeFlags` below; these two are the
     # only build metadata the compiler sees, and both come from versions.nix.
@@ -105,5 +131,9 @@ in
         "-DGGML_CUDA_FA_ALL_QUANTS=ON"
         "-DCMAKE_HIP_ARCHITECTURES=${targetGPU}"
         "-DGPU_TARGETS=${targetGPU}"
+      ]
+      ++ lib.optionals (rocmSdk != null) [
+        "-DCMAKE_HIP_COMPILER_ROCM_ROOT=${rocmSdk}"
+        "-DCMAKE_HIP_FLAGS=--rocm-path=${rocmSdk}"
       ];
   })

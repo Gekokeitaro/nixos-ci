@@ -2,9 +2,10 @@
   config,
   pkgs,
   hostName,
+  rocmSdk ? null,
   ...
 }: let
-  llamaCpp = import ./packages/llama-cpp {inherit pkgs;};
+  llamaCpp = import ./packages/llama-cpp {inherit pkgs rocmSdk;};
   llama-server = "${llamaCpp}/bin/llama-server";
 
   # 1-June-26. FIX: DeviceLost seems to happen because between calls to model swaps there is not enough

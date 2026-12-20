@@ -1,7 +1,15 @@
-{pkgs, ...}: let
+{
+  pkgs,
+  rocmSdk ? null,
+  ...
+}: let
   sshKeys = import ../../common/ssh-keys.nix;
   basePackages = import ../../common/base-packages.nix;
-  radiance = import ./packages/radiance {inherit pkgs;};
+  radiance = import ./packages/radiance {inherit pkgs rocmSdk;};
+  rocminfo =
+    if rocmSdk != null
+    then rocmSdk
+    else pkgs.rocmPackages.rocminfo;
   settings = ./radiance.yaml;
 in {
   imports = [../../common];
@@ -23,7 +31,7 @@ in {
   };
   environment.systemPackages = basePackages {
     inherit pkgs;
-    extra = [radiance pkgs.rocmPackages.rocminfo];
+    extra = [radiance rocminfo];
   };
   nix.settings.trusted-users = ["nixos-radiance"];
   system.stateVersion = "26.05";

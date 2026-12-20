@@ -24,9 +24,11 @@
     updateBenchRunnerScript = import ./utils/update-llama-bench-runner.nix {inherit pkgs;};
     updateAiTestsScript = import ./utils/update-ai-tests.nix {inherit pkgs;};
     n8nWorkflows = import ./packages/n8n-workflows {inherit pkgs;};
+    therock = import ./packages/therock {inherit pkgs;};
   in {
     packages.${system} = {
       n8n-workflows = n8nWorkflows;
+      inherit therock;
     };
 
     apps.${system} = {
@@ -55,6 +57,9 @@
           ./common/config/pve-static.nix
           ./hosts/nixos-radiance/configuration.nix
         ];
+      };
+      nixos-radiance-therock = self.nixosConfigurations.nixos-radiance.extendModules {
+        specialArgs = {rocmSdk = therock;};
       };
       nixos-ci = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
@@ -117,6 +122,9 @@
           ./common/config/pve-static.nix
           ./hosts/llamaswap-lxc/configuration.nix
         ];
+      };
+      nixos-llamaswap-therock = self.nixosConfigurations.nixos-llamaswap-rocm.extendModules {
+        specialArgs = {rocmSdk = therock;};
       };
       nixos-omniroute = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
