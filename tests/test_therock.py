@@ -74,6 +74,24 @@ class TheRockTest(unittest.TestCase):
             r"specialArgs\s*=\s*\{rocmSdk\s*=\s*therock;\};\s*\};",
         )
 
+    def test_base_configs_supply_rocm_sdk_in_special_args(self):
+        # Module arguments never fall back to their `? null` default: a module
+        # argument absent from `specialArgs` is looked up in `_module.args` and
+        # fails evaluation with `attribute 'rocmSdk' missing` (issue #99).
+        flake = (ROOT / "flake.nix").read_text(encoding="utf-8")
+        for name in ("nixos-radiance", "nixos-llamaswap-rocm"):
+            block = re.search(
+                rf"\b{re.escape(name)}\s*=\s*nixpkgs\.lib\.nixosSystem\s*\{{(.*?)\n      \}};",
+                flake,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(block, f"missing {name} configuration")
+            self.assertRegex(
+                block.group(1),
+                r"specialArgs\s*=\s*\{[^}]*\brocmSdk\s*=\s*null;",
+                f"{name} must pass rocmSdk = null in specialArgs",
+            )
+
     def test_radiance_package_and_host_accept_optional_rocm_sdk(self):
         package = (
             ROOT / "hosts/nixos-radiance/packages/radiance/default.nix"

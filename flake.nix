@@ -51,7 +51,12 @@
     nixosConfigurations = {
       nixos-radiance = nixpkgs.lib.nixosSystem {
         inherit system;
-        specialArgs = {inherit inputs;};
+        specialArgs = {
+          inherit inputs;
+          # A module argument is never satisfied by its `? null` default; the
+          # -therock variant overrides this through extendModules.
+          rocmSdk = null;
+        };
         modules = [
           nvf.nixosModules.default
           ./common/config/pve-static.nix
@@ -113,6 +118,9 @@
         system = "x86_64-linux";
         specialArgs = {
           inherit inputs;
+          # A module argument is never satisfied by its `? null` default; the
+          # -therock variant overrides this through extendModules.
+          rocmSdk = null;
           # https://discourse.nixos.org/t/flakes-idiomatic-way-to-pass-inputs-to-configuration-nix/12379/2
           # specialArgs passes arbitrary values.
           hostName = "nixos-llamaswap-rocm";
