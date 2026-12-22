@@ -56,7 +56,10 @@
   # .ts itself. HOOK_CMD is the capture script: per detection it appends the payload
   # to loop-events.jsonl beside the session and snapshots the session file before
   # the recovery rewrite — the evidence a degenerated run folder must hold.
-  loopPoliceConfig = pkgs.writeText "loop-police.json" (builtins.toJSON {
+  # `writeTextDir` (not `writeText`): a store-root file carries the hash prefix in
+  # its basename, and `install <path> <dir>/` would copy it as
+  # `<hash>-loop-police.json`, which loop-police never reads.
+  loopPoliceConfig = pkgs.writeTextDir "loop-police.json" (builtins.toJSON {
     HOOK_CMD = "${piLoopCapture}/bin/pi-loop-capture";
   });
 
@@ -103,7 +106,7 @@ in {
     settingsPath = ./config/settings.json;
     extensions = [
       "${piLoopPolice}/extensions/loop-police.ts"
-      "${loopPoliceConfig}"
+      "${loopPoliceConfig}/loop-police.json"
     ];
   };
 
@@ -122,7 +125,7 @@ in {
     gateway = "192.168.18.32";
     extensions = [
       "${piLoopPolice}/extensions/loop-police.ts"
-      "${loopPoliceConfig}"
+      "${loopPoliceConfig}/loop-police.json"
     ];
   };
 
