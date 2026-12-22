@@ -29,9 +29,10 @@ binary, not an operating system: `nix`, `nix-build`, `nix-shell` and
 `nixos-rebuild` are not installed there. Building and switching happen on the
 hosts; validate a change by reading the expressions.
 
-Four documents carry the rest, one question each: `AGENTS.md` the rules,
-`DECISIONS.md` why a choice was made, `TASKS.md` what is still open, and
-`INFRA.md` the addresses and ports. What is deployed is read from the host, not
+Three documents carry the rest, one question each: `AGENTS.md` the rules,
+`DECISIONS.md` why a choice was made, and `INFRA.md` the addresses and ports.
+Open work lives in the Forgejo issues of `AumetraTheWitch/nixos-homelab`.
+What is deployed is read from the host, not
 written down: `readlink -f /run/current-system` and `git log` are the record.
 
 Two procedures are skills, read the same way by a person or an agent:
@@ -45,7 +46,8 @@ Two procedures are skills, read the same way by a person or an agent:
 A change reaches the model host only through a push to `main`; see
 [CI/CD](#cicd) below.
 
-What is still open is in [`TASKS.md`](TASKS.md).
+What is still open is in the Forgejo issues of `AumetraTheWitch/nixos-homelab`
+(`area/*` says the repo).
 
 ## CI/CD
 
@@ -63,8 +65,9 @@ production action.
 ### Manual Actions and first access
 
 Dispatch `deploy-<host>.yml` from the reviewed `main` revision in the Forgejo
-mirror. Follow the [cutover order](TASKS.md#static-lxc-cutover--verify-on-hosts-2026-12-15).
-Keep OmniRoute on its lease until both clients pass authenticated inference.
+mirror. For [static LXC networking](docs/adr/0015-pve-static-ipv4.md), verify the
+address and default route independently of DHCP. Before retiring a gateway lease,
+check external consumers and authenticated inference from pi-agent and Hindsight.
 
 **Bootstrap Hindsight and CI once, before their first dispatch.** The runner
 is a dynamic user, not root. Verify each SSH host key against its PVE console.

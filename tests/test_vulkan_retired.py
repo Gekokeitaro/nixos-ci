@@ -36,7 +36,6 @@ class VulkanRetired(unittest.TestCase):
             ROOT / ".forgejo/workflows/deploy-llamaswap.yml",
             ROOT / "INFRA.md",
             ROOT / "README.md",
-            ROOT / "TASKS.md",
             ROOT / "docs/credentials.md",
             ROOT / "common/config/default.nix",
             ROOT / "utils/update-llama-cpp.nix",

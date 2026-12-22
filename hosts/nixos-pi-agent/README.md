@@ -113,7 +113,8 @@ sudo nixos-rebuild switch --flake .#nixos-pi-agent
 
 - The run side — the `pi-runner` account, the seeded harness and the network fence —
   lives in `modules/pi-runner/default.nix` and is described in
-  [AGENTS.md](AGENTS.md); its open work is in [TASKS.md](../../TASKS.md).
+  [AGENTS.md](AGENTS.md); its open work is in the Forgejo issues of
+  `AumetraTheWitch/nixos-homelab`.
 - `.forgejo/workflows/deploy-pi-agent.yml` deploys this host by dispatch, and refuses while a
   `pi-run-*` unit is running: `pi-runner.slice` restarts under the battery otherwise. Its file name
   is the dispatch API contract, like `deploy-llamaswap.yml` (ADR 0005).

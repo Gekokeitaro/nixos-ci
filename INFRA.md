@@ -3,7 +3,8 @@
 > Canonical source for host addresses, exposed ports, and service
 > dependencies. Update this file when a host moves or a port changes. Host
 > documentation links here instead of repeating addresses. Open work lives in
-> [TASKS.md](./TASKS.md); architecture and rules live in [AGENTS.md](./AGENTS.md).
+> the Forgejo issues of `AumetraTheWitch/nixos-homelab`; architecture and rules
+> live in [AGENTS.md](./AGENTS.md).
 > This repository keeps no state file: what is deployed is read from the host
 > (`readlink -f /run/current-system`), from `git log`, and from the pins in the
 > configuration.

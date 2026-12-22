@@ -19,8 +19,8 @@ This repository keeps no state file. What is deployed is read from the host
 (`readlink -f /run/current-system`), from `git log` and from the pins in the
 configuration, because a hand-written record of it goes stale between deploys.
 This file explains how the repo works. Addresses, ports, and service
-dependencies live in [INFRA.md](./INFRA.md), and open work in
-[TASKS.md](./TASKS.md).
+dependencies live in [INFRA.md](./INFRA.md); open work lives in the Forgejo
+issues of `AumetraTheWitch/nixos-homelab` (`area/*` says the repo).
 
 ## Documentation map
 
@@ -28,7 +28,7 @@ dependencies live in [INFRA.md](./INFRA.md), and open work in
 |---|---|
 | How does the repo work? What are the rules? | `AGENTS.md` (this file) |
 | What is deployed? | the host: `readlink -f /run/current-system`, `git log`, the pin in `configuration.nix` |
-| What is still open here? | `TASKS.md` |
+| What is still open here? | the Forgejo issues of `AumetraTheWitch/nixos-homelab` |
 | Which host is at which address, with which ports and dependencies? | `INFRA.md` |
 | Why was a decision made? | `DECISIONS.md` |
 | How do I build, boot, or apply this host? | `hosts/<name>/README.md` |
@@ -55,7 +55,6 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
 ├── docs/
 │   └── adr/                   # Decisions taken after the log froze at 300 lines.
 ├── INFRA.md                   # Network and service inventory (addresses, ports).
-├── TASKS.md                   # Open work; a task is deleted when it lands.
 ├── .forgejo/
 │   └── workflows/
 │       └── deploy-llamaswap.yml  # CI: deploy both llama-swap hosts.

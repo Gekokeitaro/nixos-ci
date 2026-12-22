@@ -92,7 +92,7 @@ in {
   # occupancy gate reads `/running` and `/slots`, OmniRoute (`.32`) which forwards every model
   # call, and the dev host (`.100`) whose browser is the only UI for loading a model and reading
   # its errors. Loopback is accepted earlier in `nixos-fw`.
-  # `.100` is a DHCP lease — `TASKS.md` holds the reservation that keeps this line true.
+  # `.100` is a DHCP lease — issue #106 holds the reservation that keeps this line true.
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -p tcp -s 192.168.18.11 --dport 8080 -j nixos-fw-accept
     iptables -A nixos-fw -p tcp -s 192.168.18.24 --dport 8080 -j nixos-fw-accept

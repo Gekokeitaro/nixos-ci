@@ -18,7 +18,7 @@
   };
 in {
   # The API's store: one folder per run, and the token beside it. The token file itself is
-  # created by hand, 0400, because a secret has no business in this repository (TASKS.md).
+  # created by hand, 0400, because a secret has no business in this repository.
   systemd.tmpfiles.rules = [
     "d /var/lib/benchapi 0750 ${hostName} users -"
     "d /var/lib/benchapi/runs 0750 ${hostName} users -"

@@ -97,7 +97,8 @@ sops is **always on**, with no plaintext alternative to select. The flake import
 services splice the key back in at boot: `pi-catalog` writes the login user's
 `~/.pi/agent/models.json` 0400 and `pi-seed` writes `pi-runner`'s. Editing a model is
 editing `config/models.json` and switching; editing the key is `sops` on that file.
-What is still pending is rotating the OmniRoute key (`TASKS.md`).
+What is still pending is rotating the OmniRoute key (tracked in the Forgejo
+issues of `AumetraTheWitch/nixos-homelab`).
 
 ## Special config
 

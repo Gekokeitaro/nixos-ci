@@ -94,7 +94,8 @@ What each card actually says, and where this host departs from it:
 runs colder than every card, and the gap against our roles:
 [`references/per-task.md`](references/per-task.md).
 
-What is still open on this host is in [`TASKS.md`](../../TASKS.md).
+What is still open on this host is in the Forgejo issues of
+`AumetraTheWitch/nixos-homelab` (`area/*` says the repo).
 
 ## Roles
 

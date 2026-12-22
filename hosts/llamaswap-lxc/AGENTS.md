@@ -183,7 +183,7 @@ a question about output quality, judged outside this host.
 The chain (its default and override order), what each sampler does, the
 penalties, DRY, the reasoning budget and the speculative flags:
 [`skills/sampling/SKILL.md`](../../skills/sampling/SKILL.md). What is still open
-on this host is in [`TASKS.md`](../../TASKS.md).
+on this host is in the Forgejo issues of `AumetraTheWitch/nixos-homelab`.
 
 ## Skills
 

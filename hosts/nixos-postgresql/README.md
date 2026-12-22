@@ -145,7 +145,7 @@ DETAIL: The database was created using collation version 2.42, but the operating
 ```
 
 `ALTER DATABASE ... REFRESH COLLATION VERSION` takes the new version, and `REINDEX DATABASE`
-rebuilds the indexes with it. **The reindex must run connected to the database it names** — from a
+rebuilds the indexes with it. **The reindex must run connected to the database it names** â€” from a
 session on `postgres` it answers `can only reindex the currently open database`. Measured
 2026-12-14: `n8n` (45 MB, 315 indexes) 0 s, `hindsight` (303 MB) 3 s, both without a write lock
 worth mentioning because `REINDEX DATABASE` on a small database is a second.

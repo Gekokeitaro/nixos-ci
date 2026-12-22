@@ -152,7 +152,7 @@ in {
         # /var/lib/coreapi/runs, -battery-runs /var/lib/pi-agent/runs,
         # -lock /run/pi-agent/run.lock, -llamaswap-url http://192.168.18.11:8080.
         # -benchapi-url stays empty: whether 8098 opens to this host is an open
-        # decision (ai-tests TASKS.md), and the gate skips the signal without it.
+        # decision (DECISIONS.md 2026-12-08), and the gate skips the signal without it.
         # -token-file resolves $CREDENTIALS_DIRECTORY/coreapi-token, the name
         # cmd/coreapi reads, so LoadCredential's name must stay coreapi-token.
         # The source is the sops secret (0400, root), not a hand-written file.
