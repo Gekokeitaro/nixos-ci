@@ -46,3 +46,4 @@ run "coreapi generated" env N8N_OUT="$OUT" node "$DIR/coreapi/gen-core-workflows
 run "benchapi generated" env N8N_OUT="$OUT" node "$DIR/benchapi/gen-bench-workflows.js"
 run "coreapi code nodes" env N8N_DIR="$OUT" node "$DIR/coreapi/check-code-nodes.js"
 run "benchapi code nodes" env N8N_DIR="$OUT" node "$DIR/benchapi/check-code-nodes.js"
+run "run tables" env N8N_OUT="$OUT" node "$DIR/check-run-tables.js"

@@ -26,6 +26,24 @@ const ok = (label, cond, extra = "") => {
 
 const models = [{ id: "Model A", path: "/models/a/A-Q4.gguf" }, { id: "Model B", path: "/models/b/B-Q6.gguf" }, { id: "Proxy", path: "" }];
 
+// HTTP Request 4.5 hides completeExpression unless "Other" is selected.
+const pageExpr = (expr) => new Function("$pageCount", "$response", `return (${expr.match(/^=\{\{(.+)\}\}$/)[1]});`);
+for (const prefix of ["Bench", "Spec", "Ctx", "One"]) {
+  const log = w.nodes.find((n) => n.name === `${prefix} · log`);
+  const page = log.parameters.options.pagination.pagination;
+  const params = page.parameters.parameters;
+  ok(`${prefix} enables the completion expression`, page.paginationCompleteWhen === "other");
+  ok(`${prefix} updates the offset query parameter`, page.paginationMode === "updateAParameterInEachRequest" &&
+    params.length === 1 && params[0].type === "qs" && params[0].name === "offset");
+  const offset = pageExpr(params[0].value);
+  const done = pageExpr(page.completeExpression);
+  ok(`${prefix} starts at zero`, offset(0, { body: {} }) === 0);
+  const first = { body: { next: 317, eof: false } };
+  ok(`${prefix} follows the cursor until EOF`, done(1, first) === false && offset(1, first) === 317 &&
+    done(2, { body: { eof: true } }) === true);
+  ok(`${prefix} rejects non-boolean EOF`, [undefined, "true"].every((eof) => done(1, { body: { eof } }) === false));
+}
+
 // 1. The dropdown is built, and a dead catalog still renders a form.
 const fields = (out) => JSON.parse(out[0].json.fieldsJson);
 const withCatalog = fields(run(node("Bench · opciones"), { input: [{ json: { models } }] }));
@@ -74,6 +92,16 @@ const withPhases = spec({ "GGUF (ruta)": "/models/c/C.gguf", phases: "types nmax
 ok("spec sends the phases as a list", withPhases.stage === "spec-grid" && withPhases.knobs.phase.join(",") === "types,nmax", JSON.stringify(withPhases));
 ok("spec refine keeps the axis", spec({ "GGUF (ruta)": "/models/c/C.gguf", "refine axis": "temp" }).knobs.axis === "temp");
 ok("spec probe sends arms", spec({ "GGUF (ruta)": "/models/c/C.gguf", "probe arms": "none mtp" }).stage === "probe");
+const probe = spec({ "GGUF (ruta)": "/models/c/C.gguf", "probe arms": ",none,\tmtp ngram," });
+ok("spec probe splits arms on commas and whitespace", JSON.stringify(probe.knobs.arms) === '["none","mtp","ngram"]');
+for (const [form, message] of [
+  [{ "probe arms": "none", "refine axis": "temp" }, "Choose probe arms or a refine axis, not both"],
+  [{ "probe arms": ", ,\t," }, "Supply at least one probe arm"],
+]) {
+  let error;
+  try { spec({ "GGUF (ruta)": "/models/c/C.gguf", ...form }); } catch (e) { error = e.message; }
+  ok(`spec rejects invalid probe: ${message}`, error === message);
+}
 let specRefused = false;
 try { spec({ "GGUF (ruta)": "/models/c/C.gguf", "probe arms": "none", phases: "ngram" }); } catch { specRefused = true; }
 ok("spec refuses probe arms with phases", specRefused);
@@ -105,6 +133,19 @@ const row = run(node("Bench · fila"), {
 })[0].json;
 ok("row id and stage", row.run_id === runJson.id && row.stage === "battery");
 ok("row model id from path", row.model_id === "Model B", row.model_id);
+ok("row preserves API data in the CSV column types", row.duration_s === 812 && row.created === runJson.created &&
+  JSON.parse(row.tables).model === byId.model && JSON.parse(row.result).tg64 === 17.2 &&
+  row.knobs === JSON.stringify(byId.knobs));
+const failedRow = run(node("Bench · fila"), {
+  input: [{ json: { text: "failed" } }],
+  nodes: {
+    "Bench · estado": { ...runJson, state: "failed", verdict: null, error: "failed", result: null, tables: null, duration_s: 0 },
+    "Bench · solicitud": byId,
+    "Bench · opciones": { models },
+  },
+})[0].json;
+ok("failure keeps error and zero duration without inventing results", failedRow.verdict === "failed" &&
+  failedRow.duration_s === 0 && failedRow.result === "" && failedRow.tables === "");
 ok("row keeps the log tail", row.html.includes("saved tg64=17.2"));
 ok("row has no log column", !("log" in row));
 ok("row page carries the styles and the state chip", row.html.includes("<style>") && row.html.includes('class="chip done"'));

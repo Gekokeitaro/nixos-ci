@@ -74,8 +74,10 @@ page filters rows without a `run_id`, and it can say the table is empty.
 
 ## The record
 
-An n8n **data table** named `core_runs`, one row per finished run. `core_runs.csv` in this folder is
-the table's header — the instance holds no runs yet, so it arrives as a template:
+The generator uses `core_runs` by name unless `N8N_CORE_RUNS_TABLE_ID` is set.
+For the existing `core runs` table, generate both the writer and reader with
+`N8N_CORE_RUNS_TABLE_ID=qWX0VLboW2mfPQxE node n8n/coreapi/gen-core-workflows.js`.
+`core_runs.csv` contains the header. Each finished run adds one row; missing counts are null.
 
 | Column | Type |
 |---|---|

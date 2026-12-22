@@ -158,4 +158,12 @@ function forWorkflow({ prefix, cred, formDescription }) {
   };
 }
 
-module.exports = { forWorkflow, ESC, CSS, CSS_NUM, page };
+function runTable(name) {
+  const key = `N8N_${name.toUpperCase()}_TABLE_ID`;
+  const id = process.env[key];
+  if (id === undefined) return { __rl: true, mode: "name", value: name };
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error(`Invalid ${key}`);
+  return { __rl: true, mode: "id", value: id };
+}
+
+module.exports = { forWorkflow, runTable, ESC, CSS, CSS_NUM, page };

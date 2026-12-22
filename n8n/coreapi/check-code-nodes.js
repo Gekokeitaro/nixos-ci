@@ -51,6 +51,21 @@ threw = false;
 try { solicitud({ "client id": "x", note: "n", "timeout (s)": "0" }); } catch { threw = true; }
 ok("run refuses a zero timeout", threw);
 
+// HTTP Request 4.5 only exposes Complete Expression for the "other" option.
+const logPage = w.nodes.find((n) => n.name === "Correr · log").parameters.options.pagination.pagination;
+const offsets = logPage.parameters.parameters;
+ok("log updates the offset query parameter", logPage.paginationMode === "updateAParameterInEachRequest" &&
+  offsets.length === 1 && offsets[0].type === "qs" && offsets[0].name === "offset");
+ok("log enables the completion expression", logPage.paginationCompleteWhen === "other");
+const pageExpr = (expr) => new Function("$pageCount", "$response", `return (${expr.match(/^=\{\{(.+)\}\}$/)[1]});`);
+const offset = pageExpr(offsets[0].value);
+const complete = pageExpr(logPage.completeExpression);
+ok("log starts at zero before any response", offset(0, {}) === 0);
+ok("log follows the server cursor", offset(1, { body: { next: 317 } }) === 317);
+ok("log stops at EOF", complete(1, { body: { eof: true } }) === true);
+ok("log continues without a boolean EOF", [false, undefined, "true"].every(
+  (eof) => complete(1, { body: { eof } }) === false));
+
 // 2. The row: role and model come out of the client id, counts out of the result.
 const result = { ok: 12, fail: 3, timeout: 1, err_api: 2, err_eval: 0, abort: 0, rows: 18 };
 const runJson = {
@@ -69,6 +84,16 @@ const row = rowOf("llamacpp/Model B:reviewer");
 ok("row splits the role", row.role === "reviewer", row.role);
 ok("row splits the model", row.model_id === "llamacpp/Model B", row.model_id);
 ok("row keeps the counts", row.ok === 12 && row.err_api === 2 && row.rows === 18);
+ok("zero counts and duration stay numeric", row.err_eval === 0 && row.abort === 0 && row.duration_s === 4200);
+const failedRow = run(node("Correr · fila"), {
+  input: [{ json: { text: "failed" } }],
+  nodes: {
+    "Correr · estado": { ...runJson, state: "failed", result: null, verdict: null, error: "gateway", duration_s: 0 },
+    "Correr · solicitud": { stage: "core", knobs: { client_id: "x", note: "n" } },
+  },
+})[0].json;
+ok("missing counts stay null in numeric columns", Object.keys(result).every(key => failedRow[key] === null));
+ok("failure keeps error and zero duration", failedRow.verdict === "gateway" && failedRow.duration_s === 0);
 ok("row is styled", row.html.includes("<style>") && row.html.includes('class="chip done"'));
 ok("row names the counts on the page", row.html.includes("OK 12") && row.html.includes("ERR_API 2"));
 ok("row has no log column", !("log" in row));

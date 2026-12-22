@@ -6,22 +6,20 @@
 // the next page — the same two-step shape as the bench workflow.
 const fs = require("node:fs");
 const path = require("node:path");
-const { forWorkflow, ESC, CSS_NUM, page } = require("../lib/workflow-nodes");
+const { forWorkflow, runTable, ESC, CSS_NUM, page } = require("../lib/workflow-nodes");
 
 // N8N_OUT is where the build puts the artifact; running it by hand writes beside the source.
 const out = process.env.N8N_OUT || __dirname;
 // The instance's own Header Auth credential, bound by id so an import needs no rebinding.
 const CRED = { httpHeaderAuth: { id: "uzzxCTxX2LVhKgVE", name: "N8N to CoreAPI" } };
 const BASE = "http://192.168.18.24:8097";
-const TABLE = "core_runs";
+const tableLocator = runTable("core_runs");
 
 const { id, formTrigger, formPage, formEnd, http, wait, code, sticky, terminal } = forWorkflow({
   prefix: "coreapi",
   cred: CRED,
   formDescription: "Una ejecución a la vez: coreapi responde 409 si el host ya corre una batería.",
 });
-
-const tableLocator = { __rl: true, mode: "name", value: TABLE };
 
 // One visual language for every completion page, shared with the bench workflow; coreapi adds the
 // right-aligned numeric column its ranking tables use.
@@ -81,7 +79,12 @@ return [{ json: { stage: 'core', knobs } }];`, [runX + 600, 0]),
   http(C("estado"), `=${BASE}/runs/{{ $('${C("POST /runs")}').item.json.id }}`, [runX + 1200, 0]),
   terminal(C("¿fin?"), [runX + 1400, 0]),
   http(C("log"), `=${BASE}/runs/{{ $('${C("POST /runs")}').item.json.id }}/log`, [runX + 1600, 0], {
-    options: { pagination: { pagination: { parameters: { parameters: [{ name: "offset", value: "={{ $response.body.next }}" }] }, paginationCompleteWhen: "completeExpression", completeExpression: "={{ $response.body.eof === true }}" } } },
+    options: { pagination: { pagination: {
+      paginationMode: "updateAParameterInEachRequest",
+      parameters: { parameters: [{ type: "qs", name: "offset", value: "={{ $pageCount === 0 ? 0 : $response.body.next }}" }] },
+      paginationCompleteWhen: "other",
+      completeExpression: "={{ $response.body.eof === true }}",
+    } } },
   }),
   code(C("fila"), `${CHROME}
 const pages = $input.all();
@@ -106,8 +109,8 @@ const html = STYLE + '<div class="wrap"><h2>' + esc(run.stage) + ' ' + chip(run.
   + '<h3>Log</h3><p class="sub">cola de ' + log.length + ' bytes</p><details><pre>' + esc(tail) + '</pre></details></div>';
 return [{ json: {
   run_id: run.id, stage: run.stage, client_id: cid, role, model_id, state: run.state,
-  ok: r.ok ?? '', fail: r.fail ?? '', timeout: r.timeout ?? '', err_api: r.err_api ?? '',
-  err_eval: r.err_eval ?? '', abort: r.abort ?? '', rows: r.rows ?? '',
+  ok: r.ok ?? null, fail: r.fail ?? null, timeout: r.timeout ?? null, err_api: r.err_api ?? null,
+  err_eval: r.err_eval ?? null, abort: r.abort ?? null, rows: r.rows ?? null,
   verdict: run.verdict || run.error || '', duration_s: run.duration_s, slug: run.slug || '', created: run.created, html,
 } }];`, [runX + 1800, 0]),
   {

@@ -118,7 +118,10 @@ measurements" instead of showing nothing.
 
 ## The record
 
-An n8n **data table** named `bench_runs`, not Postgres yet. `bench_runs.csv` in this folder is the
+The generator uses `bench_runs` by name unless `N8N_BENCH_RUNS_TABLE_ID` is set.
+For the existing `bench runs` table, generate all four writers and the reader with
+`N8N_BENCH_RUNS_TABLE_ID=biBLyebN7xLi9EhC node n8n/benchapi/gen-bench-workflows.js`.
+`bench_runs.csv` in this folder is the
 table: its header is the columns and its one row is the first real battery, so creating the table and
 seeding it is one import (**Data tables → Create → Import CSV**, name it `bench_runs`). From scratch,
 the columns are:

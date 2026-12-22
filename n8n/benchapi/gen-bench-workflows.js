@@ -10,7 +10,7 @@
 // folder, which is the cache the report links back to by run id.
 const fs = require("node:fs");
 const path = require("node:path");
-const { forWorkflow, ESC, page } = require("../lib/workflow-nodes");
+const { forWorkflow, runTable, ESC, page } = require("../lib/workflow-nodes");
 
 // N8N_OUT is where the build puts the artifact; running it by hand writes beside the source.
 const out = process.env.N8N_OUT || __dirname;
@@ -19,7 +19,7 @@ const out = process.env.N8N_OUT || __dirname;
 // `Authorization: Bearer <token>`, the `Bearer ` prefix included.
 const CRED = { httpHeaderAuth: { id: "1a30QVi9asSmSrTR", name: "N8N to BenchAPI" } };
 const BASE = "http://192.168.18.11:8098";
-const TABLE = "bench_runs";
+const tableLocator = runTable("bench_runs");
 
 // ---------------------------------------------------------------------------- node constructors
 
@@ -28,8 +28,6 @@ const { id, formTrigger, formPage, formEnd, http, wait, code, sticky, terminal }
   cred: CRED,
   formDescription: "Una ejecución a la vez: benchapi responde 409 si el host ya mide.",
 });
-
-const tableLocator = { __rl: true, mode: "name", value: TABLE };
 
 // ---------------------------------------------------------------------------- shared code
 
@@ -72,7 +70,12 @@ function stageSection({ prefix, title, stageJs, fieldsJs, minutes, note, columnX
     http(n("estado"), `=${BASE}/runs/{{ $('${n("POST /runs")}').item.json.id }}`, [columnX + 1540, y]),
     terminal(n("¿fin?"), [columnX + 1760, y]),
     http(n("log"), `=${BASE}/runs/{{ $('${n("POST /runs")}').item.json.id }}/log`, [columnX + 1980, y], {
-      options: { pagination: { pagination: { parameters: { parameters: [{ name: "offset", value: "={{ $response.body.next }}" }] }, paginationCompleteWhen: "completeExpression", completeExpression: "={{ $response.body.eof === true }}" } } },
+      options: { pagination: { pagination: {
+        paginationMode: "updateAParameterInEachRequest",
+        parameters: { parameters: [{ type: "qs", name: "offset", value: "={{ $pageCount === 0 ? 0 : $response.body.next }}" }] },
+        paginationCompleteWhen: "other",
+        completeExpression: "={{ $response.body.eof === true }}",
+      } } },
     }),
     code(n("fila"), `${CHROME}
 const pages = $input.all();
@@ -294,7 +297,7 @@ const axis = String(f['refine axis'] || '').trim();
 const phases = String(f.phases || '').trim() ? String(f.phases).trim().split(/[ ,]+/).filter(Boolean) : [];
 if (arms && phases.length) { throw new Error('probe arms y phases no van juntos: el probe mide memoria, las fases son del grid'); }
 if (axis && phases.length) { throw new Error('refine axis y phases no van juntos: elige una vuelta o unas fases'); }
-if (arms) { knobs.arms = arms; }
+if (arms) { if (axis) throw new Error('Choose probe arms or a refine axis, not both'); knobs.arms = arms.split(/[\\s,]+/).filter(Boolean); if (!knobs.arms.length) throw new Error('Supply at least one probe arm'); }
 if (axis) { knobs.axis = axis; }
 if (phases.length) { knobs.phase = phases; }
 return [{ json: { stage: arms ? 'probe' : 'spec-grid', model, knobs } }];`,
