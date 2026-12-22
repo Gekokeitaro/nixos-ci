@@ -498,7 +498,7 @@ if [ "${args[0]:-}" = "task" ]; then
   if [ -z "$artifact_id" ]; then
     artifact_id="manual-$(date -u +%Y%m%dT%H%M%SZ)-$$"
   fi
-  task_result "$phase" "$rc" "$task_dir" "$handoff" "$console"
+  task_result "$phase" "$rc" "$task_dir" "$handoff" "$console" "$task_dir/sessions" "$sid"
   run_state=$TASK_RESULT_STATE
   rc=$TASK_RESULT_RC
   run_error=$TASK_RESULT_ERROR

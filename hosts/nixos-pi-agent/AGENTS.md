@@ -344,8 +344,11 @@ After `pi` exits, `pi-run`
 checks that the handoff (default `handoff/<phase>.md`) and, except for `curate`, a non-empty regular
 `work/wiki.md` exist. After exit 0, missing, blank, symlinked or directory documents fail with exit 4. A
 `BLOCKED.md` question (regular non-empty file) fails with exit 5 and takes priority; degeneration
-records `degenerated`. A phase the cap closes (124/137) **after** both documents are on disk is
-`done` with exit 0; without them it stays `failed` with its original exit. A keepalive completion with incomplete documents
+records `degenerated` — the console's truncation sentence, or a phase the cap closed (124/137)
+while its session had been silent for 600 s or more with a tool result as the last event: the
+unflushed turn, one thinking turn that pi never closed, so the session holds no trace of it and
+`loops.js` reads `unclear` (issue #28, the Gemma shape). A phase the cap closes (124/137) **after** both documents are on disk is
+`done` with exit 0; otherwise it stays `failed` with its original exit. A keepalive completion with incomplete documents
 retries once, first resetting scratch and the current handoff so the second attempt cannot reuse
 stale files. On success `pi-run` atomically copies the wiki to `artifacts/<run-id>/wiki.md`
 (0750 dirs, 0640 file) under the lock before the next run resets `work/`; a failed or duplicate

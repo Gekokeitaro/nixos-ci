@@ -25,9 +25,27 @@ task_reset() {
   rm -f "$task_dir/$handoff"
 }
 
+# An unflushed turn is the Gemma shape: one turn runs to the output cap and the phase cap cuts
+# it before pi closes the turn, so the session holds only the events before it. The signal is a
+# wall-clock gap on the current attempt's session file: the last closed event is a tool result
+# (the model's next turn was open) and the file has not moved for the gap threshold. A session
+# that moved recently is ordinary work cut by the cap; a last event that is an answer is not an
+# unflushed turn at all. TASK_UNFLUSHED_GAP_S overrides the 600 s default (the tests shrink it).
+task_session_unflushed() {
+  local sessions=$1 sid=$2
+  local file="$sessions/$sid.jsonl"
+  local now mtime gap
+  [ -f "$file" ] && [ ! -L "$file" ] || return 1
+  tail -n 1 "$file" 2>/dev/null | grep -q '"role":"toolResult"' || return 1
+  now=$(date -u +%s)
+  mtime=$(stat -c %Y "$file" 2>/dev/null) || return 1
+  gap=$(( now - mtime ))
+  [ "$gap" -ge "${TASK_UNFLUSHED_GAP_S:-600}" ]
+}
+
 # Set TASK_RESULT_STATE, TASK_RESULT_RC and TASK_RESULT_ERROR for one finished attempt.
 task_result() {
-  local phase=$1 rc=$2 task_dir=$3 handoff=$4 console=$5
+  local phase=$1 rc=$2 task_dir=$3 handoff=$4 console=$5 sessions=$6 sid=$7
   local doc="$task_dir/$handoff" wiki="$task_dir/work/wiki.md"
   TASK_RESULT_STATE=failed
   TASK_RESULT_RC=$rc
@@ -53,6 +71,9 @@ task_result() {
     if task_docs_ok "$phase" "$task_dir" "$handoff"; then
       TASK_RESULT_STATE=done
       TASK_RESULT_RC=0
+    elif task_session_unflushed "$sessions" "$sid"; then
+      TASK_RESULT_STATE=degenerated
+      TASK_RESULT_ERROR="degenerated: unflushed turn — the phase cap cut a turn that left the session silent for ${TASK_UNFLUSHED_GAP_S:-600}s or more; session $sessions/$sid.jsonl; console $console"
     else
       TASK_RESULT_ERROR="the cap closed the phase before its handoff or wiki: documents are missing, empty or not regular files"
     fi

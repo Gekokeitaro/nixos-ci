@@ -175,6 +175,26 @@ case "${TEST_SCENARIO:?}" in
     printf 'Response was truncated\n'
     exit 1
     ;;
+  unflushed)
+    # The Gemma shape: a tool result closed the last session event, then one turn ran
+    # until the phase cap cut it. The session holds no trace of the open turn.
+    printf '{"type":"message","message":{"role":"toolResult","toolName":"read","content":[]}}\n' >"$sdir/$sid.jsonl"
+    touch -d "@$(( $(date +%s) - 700 ))" "$sdir/$sid.jsonl"
+    exit 124
+    ;;
+  unflushed-recent)
+    # Same shape, but the session moved recently: the cap cut ordinary work, not a
+    # degenerate turn, so the phase stays failed.
+    printf '{"type":"message","message":{"role":"toolResult","toolName":"read","content":[]}}\n' >"$sdir/$sid.jsonl"
+    exit 124
+    ;;
+  unflushed-answer)
+    # The last closed event is an answer, not a tool result: a cap cut after an answer
+    # is not an unflushed turn.
+    printf '{"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"done"}]}}\n' >"$sdir/$sid.jsonl"
+    touch -d "@$(( $(date +%s) - 700 ))" "$sdir/$sid.jsonl"
+    exit 124
+    ;;
   timeout-ok)
     write_docs
     exit 124
@@ -437,6 +457,28 @@ invoke plan planner degenerated run-degen
 same "$RC" "1"
 contains "$root/work/t15/run.json" '"state": "degenerated"'
 not_ok test -e "$root/work/t15/artifacts/run-degen/wiki.md"
+
+new_task t15b
+label="a cap-cut phase whose session went silent is degenerated"
+invoke plan planner unflushed run-unflushed
+same "$RC" "124"
+contains "$root/work/t15b/run.json" '"state": "degenerated"'
+contains "$root/work/t15b/run.json" "unflushed"
+not_ok test -e "$root/work/t15b/artifacts/run-unflushed/wiki.md"
+
+new_task t15c
+label="a cap-cut phase with a recent session stays failed"
+invoke plan planner unflushed-recent run-unflushed-recent
+same "$RC" "124"
+contains "$root/work/t15c/run.json" '"state": "failed"'
+not_ok grep -qF '"state": "degenerated"' "$root/work/t15c/run.json"
+
+new_task t15d
+label="a cap-cut phase whose last event is an answer stays failed"
+invoke plan planner unflushed-answer run-unflushed-answer
+same "$RC" "124"
+contains "$root/work/t15d/run.json" '"state": "failed"'
+not_ok grep -qF '"state": "degenerated"' "$root/work/t15d/run.json"
 
 new_task t16
 label="keepalive retry wipes scratch and snapshots only the second attempt"
