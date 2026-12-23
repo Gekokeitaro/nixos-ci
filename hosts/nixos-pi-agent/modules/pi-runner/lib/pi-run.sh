@@ -514,6 +514,10 @@ if [ "${args[0]:-}" = "task" ]; then
   if [ "$run_state" = done ] && { [ "$pi_rc" -eq 124 ] || [ "$pi_rc" -eq 137 ]; }; then
     printf 'pi-run: the cap closed pi after its documents were written; the phase is done\n' | tee -a "$console"
   fi
+  if [ "$run_state" = degenerated ]; then
+    # coreapi reads the console, not run.json: the state must be named where the service sees it.
+    printf 'pi-run: degenerated: %s\n' "${run_error#degenerated: }" | tee -a "$console"
+  fi
   if [ "$run_state" = done ]; then
     printf 'task done: %s/%s\n' "$task" "$phase" | tee -a "$console"
   else

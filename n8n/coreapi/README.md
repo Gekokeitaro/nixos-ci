@@ -184,7 +184,9 @@ the **set** of labels, not on the delta. A real label change arrives as `action:
 **without** a `label` object (2026-12-12), so `changed` is empty and the set is the only evidence: an
 approved issue with no build starts the build, and the build gate still refuses a second one. The
 names must be exact: `pi:needs-human` and `pi:approved` (the sandbox first had `pi:need-human`). A
-delivery without either is `ignore`.
+delivery without either is `ignore`. Removing a label (`action: "unlabeled"`) never approves or
+cancels, and the failure node consumes `pi:approved` through `pi-land labels -action
+remove-approval`, so a later label change cannot re-fire a failed phase without a fresh approval.
 
 **The phase's model comes from the `factory_roles` data table** (`role`, `primary`, `alternate`),
 edited in n8n: the table stores the bare id and the workflow sends `<primary>:<role>`, the role
@@ -238,7 +240,8 @@ no build row came after it, syncs and runs `implement` → land → `sync` of th
 → `sync` → `integrate` → land only when the phase wrote files → comment. A phase that ends `failed`
 or `degenerated`, a `sync` that fails, a land whose push is refused, a wiki publication that fails and
 a comment that cannot be posted all reach the failure node, which comments the run id through
-`pi-land notify` (message on stdin) and applies `pi:needs-human` through `pi-land labels`.
+`pi-land notify` (message on stdin), applies `pi:needs-human` through `pi-land labels`, and removes
+`pi:approved` with `-action remove-approval` so a failed phase needs a fresh approval to rerun.
 `supervise` also requires a wiki snapshot and publication. On failure it records the failed
 supervisor claim against the task issue and replies on the triggering issue or PR with a safe
 summary and retry instructions. It skips `BLOCKED.md` and leaves labels unchanged. **The row

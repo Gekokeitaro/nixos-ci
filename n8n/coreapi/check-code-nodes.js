@@ -253,6 +253,18 @@ ok("a comment without pi:plan starts nothing", evento("issue_comment", commentOn
 ok("pi:cancel stops the factory", evento("issues", labelEvent(["pi:cancel"])).decision === "cancel");
 ok("pi:cancel outranks needs-human", evento("issues", labelEvent(["pi:cancel", "pi:needs-human"])).decision === "cancel");
 ok("an unrelated label does not rebuild an approved issue", evento("issues", labelEvent(["enhancement", "pi:approved"], { changed: "enhancement" })).decision === "ignore");
+ok("removing pi:approved does not approve the issue", evento("issues", {
+  action: "unlabeled",
+  label: { name: "pi:approved" },
+  repository: { full_name: "pablo/x", clone_url: "http://192.168.18.31:3000/pablo/x.git" },
+  issue: { number: 7, state: "open", labels: [] },
+}).decision === "ignore");
+ok("removing another label with pi:approved still set does not start a build", evento("issues", {
+  action: "unlabeled",
+  label: { name: "enhancement" },
+  repository: { full_name: "pablo/x", clone_url: "http://192.168.18.31:3000/pablo/x.git" },
+  issue: { number: 7, state: "open", labels: [{ name: "pi:approved" }] },
+}).decision === "ignore");
 ok("an unknown implementer model decides needs-human", evento("issues", labelEvent(["pi:approved"]), [{ role: "implementer", primary: "llamacpp/Nope" }]).decision === "needs-human");
 ok("a missing implementer row decides needs-human", evento("issues", labelEvent(["pi:approved"]), []).decision === "needs-human");
 ok("a missing planner row decides needs-human", evento("issue_comment", commentOn(["pi:plan"]), []).decision === "needs-human");
@@ -1183,6 +1195,8 @@ for (const name of ["Fallo plan", "Fallo build"]) {
   ok(name + " reports the run, execution and literal detail", normal.status === 0 &&
     normal.stdout.includes("20261215T201901Z-c69610") && normal.stdout.includes("executions/1093") &&
     normal.stdout.includes("Detail: " + literal) && normal.stderr.includes("-action needs-human"));
+  ok(name + " consumes the approval so removing pi:needs-human cannot re-fire the phase",
+    normal.stderr.includes("-action remove-approval"), normal.stderr);
   ok(name + " quotes the blocked question and the right retry", blocked.stdout.includes(literal) &&
     blocked.stdout.includes(name === "Fallo plan" ? "comment again with pi:plan" : "apply pi:approved again"));
   for (const failVerb of ["inspect", "notify", "labels"]) {

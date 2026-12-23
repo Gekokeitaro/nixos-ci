@@ -456,6 +456,7 @@ label="degeneration keeps priority over the failure"
 invoke plan planner degenerated run-degen
 same "$RC" "1"
 contains "$root/work/t15/run.json" '"state": "degenerated"'
+contains "$tmp/out" "pi-run: degenerated:"
 not_ok test -e "$root/work/t15/artifacts/run-degen/wiki.md"
 
 new_task t15b
@@ -464,6 +465,7 @@ invoke plan planner unflushed run-unflushed
 same "$RC" "124"
 contains "$root/work/t15b/run.json" '"state": "degenerated"'
 contains "$root/work/t15b/run.json" "unflushed"
+contains "$tmp/out" "pi-run: degenerated:"
 not_ok test -e "$root/work/t15b/artifacts/run-unflushed/wiki.md"
 
 new_task t15c
@@ -472,6 +474,7 @@ invoke plan planner unflushed-recent run-unflushed-recent
 same "$RC" "124"
 contains "$root/work/t15c/run.json" '"state": "failed"'
 not_ok grep -qF '"state": "degenerated"' "$root/work/t15c/run.json"
+not_ok grep -qF "pi-run: degenerated:" "$tmp/out"
 
 new_task t15d
 label="a cap-cut phase whose last event is an answer stays failed"
@@ -479,6 +482,7 @@ invoke plan planner unflushed-answer run-unflushed-answer
 same "$RC" "124"
 contains "$root/work/t15d/run.json" '"state": "failed"'
 not_ok grep -qF '"state": "degenerated"' "$root/work/t15d/run.json"
+not_ok grep -qF "pi-run: degenerated:" "$tmp/out"
 
 new_task t16
 label="keepalive retry wipes scratch and snapshots only the second attempt"

@@ -353,7 +353,9 @@ retries once, first resetting scratch and the current handoff so the second atte
 stale files. On success `pi-run` atomically copies the wiki to `artifacts/<run-id>/wiki.md`
 (0750 dirs, 0640 file) under the lock before the next run resets `work/`; a failed or duplicate
 snapshot name fails with exit 6. Manual runs without `--run-id` use `manual-<utc>-<pid>`. It writes
-`run.json` (stage `task`, verdict/result null) into the task dir. Under the lock, before pi starts,
+`run.json` (stage `task`, verdict/result null) into the task dir and prints `pi-run: degenerated:
+<reason>` to the console when the state is `degenerated`, so `coreapi` records the same state
+instead of `failed`. Under the lock, before pi starts,
 `work/` is emptied and the current handoff removed: `work/` is per-phase scratch, and a file a dead
 phase left behind must not ride into the next phase's land. The same scratch is bounded
 at the filesystem level by `systemd.tmpfiles.rules`: `work/<task>/work` empties on every
@@ -398,8 +400,8 @@ n8n uses two interfaces on this host:
   as **`pi-land`**. It grants no shell or standalone file commands. Every read check goes
   through `pi-land inspect -task <id> -item <item>` (returns `yes`/`no` or the blocked question);
   notifications go through `pi-land notify` with message on stdin; labels go through `pi-land
-  labels -action needs-human|remove-plan|clear-factory`. `n8n` authenticates to Forgejo inside
-  `pi-land`; no token travels in SSH commands.
+  labels -action needs-human|remove-plan|remove-approval|clear-factory`. `n8n` authenticates to
+  Forgejo inside `pi-land`; no token travels in SSH commands.
   **Two users, on purpose:** `prep` runs as root — it clones and then chowns the task tree to
   `pi-land`/`pi-runner` so the cage can write — and every verb that touches the clone afterwards
   (`sync`, `comment`, the land, wiki, labels) runs **as `pi-land`**: git refuses a repository owned
