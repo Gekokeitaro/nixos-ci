@@ -65,6 +65,28 @@ Inside the container:
 sudo nixos-rebuild switch --flake .#nixos-n8n
 ```
 
+## Community nodes
+
+Custom node packages live in the `n8n_data` volume at
+`/home/node/.n8n/nodes` (`package.json` + `node_modules/`). Today:
+`n8n-nodes-forgejo@0.2.0` (third-party) and `n8n-nodes-pi-agent@0.1.0`
+(the workspace package, source in the `n8n-nodes-pi-agent` repository).
+
+Install or reinstall one — a **volume reset loses the node and nothing
+else**, so the command is the record:
+
+```bash
+# on this host, as nixos-n8n (podman needs sudo here)
+scp n8n-nodes-pi-agent-0.1.0.tgz nixos-n8n@192.168.18.22:/tmp/
+sudo podman cp /tmp/n8n-nodes-pi-agent-0.1.0.tgz n8n:/tmp/
+sudo podman exec n8n sh -c 'cd /home/node/.n8n/nodes && npm i /tmp/n8n-nodes-pi-agent-0.1.0.tgz'
+sudo systemctl restart podman-n8n.service
+```
+
+The container has no Python, so any package whose install runs `node-gyp`
+fails; keep the package dependency-free (the pi-agent node resolves
+`n8n-workflow` lazily and falls back to a plain `Error`).
+
 ## Notes
 
 - The external runner URI is the broker URI listed in
