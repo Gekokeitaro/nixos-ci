@@ -3,7 +3,7 @@
 # restates the URL or the revision.
 {
   pkgs,
-  rev ? "aef0378a45867afe82d6e845d4478aecf0ad512e",
+  rev ? "b5437a9672a87b1d1c3a3eefc79b88706a896aab",
 }: {
   inherit rev;
   src = pkgs.fetchgit {
@@ -11,6 +11,6 @@
     inherit rev;
     # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
     fetchSubmodules = false;
-    hash = "sha256-grsKBbrLf0reAA6jLSdLzWPk5ZUkAc4si4LAh4CIz6k=";
+    hash = "sha256-HiQmXJIg6POZrCqnzoFgLOixPHTgQQWJwu8iyjcHcTE=";
   };
 }
