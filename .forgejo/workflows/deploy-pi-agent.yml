@@ -100,6 +100,10 @@ jobs:
       # the build error (the documented fakeHash fallback), so one dispatch still
       # deploys a dependency bump.
       - name: Update the ai-tests pin
+        # Forgejo's default shell is `bash -e` without `pipefail`; the explicit
+        # `bash` shell gives `-eo pipefail`, so a failed `nix run` behind `tee`
+        # still fails the `if` instead of passing through.
+        shell: bash --noprofile --norc -eo pipefail {0}
         run: |
           export HOME="$PWD/.ci-home"
           mkdir -p "$HOME"
@@ -109,15 +113,11 @@ jobs:
           export PATH="/run/current-system/sw/bin:$PATH"
 
           log=$(mktemp)
-          set +e
-          nix run .#update-ai-tests 2>&1 | tee "$log"
-          rc=$?
-          set -e
-          if [ "$rc" -eq 0 ]; then
+          if nix run .#update-ai-tests 2>&1 | tee "$log"; then
             exit 0
           fi
           if ! grep -q 'pnpmDeps hash is stale' "$log"; then
-            exit "$rc"
+            exit 1
           fi
 
           # The updater already rewrote aiTestsRev and the fetchgit hash; only
@@ -126,28 +126,16 @@ jobs:
           HARNESS="hosts/nixos-pi-agent/packages/ai-tests-harness/default.nix"
           sed -i '/pnpmDeps = pkgs.fetchPnpmDeps/,/};/s|^ *hash = .*;|    hash = pkgs.lib.fakeHash;|' "$HARNESS"
 
-          rev=$(sed -n 's/^ *aiTestsRev = "\([^"]*\)".*/\1/p' hosts/nixos-pi-agent/configuration.nix | head -n 1)
-          hash=$(sed -n '/aiTests = pkgs.fetchgit/,/};/s/^ *hash = "\([^"]*\)".*/\1/p' hosts/nixos-pi-agent/configuration.nix | head -n 1)
-          expr="let pkgs = (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux;
-            in import ./hosts/nixos-pi-agent/packages/ai-tests-harness {
-              inherit pkgs; rev = \"$rev\";
-              src = pkgs.fetchgit {
-                url = \"https://gitlab.com/Gekokeitaro/ai-tasks-tests.git\";
-                rev = \"$rev\";
-                fetchSubmodules = false;
-                hash = \"$hash\";
-              };
-            }"
+          # The build is expected to fail with the hash mismatch: `|| true` keeps
+          # `-e` from stopping the step before the `got:` line is read.
           buildlog=$(mktemp)
-          set +e
-          nix build --no-link --impure --expr "$expr" 2>&1 | tee "$buildlog"
-          set -e
+          nix build --no-link --impure --expr \n            '(builtins.getFlake (toString ./.)).nixosConfigurations.nixos-pi-agent.config.piRunner.harnessSource' \n            2>&1 | tee "$buildlog" || true
           got=$(grep -oE 'got: *sha256-[A-Za-z0-9+/=]+' "$buildlog" | head -n 1 | awk '{print $2}' || true)
           if [ -z "$got" ]; then
             echo "::error::could not read the pnpmDeps hash from the build error; see the log above."
             exit 1
           fi
-          sed -i "s|pkgs.lib.fakeHash|\"$got\"|" "$HARNESS"
+          sed -i "s#pkgs.lib.fakeHash#\"$got\"#" "$HARNESS"
           echo "pnpmDeps hash: $got"
 
       - name: Deploy

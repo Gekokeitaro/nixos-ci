@@ -494,13 +494,14 @@ and that `ai-tests-harness`'s `pnpmDeps` hash needs the same treatment.
 
 A new harness revision is a new `rev` with its own hash, never a branch: the
 revision is what a run's `meta.json` quotes, so the two runs of one battery stay
-comparable. The pin must exist on GitLab before `fetchgit` can see it. The `ai-tests-harness` package carries a second hash of its own — `pnpmDeps`, also
+comparable. The pin must exist on GitLab before `fetchgit` can see it. The
+`ai-tests-harness` package carries a second hash of its own — `pnpmDeps`, also
 `pkgs.lib.fakeHash` until built — which the same build-on-a-nix-machine rule fills:
 the mismatch error prints it. The `deploy-pi-agent` workflow does that step itself:
 when `update-ai-tests` stops because `pnpm-lock.yaml` changed, it builds the harness
-with `fakeHash`, reads the `got:` SRI from the error and writes it into `default.nix`
-before the switch. The change is still uncommitted; commit the pin and both hashes
-from the job log afterwards.
+from the flake's `piRunner.harnessSource` with `fakeHash`, reads the `got:` SRI from
+the error and writes it into `default.nix` before the switch. The change is still
+uncommitted; commit the pin and the two hashes from the job log afterwards.
 
 ## Skills
 
