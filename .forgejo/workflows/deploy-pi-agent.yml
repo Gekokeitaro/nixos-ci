@@ -94,9 +94,11 @@ jobs:
 
       # The aiTests pin lags behind every time the ai-tests repository gains
       # commits. It is updated here, before building: the new rev ends up in
-      # the job log, because this change is not committed. The command exits 1
-      # when pnpm-lock.yaml changed between the two pins: ai-tests-harness's
-      # pnpmDeps hash then needs a human, and the job stops before the switch.
+      # the job log, because this change is not committed. When pnpm-lock.yaml
+      # changed between the two pins, the updater writes the new rev and fetchgit
+      # hash and exits 1: ai-tests-harness's pnpmDeps hash is then recomputed from
+      # the build error (the documented fakeHash fallback), so one dispatch still
+      # deploys a dependency bump.
       - name: Update the ai-tests pin
         run: |
           export HOME="$PWD/.ci-home"
@@ -105,7 +107,48 @@ jobs:
           # after this host's next `nixos-rebuild`; the system profile already
           # has it, so it is prepended. Remove this once the host is applied.
           export PATH="/run/current-system/sw/bin:$PATH"
-          nix run .#update-ai-tests
+
+          log=$(mktemp)
+          set +e
+          nix run .#update-ai-tests 2>&1 | tee "$log"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          fi
+          if ! grep -q 'pnpmDeps hash is stale' "$log"; then
+            exit "$rc"
+          fi
+
+          # The updater already rewrote aiTestsRev and the fetchgit hash; only
+          # pnpmDeps in the harness package is stale. Build the harness once with
+          # a fake hash, read the real SRI from the mismatch error, write it in.
+          HARNESS="hosts/nixos-pi-agent/packages/ai-tests-harness/default.nix"
+          sed -i '/pnpmDeps = pkgs.fetchPnpmDeps/,/};/s|^ *hash = .*;|    hash = pkgs.lib.fakeHash;|' "$HARNESS"
+
+          rev=$(sed -n 's/^ *aiTestsRev = "\([^"]*\)".*/\1/p' hosts/nixos-pi-agent/configuration.nix | head -n 1)
+          hash=$(sed -n '/aiTests = pkgs.fetchgit/,/};/s/^ *hash = "\([^"]*\)".*/\1/p' hosts/nixos-pi-agent/configuration.nix | head -n 1)
+          expr="let pkgs = (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux;
+            in import ./hosts/nixos-pi-agent/packages/ai-tests-harness {
+              inherit pkgs; rev = \"$rev\";
+              src = pkgs.fetchgit {
+                url = \"https://gitlab.com/Gekokeitaro/ai-tasks-tests.git\";
+                rev = \"$rev\";
+                fetchSubmodules = false;
+                hash = \"$hash\";
+              };
+            }"
+          buildlog=$(mktemp)
+          set +e
+          nix build --no-link --impure --expr "$expr" 2>&1 | tee "$buildlog"
+          set -e
+          got=$(grep -oE 'got: *sha256-[A-Za-z0-9+/=]+' "$buildlog" | head -n 1 | awk '{print $2}' || true)
+          if [ -z "$got" ]; then
+            echo "::error::could not read the pnpmDeps hash from the build error; see the log above."
+            exit 1
+          fi
+          sed -i "s|pkgs.lib.fakeHash|\"$got\"|" "$HARNESS"
+          echo "pnpmDeps hash: $got"
 
       - name: Deploy
         run: |
