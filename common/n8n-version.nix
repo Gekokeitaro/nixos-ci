@@ -7,5 +7,5 @@
 # deliberate act: read the release notes, change the version, rebuild both hosts, and check that
 # n8n shows the runner connected (Settings → Runners) before trusting a workflow.
 {
-  version = "2.38.7";
+  version = "2.50.20";
 }
