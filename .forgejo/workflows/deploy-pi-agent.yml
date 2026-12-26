@@ -120,7 +120,7 @@ jobs:
             exit 1
           fi
 
-          # The updater already rewrote aiTestsRev and the fetchgit hash; only
+          # The updater already rewrote the rev and the fetchgit hash; only
           # pnpmDeps in the harness package is stale. Build the harness once with
           # a fake hash, read the real SRI from the mismatch error, write it in.
           HARNESS="hosts/nixos-pi-agent/packages/ai-tests-harness/default.nix"
@@ -129,7 +129,7 @@ jobs:
           # The build is expected to fail with the hash mismatch: `|| true` keeps
           # `-e` from stopping the step before the `got:` line is read.
           buildlog=$(mktemp)
-          nix build --no-link --impure --expr \n            '(builtins.getFlake (toString ./.)).nixosConfigurations.nixos-pi-agent.config.piRunner.harnessSource' \n            2>&1 | tee "$buildlog" || true
+          nix build --no-link .#ai-tests-harness 2>&1 | tee "$buildlog" || true
           got=$(grep -oE 'got: *sha256-[A-Za-z0-9+/=]+' "$buildlog" | head -n 1 | awk '{print $2}' || true)
           if [ -z "$got" ]; then
             echo "::error::could not read the pnpmDeps hash from the build error; see the log above."

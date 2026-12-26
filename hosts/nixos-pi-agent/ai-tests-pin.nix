@@ -1,0 +1,16 @@
+# The ai-tests pin: one `rev` and one SRI for the `fetchgit` checkout, shared by
+# the host configuration and the `ai-tests-harness` flake package so neither
+# restates the URL or the revision.
+{
+  pkgs,
+  rev ? "aef0378a45867afe82d6e845d4478aecf0ad512e",
+}: {
+  inherit rev;
+  src = pkgs.fetchgit {
+    url = "https://gitlab.com/Gekokeitaro/ai-tasks-tests.git";
+    inherit rev;
+    # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
+    fetchSubmodules = false;
+    hash = "sha256-grsKBbrLf0reAA6jLSdLzWPk5ZUkAc4si4LAh4CIz6k=";
+  };
+}

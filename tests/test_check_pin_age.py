@@ -1,7 +1,7 @@
 """Tests for scripts/check-pin-age.py: a pin's age is measured where it lives, and an old pin fails.
 
-The interesting case is `ai-tests`: its pin sits in a file that changes for other reasons, so the
-gate reads the date of the line, not of the file."""
+The interesting case is `ai-tests`: its pin sits in `ai-tests-pin.nix`, so the gate reads the
+date of the `rev ? "..."` line, not of the file."""
 
 import datetime
 import json
@@ -16,7 +16,7 @@ SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "scripts"
 GATE = SCRIPTS / "check-pin-age.py"
 TODAY = "2026-12-14"
 VERSIONS = "hosts/llamaswap-lxc/packages/llama-cpp/versions.nix"
-CONFIG = "hosts/nixos-pi-agent/configuration.nix"
+PIN = "hosts/nixos-pi-agent/ai-tests-pin.nix"
 
 
 def days_before(n):
@@ -64,7 +64,7 @@ class PinAge(unittest.TestCase):
     def fresh_repo(self):
         self.flake_lock(5)
         self.write(VERSIONS, '{ version = "v1.1.0"; }\n')
-        self.write(CONFIG, '{\n  aiTestsRev = "abc";\n}\n')
+        self.write(PIN, '{\n  pkgs,\n  rev ? "abc",\n}: {}\n')
 
     def test_fresh_pins_pass(self):
         self.fresh_repo()
@@ -96,7 +96,7 @@ class PinAge(unittest.TestCase):
         self.fresh_repo()
         self.commit("old pin", days_before(100))
         # A different line changes today: the file is touched, the pin is not.
-        self.write(CONFIG, '{\n  # a comment added later\n  aiTestsRev = "abc";\n}\n')
+        self.write(PIN, '{\n  # a comment added later\n  pkgs,\n  rev ? "abc",\n}: {}\n')
         self.commit("unrelated edit", days_before(1))
         result = self.run_gate()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)

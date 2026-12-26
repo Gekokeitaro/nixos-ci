@@ -4,7 +4,7 @@ pkgs.writeShellApplication {
   runtimeInputs = with pkgs; [coreutils gawk git gnused jq nix-prefetch-git];
   text = ''
     REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-    TARGET_FILE="$REPO_ROOT/hosts/nixos-pi-agent/configuration.nix"
+    TARGET_FILE="$REPO_ROOT/hosts/nixos-pi-agent/ai-tests-pin.nix"
     REPO_URL="https://gitlab.com/Gekokeitaro/ai-tasks-tests.git"
     BRANCH="main"
 
@@ -13,22 +13,20 @@ pkgs.writeShellApplication {
       exit 1
     fi
 
-    # The pin lives in two places in this file: the revision is the `aiTestsRev`
-    # let-binding (`rev = aiTestsRev` inside fetchgit) and the hash is the `hash`
-    # line of the `aiTests` block, which may still read `pkgs.lib.fakeHash` until
-    # someone computes it. Both are read from there so the command stays correct
-    # if the file gains other fetchgit calls.
+    # The pin lives in `ai-tests-pin.nix`: the revision is the `rev ? "..."` default
+    # and the hash is the `hash` line of the fetchgit block, which may still read
+    # `pkgs.lib.fakeHash` until someone computes it.
     read_rev() {
-      sed -n 's/^ *aiTestsRev = "\([^"]*\)".*/\1/p' "$TARGET_FILE" | head -n 1
+      sed -n 's/^ *rev ? "\([^"]*\)",*/\1/p' "$TARGET_FILE" | head -n 1
     }
     read_hash() {
-      sed -n '/aiTests = pkgs.fetchgit/,/};/s/^ *hash = "\([^"]*\)".*/\1/p' "$TARGET_FILE" | head -n 1
+      sed -n '/src = pkgs.fetchgit/,/};/s/^ *hash = "\([^"]*\)".*/\1/p' "$TARGET_FILE" | head -n 1
     }
     CURRENT_REV=$(read_rev)
     OLD_HASH=$(read_hash)
     [ -z "$OLD_HASH" ] && OLD_HASH="(uncomputed)"
     if [ -z "$CURRENT_REV" ]; then
-      echo "Error: the aiTests pin of $TARGET_FILE has no aiTestsRev" >&2
+      echo "Error: the aiTests pin of $TARGET_FILE has no rev line" >&2
       exit 1
     fi
 
@@ -85,12 +83,12 @@ pkgs.writeShellApplication {
       LOCK_CHANGED=1
     fi
 
-    # The revision literal appears once, in the aiTestsRev binding; the hash line is
+    # The revision literal appears once, in the `rev ?` default; the hash line is
     # rewritten whatever it held (a quoted SRI or pkgs.lib.fakeHash), scoped to the
     # aiTests block so nothing else is touched.
     sed -i \
-      -e "s|aiTestsRev = \"[^\"]*\"|aiTestsRev = \"$NEW_REV\"|" \
-      -e "/aiTests = pkgs.fetchgit/,/};/s|^ *hash = .*;|    hash = \"$NEW_HASH\";|" \
+      -e "s|rev ? \"[^\"]*\"|rev ? \"$NEW_REV\"|" \
+      -e "/src = pkgs.fetchgit/,/};/s|^ *hash = .*;|    hash = \"$NEW_HASH\";|" \
       "$TARGET_FILE"
 
     if [ "$(read_rev)" != "$NEW_REV" ] || [ "$(read_hash)" != "$NEW_HASH" ]; then

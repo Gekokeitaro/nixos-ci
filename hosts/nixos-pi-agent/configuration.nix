@@ -17,15 +17,11 @@
   # `pnpm-lock.yaml` did not change since `a6b8135`. The pin still has to stay fetchable — a
   # revision GitLab does not have fails the fetch on rebuild.
   # `nix-prefetch-git` (command in this host's AGENTS.md) prints the SRI for the next bump.
-  # Paste rev and hash together; never one of them.
-  aiTestsRev = "aef0378a45867afe82d6e845d4478aecf0ad512e";
-  aiTests = pkgs.fetchgit {
-    url = "https://gitlab.com/Gekokeitaro/ai-tasks-tests.git";
-    rev = aiTestsRev;
-    # No submodules, which is what `nix-prefetch-git` assumes when it hashes the checkout.
-    fetchSubmodules = false;
-    hash = "sha256-grsKBbrLf0reAA6jLSdLzWPk5ZUkAc4si4LAh4CIz6k=";
-  };
+  # Paste rev and hash together; never one of them. Both live in `ai-tests-pin.nix`,
+  # shared with the `ai-tests-harness` flake package.
+  aiTestsPin = import ./ai-tests-pin.nix {inherit pkgs;};
+  aiTestsRev = aiTestsPin.rev;
+  aiTests = aiTestsPin.src;
 
   # The runnable harness: `battery/` plus the `node_modules` (jsdom, pi-ai) `run.sh` resolves
   # through NODE_PATH, `REVISION` baked in and `runs` linked to the run root. The seed copies

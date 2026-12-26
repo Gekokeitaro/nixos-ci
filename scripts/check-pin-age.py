@@ -8,9 +8,8 @@ is a human act at rotation time, written in the commit.
     check-pin-age.py [--repo DIR] [--today YYYY-MM-DD] [--report]
 
 `nixpkgs` carries its own date in `flake.lock`. The llama.cpp pin is a file written whole on each
-upgrade, so the file's date is the pin's. The `ai-tests` pin lives in a file that changes for other
-reasons, so its date is the date of **the line**, read with `git blame` — otherwise a typo elsewhere
-in the file would make an old pin look fresh.
+upgrade, so the file's date is the pin's. The `ai-tests` pin lives in `ai-tests-pin.nix`, where its own line is
+`rev ? "..."`, so its date is the date of **the line**, read with `git blame`.
 
 Exit: 0 fresh, 1 stale, 2 usage or a shallow checkout (a depth-1 clone has no dates to read).
 """
@@ -26,7 +25,7 @@ import sys
 PINS = [
     ("nixpkgs", "flake-lock", "flake.lock", 45, None),
     ("llama.cpp", "file", "hosts/llamaswap-lxc/packages/llama-cpp/versions.nix", 45, None),
-    ("ai-tests", "line", "hosts/nixos-pi-agent/configuration.nix", 90, "aiTestsRev = "),
+    ("ai-tests", "line", "hosts/nixos-pi-agent/ai-tests-pin.nix", 90, "rev ? "),
 ]
 
 
@@ -43,7 +42,8 @@ def date_of_file(repo, path):
 
 
 def date_of_line(repo, path, start):
-    out = git(repo, "blame", "--porcelain", "-L", f"/{start}/,+1", "--", path)
+    marker = start.replace("?", "[?]")
+    out = git(repo, "blame", "--porcelain", "-L", f"/{marker}/,+1", "--", path)
     sha = out.split()[0]
     stamp = git(repo, "show", "-s", "--format=%ct", sha)
     return datetime.date.fromtimestamp(int(stamp))

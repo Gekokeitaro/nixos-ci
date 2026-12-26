@@ -475,7 +475,7 @@ Add them to the `packages` array in `config/settings.json`. The module sets
 
 ### Update the harness pin
 
-`aiTests` in `configuration.nix` is `pkgs.fetchgit`: a revision and an SRI hash.
+`aiTests` is `pkgs.fetchgit`, defined in `ai-tests-pin.nix`: a revision and an SRI hash.
 Paste both, never one of them, and keep `fetchSubmodules = false` — it is what the
 hash was taken over. On a machine with `nix`, without building:
 
@@ -488,7 +488,7 @@ nix run nixpkgs#nix-prefetch-git -- \
 The fallback is the build itself: leave `hash = pkgs.lib.fakeHash`, run the switch
 on this host, and Nix answers `got: sha256-…` in the hash-mismatch error. The value
 is identical; the only cost is one failed build. `nix run .#update-ai-tests` does
-the same bump for the `aiTests` pin (rev in `aiTestsRev`, hash in the fetchgit
+the same bump for the `aiTests` pin (rev in `ai-tests-pin.nix`, hash in its fetchgit
 block); it also reminds that the pinned commits must be pushed to GitLab first,
 and that `ai-tests-harness`'s `pnpmDeps` hash needs the same treatment.
 
@@ -498,9 +498,9 @@ comparable. The pin must exist on GitLab before `fetchgit` can see it. The
 `ai-tests-harness` package carries a second hash of its own — `pnpmDeps`, also
 `pkgs.lib.fakeHash` until built — which the same build-on-a-nix-machine rule fills:
 the mismatch error prints it. The `deploy-pi-agent` workflow does that step itself:
-when `update-ai-tests` stops because `pnpm-lock.yaml` changed, it builds the harness
-from the flake's `piRunner.harnessSource` with `fakeHash`, reads the `got:` SRI from
-the error and writes it into `default.nix` before the switch. The change is still
+when `update-ai-tests` stops because `pnpm-lock.yaml` changed, it builds the flake package
+`.#ai-tests-harness` with `fakeHash`, reads the `got:` SRI from the error and writes
+it into `default.nix` before the switch. The change is still
 uncommitted; commit the pin and the two hashes from the job log afterwards.
 
 ## Skills

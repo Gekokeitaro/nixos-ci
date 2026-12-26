@@ -29,6 +29,13 @@
     packages.${system} = {
       n8n-workflows = n8nWorkflows;
       inherit therock;
+
+      # The same harness package the host pins, exposed so the deploy workflow can
+      # build it alone and read the pnpmDeps hash from the mismatch error.
+      ai-tests-harness = import ./hosts/nixos-pi-agent/packages/ai-tests-harness (
+        let pin = import ./hosts/nixos-pi-agent/ai-tests-pin.nix {inherit pkgs;};
+        in {inherit pkgs; src = pin.src; rev = pin.rev;}
+      );
     };
 
     apps.${system} = {
