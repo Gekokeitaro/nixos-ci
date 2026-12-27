@@ -1,27 +1,20 @@
 {llama-server, modelLib}: let
   model = "/models/unsloth-gemma-E4B/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf";
-  draft = "/models/unsloth-gemma-E4B/mtp-gemma-4-E4B-it-Q8_0.gguf";
 in {
   "Unsloth Gemma 4 E4B IT QAT UD Q4_K_XL" = {
     name = "Unsloth Gemma 4 E4B IT QAT UD Q4_K_XL";
     cmd = ''
       ${llama-server} --port ''${PORT}
       --model ${model}
-      # Spec 2026-11-24: the tuned draft alone, 1.847x at temp 1 (n-max 2, p-min 0.8). The
-      # combination reads 1.684x, and ngram only helps the json class, where it copies the prompt.
-      # llama-bench-runner/measurements/gemma-4-e4b-it-qat-ud-q4-k-xl.md.
-      --spec-type draft-mtp
-      # Trial 2026-12-27 (#34 option C): one draft token per step against <unused49>.
-      --spec-draft-n-max 1 --spec-draft-p-min 0.8
-      --spec-draft-sampling greedy
-      -md ${draft}
+      # Trial 2026-12-27 (#34 option D): test <unused49> without the draft.
+      # Tuned MTP measured 1.847x at temp 1 and 65536 context on 2026-11-24.
+      # llama-bench-runner/measurements/gemma-4-e4b-it-qat-ud-q4-k-xl/spec.md
+      --spec-type none
       ${modelLib.deviceArgs}
       -b 256 -ub 128 -ctk f16 -ctv f16
-      # Window 2026-11-24: the GGUF's training context is 131072, and llama.cpp caps anything above
-      # it ("the slot context (262144) exceeds the training context of the model (131072) - capping"),
-      # so 131072 is the real ceiling and the config says it. Load 9364 MiB with the draft; the 64k
-      # session pass peaks at 6413 MiB.
-      # llama-bench-runner/measurements/gemma-4-e4b-it-qat-ud-q4-k-xl.md.
+      # Window 2026-11-24: llama.cpp capped the slot at the training context of 131072.
+      # Load without speculation: 8952 MiB.
+      # llama-bench-runner/measurements/gemma-4-e4b-it-qat-ud-q4-k-xl/window.md
       --ctx-size 131072
       --temp 1 --top-p 0.95 --top-k 64
     '';
