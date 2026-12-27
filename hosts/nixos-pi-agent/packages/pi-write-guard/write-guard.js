@@ -90,48 +90,72 @@ function longestExistingAncestor(target) {
   return cur;
 }
 
-// The public decision: undefined allows the call, { block, reason } refuses it.
-// Pure — the console warning lives in the handler, so tests can drive this
-// seam without capturing stderr. `opts` exists for tests: { env, cwd }.
-export function decide(event, opts = {}) {
-  if (!event || !GUARDED_TOOLS.has(event.toolName)) return undefined;
-  const input = event.input;
+// Is this a write/edit event at all? Everything else passes through untouched.
+function isGuarded(event) {
+  return Boolean(event) && GUARDED_TOOLS.has(event.toolName);
+}
+
+// The path the model chose, or undefined when the event carries no usable
+// target: a non-string or empty path fails open, and pi validates arguments
+// before `tool_call` fires anyway.
+function usablePath(raw) {
+  return typeof raw === "string" && raw.length > 0 ? raw : undefined;
+}
+
+function guardedPath(event) {
+  if (!isGuarded(event)) return undefined;
+  const input = event.input; // a hostile getter may throw; the handler fails open
   if (!input || typeof input !== "object") return undefined;
-  const raw = input.path; // may throw on a hostile getter; the handler fails open
-  if (typeof raw !== "string" || raw.length === 0) return undefined;
+  return usablePath(input.path);
+}
 
-  const env = opts.env || process.env;
-  const roots = allowRoots(env);
-  if (roots.length === 0) return undefined; // no cage env: inert
-
-  const cwd = opts.cwd || process.cwd();
-  const target = path.resolve(cwd, raw);
-  const listed = roots.map((r) => `${r.name}=${r.path}`).join(", ");
-  const refuse = (detail) => ({
+// The refusal the model sees: it names the tool, the refused path and every
+// writable root, so the retry can aim at a legal target.
+function refuse(event, raw, roots, detail) {
+  const listed = roots.map((root) => `${root.name}=${root.path}`).join(", ");
+  return {
     block: true,
     reason:
       `${TAG}: refusing ${event.toolName} to "${raw}": ${detail} ` +
       `(${listed}). Write under one of them.`,
-  });
+  };
+}
 
-  if (!isUnderAny(target, roots)) {
-    return refuse("outside the run's writable dirs");
-  }
-  // Lexically inside a root: still check that no symlink below the root
-  // escapes it. A direct child of a root needs no realpath — there is no
-  // intermediate link that could point elsewhere.
+// Lexically inside a root: still check that no symlink below the root escapes
+// it. A direct child of a root needs no realpath — there is no intermediate
+// link that could point elsewhere.
+function symlinkSafe(event, raw, roots, target) {
   const ancestor = longestExistingAncestor(target);
   if (isEqualToAny(ancestor, roots)) return undefined;
-  let realAncestor;
+  let real;
   try {
-    realAncestor = fs.realpathSync(ancestor);
+    real = fs.realpathSync(ancestor);
   } catch {
     return undefined; // unresolvable: fail open, the cage's mounts are the boundary
   }
-  if (!isUnderAny(realAncestor, roots)) {
-    return refuse("outside the run's writable dirs through a symlinked path");
+  if (!isUnderAny(real, roots)) {
+    return refuse(event, raw, roots, "outside the run's writable dirs through a symlinked path");
   }
   return undefined;
+}
+
+function contained(event, raw, roots, opts) {
+  const target = path.resolve(opts.cwd || process.cwd(), raw);
+  if (!isUnderAny(target, roots)) {
+    return refuse(event, raw, roots, "outside the run's writable dirs");
+  }
+  return symlinkSafe(event, raw, roots, target);
+}
+
+// The public decision: undefined allows the call, { block, reason } refuses it.
+// Pure — the console warning lives in the handler, so tests can drive this
+// seam without capturing stderr. `opts` exists for tests: { env, cwd }.
+export function decide(event, opts = {}) {
+  const raw = guardedPath(event);
+  if (raw === undefined) return undefined;
+  const roots = allowRoots(opts.env || process.env);
+  if (roots.length === 0) return undefined; // no cage env: inert
+  return contained(event, raw, roots, opts);
 }
 
 export default function (pi) {
