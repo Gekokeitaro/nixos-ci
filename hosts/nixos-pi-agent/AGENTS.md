@@ -109,7 +109,7 @@ issues of `AumetraTheWitch/nixos-homelab`).
 - `models.json`: one provider named `llama-swap` whose `baseUrl` points to
   [OmniRoute](../../INFRA.md) with a single
   slash. The API is `openai-completions`. The catalogue carries every base id plus the role
-  variants the server advertises (46 ids today), each capped below the window its model file
+  variants the server advertises (53 ids today), each capped below the window its model file
   serves: a `contextWindow` larger than the server's makes `pi` plan a prompt that cannot be
   sent. It is generated from the served `/v1/models` with
   `node utils/gen-pi-catalog.js <url>`; the base list in the file owns order, flags and windows.

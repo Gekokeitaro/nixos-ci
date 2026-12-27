@@ -76,6 +76,41 @@
           "contextWindow": 65536
         },
         {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP:supervisor",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP:implementer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP:instruct",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP:integrator",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP:planner",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
+          "id": "llamacpp/Unsloth Gemma 4 12B QAT UD Q4_K_XL MTP:reviewer",
+          "reasoning": true,
+          "contextWindow": 65536
+        },
+        {
           "id": "llamacpp/Unsloth Gemma 4 E4B IT QAT UD Q4_K_XL",
           "reasoning": true,
           "contextWindow": 65536
