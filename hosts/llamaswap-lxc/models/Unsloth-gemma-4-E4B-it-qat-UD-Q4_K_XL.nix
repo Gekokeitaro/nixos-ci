@@ -10,9 +10,12 @@ in {
       # Spec 2026-11-24: the tuned draft alone, 1.847x at temp 1 (n-max 2, p-min 0.8). The
       # combination reads 1.684x, and ngram only helps the json class, where it copies the prompt.
       # llama-bench-runner/measurements/gemma-4-e4b-it-qat-ud-q4-k-xl.md.
+      # Placeholder fix 2026-12-27 (#34): draft sampling on the host, because the backend sampler's
+      # candidates bypassed the target's unused-token suppression and looped on <unused49>.
       --spec-type draft-mtp
       --spec-draft-n-max 2 --spec-draft-p-min 0.8
       --spec-draft-sampling greedy
+      --no-spec-draft-backend-sampling
       -md ${draft}
       ${modelLib.deviceArgs}
       -b 256 -ub 128 -ctk f16 -ctv f16
