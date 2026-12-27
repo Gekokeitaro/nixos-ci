@@ -66,6 +66,10 @@ this unprivileged LXC can load no BPF program (gate B1, 2026-12-09).
   detection it appends the payload to `loop-events.jsonl` beside the session
   and snapshots the session file before the recovery rewrite, both inside the
   cage's writable `sessions/`.
+- `pi-write-guard` — the write/edit path-containment extension; refuses
+  `write`/`edit` targets outside the `SANDBOX_*` dirs the cage exports; inert
+  when none is set (login user); fails open on internal errors because the cage
+  is the boundary; runner-only.
 - `pi-land` — the only actor allowed to push a factory phase (`cmd/pi-land`
   from the same ai-tests pin). A CLI on PATH, not a service: the `pi-land`
   system user owns `/var/lib/pi-land` (sops installs `pi-land-token` as `token`, 0400)

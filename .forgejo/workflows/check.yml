@@ -56,6 +56,11 @@ jobs:
             in pkgs.python3.withPackages (ps: [ps.pyyaml])
           ' -c python3 -m unittest discover -s tests -v
 
+      # The write-guard extension's containment, as plain node: the extension is
+      # ESM JavaScript with no pi import, so its decision runs without the agent.
+      - name: Test the write-guard extension
+        run: nix shell nixpkgs#nodejs -c node --test tests/write-guard.test.mjs
+
       # A pin older than its limit is a decision nobody took: 45 days for nixpkgs and llama.cpp,
       # 90 for ai-tests. It measures age, not distance to the latest release — that needs the
       # network and a human reading release notes.

@@ -47,6 +47,12 @@
   piLoopPolice = import ./packages/pi-loop-police { inherit pkgs; };
   piLoopCapture = import ./packages/pi-loop-capture { inherit pkgs; };
 
+  # The write/edit path containment for caged runs (issue #108): refuses
+  # `write`/`edit` targets outside the SANDBOX_* dirs the cage exports.
+  # Runner-only — the login user has none of those vars, so the extension
+  # would be inert in the interactive session anyway.
+  piWriteGuard = import ./packages/pi-write-guard { inherit pkgs; };
+
   # loop-police reads its config next to the extension file, so this JSON lands in
   # each agent's ~/.pi/agent/extensions/ through the same `extensions` lists as the
   # .ts itself. HOOK_CMD is the capture script: per detection it appends the payload
@@ -122,6 +128,7 @@ in {
     extensions = [
       "${piLoopPolice}/extensions/loop-police.ts"
       "${loopPoliceConfig}/loop-police.json"
+      "${piWriteGuard}/extensions/write-guard.js"
     ];
   };
 
