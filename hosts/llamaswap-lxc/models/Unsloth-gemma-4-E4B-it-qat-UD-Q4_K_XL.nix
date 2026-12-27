@@ -11,7 +11,8 @@ in {
       # combination reads 1.684x, and ngram only helps the json class, where it copies the prompt.
       # llama-bench-runner/measurements/gemma-4-e4b-it-qat-ud-q4-k-xl.md.
       --spec-type draft-mtp
-      --spec-draft-n-max 2 --spec-draft-p-min 0.8
+      # Trial 2026-12-27 (#34 option C): one draft token per step against <unused49>.
+      --spec-draft-n-max 1 --spec-draft-p-min 0.8
       --spec-draft-sampling greedy
       -md ${draft}
       ${modelLib.deviceArgs}
