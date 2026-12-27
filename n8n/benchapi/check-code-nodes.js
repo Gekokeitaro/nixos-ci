@@ -26,6 +26,11 @@ const ok = (label, cond, extra = "") => {
 
 const models = [{ id: "Model A", path: "/models/a/A-Q4.gguf" }, { id: "Model B", path: "/models/b/B-Q6.gguf" }, { id: "Proxy", path: "" }];
 
+function updatesOffset(page, params) {
+  return page.paginationMode === "updateAParameterInEachRequest" &&
+    params.length === 1 && params[0].type === "qs" && params[0].name === "offset";
+}
+
 // HTTP Request 4.5 hides completeExpression unless "Other" is selected.
 const pageExpr = (expr) => new Function("$pageCount", "$response", `return (${expr.match(/^=\{\{(.+)\}\}$/)[1]});`);
 for (const prefix of ["Bench", "Spec", "Ctx", "One"]) {
@@ -33,8 +38,7 @@ for (const prefix of ["Bench", "Spec", "Ctx", "One"]) {
   const page = log.parameters.options.pagination.pagination;
   const params = page.parameters.parameters;
   ok(`${prefix} enables the completion expression`, page.paginationCompleteWhen === "other");
-  ok(`${prefix} updates the offset query parameter`, page.paginationMode === "updateAParameterInEachRequest" &&
-    params.length === 1 && params[0].type === "qs" && params[0].name === "offset");
+  ok(`${prefix} updates the offset query parameter`, updatesOffset(page, params));
   const offset = pageExpr(params[0].value);
   const done = pageExpr(page.completeExpression);
   ok(`${prefix} starts at zero`, offset(0, { body: {} }) === 0);
