@@ -9,8 +9,10 @@
 # 196608. **Served at 163840**: under `spec-bench` load the candidate peaks at 14292 MiB,
 # which leaves 44 MiB of the 14336 allowance at 192k - not margin, luck. 160k buys back
 # about a gigabyte for a 17 % narrower window, and it is still a multiple of 32k.
-# `--ctx-checkpoints 4` kept: at this depth the cache plateaus, +83 MiB over 8 turns of
+# With four checkpoints the cache plateaued at this depth, +83 MiB over 8 turns of
 # 256 tokens. Cold load 10.13 s median, 2 s of which is `llama-server-delayed`.
+# #224: On llama.cpp v1.2.0, four checkpoints caused repeated slashes on the
+# second request. Disabling checkpoints fixed it with the same spec settings.
 # Battery 2026-11-12 (llama.cpp 0.9.0): tg64 base 11.10, guards 10.55-11.66, peak VRAM+GTT 5541-9809 MiB.
 # Winner: -b 256 -ub 128 -ctk f16 -ctv f16, the memory flags below. One run of the four
 # b/ub pairs: pp512/pp4096 169.64/164.38 at d0 and 135.01/134.04 at d16384, tg128
@@ -39,7 +41,7 @@ in {
       --spec-type draft-mtp,ngram-mod --spec-draft-n-max 1
       --spec-ngram-mod-n-match 24 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 64
       ${modelLib.deviceArgs}
-      ${modelLib.checkpointArgs}
+      --cache-ram 512 --ctx-checkpoints 0
       ${modelLib.memDefault}
       --ctx-size 163840
       ${modelLib.dryArgs}
