@@ -127,6 +127,9 @@ local LLM inference). All hosts share a common base with NVF (Neovim).
     `POST …/actions/workflows/deploy-llamaswap.yml/dispatches` with
     `{"ref":"main","inputs":{"target":"rocm"}}`; the endpoint has no numeric id,
     so renaming the file breaks that caller (ADR 0005).
+  - **A workflow change reaches the runner only through the mirror sync.** To
+    test one, force the sync with the `mirror-sync` command in [INFRA.md](INFRA.md),
+    verify the two `main` heads match, then dispatch (issue #20).
 - `.forgejo/workflows/deploy-omniroute.yml` deploys the gateway:
   - Dispatch only, after both clients migrate (ADR 0016).
   - It authenticates with the same sops deploy key, so that key had to be added to

@@ -39,6 +39,21 @@ Forgejo name, so a change that only exists on GitHub does not reach the runner u
 the mirror syncs (measured 2026-11-29: a guard fix pushed at 20:52 was still absent at
 21:31 and ran as the old file).
 
+Forcing the sync is one API call — the programmatic equivalent of **Synchronize Now**
+in the mirror settings (issue #20). From the workspace root, with the token of
+`token.temp` (never print it):
+
+```bash
+TOKEN=$(awk '!/^#/ && NF { print; exit }' token.temp | tr -d '\r\n')
+curl -fsS -X POST -H "Authorization: token $TOKEN" \
+  http://192.168.18.31:3000/api/v1/repos/AumetraTheWitch/nixos-homelab/mirror-sync
+```
+
+The call answers 200 with an empty body. Verify before dispatching a workflow
+change that the two `main` heads match — the Forgejo head via
+`GET …/api/v1/repos/AumetraTheWitch/nixos-homelab/branches/main` against
+`https://api.github.com/repos/Gekokeitaro/nixos-ci/branches/main`.
+
 ## Private database pilot (#76)
 
 Target, pending activation: Proxmox adds `eth1` on `10.10.0.0/24` without a
