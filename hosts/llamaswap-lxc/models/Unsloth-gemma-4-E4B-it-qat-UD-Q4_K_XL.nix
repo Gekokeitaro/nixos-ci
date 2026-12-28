@@ -29,12 +29,15 @@ in {
     # verified truncation applies to every role — top_p 0.95, top_k 64, min_p 0, presence 0 — while
     # the per-role temperature stays the library's (per-task evidence). Measured: the bare id serves
     # 1.0/0.95/64; the implementer at 0.6 against 1.0 is a later question.
+    # Trial 2026-12-28 (#34 logit_bias): ban token 55 (<unused49>), the id the draft proposes in
+    # loops. A symptom cover, not a fix — spec.md keeps the mechanism open.
     filters = modelLib.mkFilters (
       builtins.mapAttrs (_: role: role // {
         top_p = 0.95;
         top_k = 64;
         min_p = 0.0;
         presence_penalty = 0.0;
+        logit_bias = { "55" = -100; };
       }) modelLib.profiles.roles
     );
   };
