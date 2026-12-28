@@ -1,4 +1,4 @@
-"""Run manual workflow commands with local stand-ins for every host and build."""
+"""Run workflow commands with local stand-ins for every host and build."""
 import subprocess
 import unittest
 from pathlib import Path
@@ -33,6 +33,36 @@ esac
 
 
 class DeployTest(unittest.TestCase):
+    def test_rocm_roots_only_successful_deploys_outside_checkout(self):
+        workflow = (ROOT / ".forgejo/workflows/deploy-llamaswap.yml").read_text(encoding="utf-8")
+        deploy = workflow.split("      - name: Deploy\n        run: |\n")[1].split("\n      - ")[0]
+        setup = r"""
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        cd "$work"
+        export HOST_USER=nixos-llamaswap-rocm HOST=target DEPLOY_KEY=key
+        nixos-rebuild() {
+            echo "rebuild $*" >&2
+            if [[ $failure == invalid ]]; then echo .#unrelated; return 0; fi
+            echo /nix/store/abc-nixos-system-rocm
+            [[ $failure != build ]]
+        }
+        nix() { echo "nix $*" >&2; [[ $failure != root ]]; }
+        """
+        for branch, action in (("main", "switch"), ("llamaswap-rocm", "test")):
+            for failure in ("", "build", "root", "invalid"):
+                with self.subTest(branch=branch, failure=failure):
+                    command = deploy.replace("${{ forgejo.ref_name }}", branch)
+                    result = subprocess.run(["bash", "-s", "--", failure], cwd=ROOT, text=True,
+                                            input=STUBS + setup + command + "\n", capture_output=True)
+                    self.assertEqual(result.returncode == 0, not failure, result.stderr)
+                    self.assertIn(f"rebuild {action} --flake .#nixos-llamaswap-rocm "
+                                  "--target-host nixos-llamaswap-rocm@target --elevate=sudo", result.stderr)
+                    calls = [line for line in result.stderr.splitlines() if line.startswith("nix ")]
+                    self.assertEqual(calls, [] if failure in ("build", "invalid") else [
+                        f"nix build --out-link /var/lib/forgejo-runner/ci/nixos-llamaswap-rocm-{action} "
+                        "/nix/store/abc-nixos-system-rocm"])
+
     def dispatch(self, name, address, action, failure=""):
         workflow = (ROOT / f".forgejo/workflows/deploy-{name}.yml").read_text(encoding="utf-8")
         self.assertIn("  workflow_dispatch:", workflow)

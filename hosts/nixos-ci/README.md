@@ -44,6 +44,24 @@ The target is the SSH alias `nixos-llamaswap-rocm` → its address is in
 [INFRA.md](../../INFRA.md). The
 deploy key is the sops secret `deploy-key`, loaded by systemd as a credential.
 
+### Verify ROCm retention on CI
+
+After a successful deployment, check the corresponding [GC root](../../docs/adr/0025-rocm-ci-gc-roots.md)
+on `nixos-ci` as the runner or root (replace `switch` with `test` for the branch):
+
+```bash
+root=/var/lib/forgejo-runner/ci/nixos-llamaswap-rocm-switch
+readlink -e "$root"
+nix-store --query --requisites "$root" | grep -- '-llama-cpp-' |
+  while read -r path; do echo "$path"; nix-store --query --roots "$path"; done
+```
+
+Match the system path to the job log and confirm the link appears among
+llama-cpp's roots. Repeat after scheduled GC. With measurements idle, dispatch
+the same revision with unchanged llama-cpp inputs and check the log for reuse
+without source compilation. If rooting failed, check the activated system
+before retrying: activation precedes the root update.
+
 > [!WARNING]
 > Pushing to `main` deploys the ROCm host. Do not push unfinished configuration.
 

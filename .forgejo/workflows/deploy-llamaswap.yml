@@ -131,5 +131,14 @@ jobs:
             action=test
           fi
 
-          nixos-rebuild "$action" --flake ".#$HOST_USER" \
-            --target-host "$HOST_USER@$HOST" --elevate=sudo
+          toplevel=$(nixos-rebuild "$action" --flake ".#$HOST_USER" \
+            --target-host "$HOST_USER@$HOST" --elevate=sudo) || exit $?
+          echo "$toplevel"
+          if [[ ! "$toplevel" =~ ^/nix/store/[a-z0-9]+-nixos-system-[^/[:space:]]+$ ]]; then
+            echo "::error::Deployment succeeded but nixos-rebuild returned no usable system path."
+            exit 1
+          fi
+
+          # Root the exact activated output in the runner's persistent state (ADR 0025).
+          export PATH="/run/current-system/sw/bin:$PATH"
+          nix build --out-link "/var/lib/forgejo-runner/ci/$HOST_USER-$action" "$toplevel"
