@@ -31,4 +31,5 @@ one supersedes it. Cross-repo decisions live in the workspace's own
 | [0021](0021-retire-vulkan-backend.md) | 2026-12-18 | retire the Vulkan llama-swap host and backend |
 | [0022](0022-therock-gfx1035-sdk.md) | 2026-12-20 | package a pinned TheRock gfx1035 SDK as an optional alternate |
 | [0023](0023-write-guard-containment-for-caged-runs.md) | 2026-12-27 | contain the write/edit tools inside the cage's writable dirs |
+| [0024](0024-radiance-temporary-mirror.md) | 2026-12-28 | fetch Radiance from the temporary read-only mirror |
 | [0025](0025-rocm-ci-gc-roots.md) | 2026-12-28 | keep the latest ROCm switch and test closures on CI |
