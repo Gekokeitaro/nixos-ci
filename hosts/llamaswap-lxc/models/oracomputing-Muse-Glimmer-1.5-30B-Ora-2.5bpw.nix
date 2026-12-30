@@ -1,5 +1,5 @@
 # Muse Glimmer 1.5 30B Ora 2.5bpw: base battery 20261229T210956Z-2f597a, default threads.
-# Ora/Meta sampling. DFlash Q8_0 is a probe candidate at TEMP=1.0.
+# Ora/Meta sampling. The text probe overrides the served temperature with zero.
 {llama-server, modelLib}: let
   commonCmd = ''
     ${llama-server} --port ''${PORT}
@@ -19,13 +19,12 @@
   };
 in {
   # Keep this ID sorted before the base: spec-log-probe.sh reads the first matching cmd.
-  "Ora Computing Muse Glimmer 1.5 30B DFlash Ora 2.5bpw" = {
-    name = "Ora Computing Muse Glimmer 1.5 30B DFlash Ora 2.5bpw";
+  "Ora Computing Muse Glimmer 1.5 30B MMProj Ora 2.5bpw" = {
+    name = "Ora Computing Muse Glimmer 1.5 30B MMProj Ora 2.5bpw";
     inherit filters;
     cmd = ''
       ${commonCmd}
-      -md /models/ora-computing-muse-glimmer/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
-      --spec-type draft-dflash --spec-draft-n-max 4 -ngld 999
+      --mmproj /models/ora-computing-muse-glimmer/mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf
     '';
   };
 
