@@ -29,7 +29,16 @@ test("the pi catalogue lists only the 32k reasoning base for Ora Qwen4", () => {
   const { models } = require("../hosts/nixos-pi-agent/config/models.json").providers["llama-swap"];
   const id = "llamacpp/Ora Computing Qwen4 35B A3B Ora 2.6bpw";
   assert.deepEqual(models.filter((m) => m.id === id || m.id.startsWith(id + ":")), [
-    { id, reasoning: true, contextWindow: 32768 },
+    { id, reasoning: true, contextWindow: 32768, thinkingLevelMap: { medium: "high" } },
+  ]);
+});
+
+test("catalog refresh keeps the effort mapping on its base and aliases only", () => {
+  const catalog = structuredClone(staticCatalog);
+  catalog.providers["llama-swap"].models[0].thinkingLevelMap = { medium: "high" };
+  const { models } = buildCatalog(catalog, served).providers["llama-swap"];
+  assert.deepEqual(models.map((m) => m.thinkingLevelMap), [
+    { medium: "high" }, { medium: "high" }, { medium: "high" }, undefined,
   ]);
 });
 

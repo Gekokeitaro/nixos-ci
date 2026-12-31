@@ -16,6 +16,7 @@ function buildCatalog(staticCatalog, served) {
     // run would append every alias again.
     if (name.includes(":")) continue;
     const extra = base.maxTokens ? { maxTokens: base.maxTokens } : {};
+    if (base.thinkingLevelMap) extra.thinkingLevelMap = base.thinkingLevelMap;
     models.push({ id: base.id, reasoning: !!base.reasoning, contextWindow: base.contextWindow, ...extra });
     const s = servedBases.get(name);
     if (!s) continue;

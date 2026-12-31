@@ -313,7 +313,10 @@
         {
           "id": "llamacpp/Ora Computing Qwen4 35B A3B Ora 2.6bpw",
           "reasoning": true,
-          "contextWindow": 32768
+          "contextWindow": 32768,
+          "thinkingLevelMap": {
+            "medium": "high"
+          }
         }
       ]
     }
