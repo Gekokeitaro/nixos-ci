@@ -25,6 +25,14 @@ const served = {
   ],
 };
 
+test("the pi catalogue lists only the 32k reasoning base for Ora Qwen4", () => {
+  const { models } = require("../hosts/nixos-pi-agent/config/models.json").providers["llama-swap"];
+  const id = "llamacpp/Ora Computing Qwen4 35B A3B Ora 2.6bpw";
+  assert.deepEqual(models.filter((m) => m.id === id || m.id.startsWith(id + ":")), [
+    { id, reasoning: true, contextWindow: 32768 },
+  ]);
+});
+
 test("a base keeps its order, flags and window, and gains the served aliases", () => {
   const out = buildCatalog(staticCatalog, served).providers["llama-swap"];
   assert.equal(out.models[0].id, "llamacpp/Model A");

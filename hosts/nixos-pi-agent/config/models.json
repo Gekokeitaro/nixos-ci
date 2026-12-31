@@ -309,6 +309,11 @@
           "id": "llamacpp/Ora Computing Muse Glimmer 1.5 30B Ora 2.5bpw",
           "reasoning": true,
           "contextWindow": 32768
+        },
+        {
+          "id": "llamacpp/Ora Computing Qwen4 35B A3B Ora 2.6bpw",
+          "reasoning": true,
+          "contextWindow": 32768
         }
       ]
     }
