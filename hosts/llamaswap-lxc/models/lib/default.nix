@@ -35,6 +35,14 @@
     ceiling = 262144;
   };
 
+  # Measured 2026-12-30 on the Ora Qwen4 2.6 bpw shard: direct load needs CPU
+  # PLE, lazy load and no managed memory. The guard is keyed on the exact path;
+  # every other GGUF, including other Qwen4 builds, keeps the host profile.
+  oraModel = "/models/ora-computing-qwen4-35b-a3b/Qwen4-35B-A3B-Ora-2.6bpw-00001-of-00002.gguf";
+  oraGuardFlags = ["--load-mode none" "--lazy-mode on" "-ot per_layer_token_embd=CPU"];
+  oraGuardArgs = builtins.concatStringsSep " " oraGuardFlags;
+  oraGpuEnv = "GGML_CUDA_ENABLE_UNIFIED_MEMORY=0";
+
   # What the five role profiles hold equal, so no role can invalidate the spec preset
   # its `cmd` drafts with. `top_p` is 0.95 from `thinking`/`coding` instead of 0.8 from
   # `instruct`/`agent`: the reference's measured default id is `thinking`, so the roles
@@ -177,7 +185,7 @@
     hash = "sha256-5XaEuuQVYhGlVHPFpjvpdqQFo3q1vlrg5avx31NJxLI=";
   };
 in {
-  inherit defaults policy;
+  inherit defaults policy oraModel oraGuardFlags oraGuardArgs oraGpuEnv;
 
   # Host invariants: offload every layer to the GPU, flash attention, one slot and
   # the Jinja chat template. Every model on this host carries them.
@@ -326,6 +334,13 @@ in {
     model = match1 ".*--model (/models/[^/ ]+/[^/ ]+\\.gguf).*";
     specType = let m = match1 ".*--spec-type ([^ ]+).*"; in if m == null then "" else m;
     filters = builtins.toJSON (cfg.filters or {});
+    rawEnv = cfg.env or [];
+    envIsList = builtins.isList rawEnv;
+    env = if envIsList then rawEnv else [];
+    badEnv = builtins.filter (entry: if builtins.isString entry then builtins.match "[A-Za-z_][A-Za-z0-9_]*=.*" entry == null else true) env;
+    umaOff = builtins.elem oraGpuEnv env;
+    isOra = model == oraModel;
+    guardMissing = builtins.filter (flag: !(lib.hasInfix flag cmd)) oraGuardFlags;
   in
     (lib.optional (ctx == null) "${id}: cmd has no --ctx-size")
     ++ (lib.optional (ctx != null && (ctx < policy.floor || ctx > policy.ceiling)) "${id}: --ctx-size ${toString ctx} is outside the ${toString policy.floor}..${toString policy.ceiling} policy")
@@ -333,5 +348,13 @@ in {
     ++ (lib.optional (builtins.length (lib.splitString "-ngl 99" cmd) != 2) "${id}: cmd must carry -ngl 99 exactly once (use modelLib.deviceArgs, not a copy)")
     ++ (lib.optional (lib.hasInfix "--spec-draft-" cmd && !(lib.hasInfix "draft-" specType)) "${id}: a --spec-draft-* knob with no draft family in --spec-type")
     ++ (lib.optional (lib.hasInfix "--spec-ngram-" cmd && !(lib.hasInfix "ngram-" specType)) "${id}: a --spec-ngram-* knob with no ngram-mod in --spec-type")
-    ++ (lib.optional (lib.hasInfix "--spec-" filters) "${id}: --spec-* are server flags and belong in cmd, never in filters");
+    ++ (lib.optional (lib.hasInfix "--spec-" filters) "${id}: --spec-* are server flags and belong in cmd, never in filters")
+    ++ (lib.optional (!envIsList) "${id}: env must be a list of NAME=value strings")
+    ++ (lib.optional (envIsList && badEnv != []) "${id}: env entries must be NAME=value strings")
+    ++ (if isOra
+      then
+        (lib.optional (!umaOff) "${id}: the Ora Qwen4 shard must set env = [\"${oraGpuEnv}\"]")
+        ++ builtins.map (flag: "${id}: the Ora Qwen4 shard cmd must carry '${flag}'") guardMissing
+      else
+        lib.optional umaOff "${id}: ${oraGpuEnv} belongs only to the Ora Qwen4 shard");
 }
