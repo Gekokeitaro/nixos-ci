@@ -1,5 +1,5 @@
 # Muse Glimmer 1.5 30B Ora 2.5bpw: base battery 20261229T210956Z-2f597a, default threads.
-# Ora/Meta sampling. DFlash Q8_0 probe: TEMP=0; server default: TEMP=1.0.
+# Ora/Meta sampling. DFlash Q8_0 won n8n run 3060 at TEMP=1.0; CORE pending (#231).
 {llama-server, modelLib}: let
   commonCmd = ''
     ${llama-server} --port ''${PORT}
@@ -25,7 +25,7 @@ in {
     cmd = ''
       ${commonCmd}
       -md /models/ora-computing-muse-glimmer/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
-      --spec-type draft-dflash --spec-draft-n-max 4 -ngld 999
+      --spec-type draft-dflash --spec-draft-n-max 1 -ngld 999
     '';
   };
 

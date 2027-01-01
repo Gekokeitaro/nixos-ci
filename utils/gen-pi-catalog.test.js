@@ -25,6 +25,19 @@ const served = {
   ],
 };
 
+test("the pi catalogue keeps separate 32k reasoning ids for Glimmer base and DFlash", () => {
+  const catalog = require("../hosts/nixos-pi-agent/config/models.json");
+  const prefix = "llamacpp/Ora Computing Muse Glimmer 1.5 30B ";
+  const glimmer = (c) => c.providers["llama-swap"].models.filter((m) =>
+    m.id.startsWith(prefix) && m.id.includes("2.5bpw"));
+  const expected = [
+    { id: prefix + "Ora 2.5bpw", reasoning: true, contextWindow: 32768 },
+    { id: prefix + "DFlash Ora 2.5bpw", reasoning: true, contextWindow: 32768 },
+  ];
+  assert.deepEqual(glimmer(catalog), expected);
+  assert.deepEqual(glimmer(buildCatalog(catalog, [])), expected);
+});
+
 test("the pi catalogue lists only the 32k reasoning base for Ora Qwen4", () => {
   const { models } = require("../hosts/nixos-pi-agent/config/models.json").providers["llama-swap"];
   const id = "llamacpp/Ora Computing Qwen4 35B A3B Ora 2.6bpw";
