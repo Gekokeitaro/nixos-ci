@@ -30,6 +30,23 @@ class OraQwen4Model(unittest.TestCase):
         ):
             self.assertIn(needle, entry)
 
+    def test_core_diagnostics_only_append_the_measured_external_draft(self):
+        entry = " ".join(ENTRY.read_text(encoding="utf-8").split())
+        common, _, entries = entry.partition("in {")
+        self.assertNotIn("--spec-", common)
+        self.assertNotIn("-md ", common)
+        self.assertIn("default = modelLib.profiles.thinking // {presence_penalty = 0.0;};", common)
+        for variant, draft in (
+            ("", ""),
+            ("DFlash2 ", "Qwen4-35B-A3B-DFlash2-Q8_0.gguf --spec-type draft-dflash --spec-draft-n-max 1"),
+            ("MTP ", "mtp-Qwen4-35B-A3B-Q4_0.gguf --spec-type draft-mtp --spec-draft-n-max 2"),
+        ):
+            name = f"Ora Computing Qwen4 35B A3B {variant}Ora 2.6bpw"
+            cmd = "commonCmd"
+            if draft:
+                cmd = "'' ${commonCmd} -md /models/ora-computing-qwen4-35b-a3b/" + draft + " ''"
+            self.assertIn(f'"{name}" = {{ name = "{name}"; inherit env filters; cmd = {cmd}; }};', entries)
+
     def test_no_other_model_clears_managed_memory(self):
         offenders = []
         for path in sorted(MODELS.glob("*.nix")):
