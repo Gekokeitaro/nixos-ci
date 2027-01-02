@@ -121,7 +121,68 @@ threw = false;
 try { one({ "Modelo (.nix)": "Model A — A-Q4.gguf", stage: "ladder", "knobs (JSON)": "{depths}" }); } catch { threw = true; }
 ok("one refuses broken knobs", threw);
 
+const ctxLabels = fields(run(node("Ctx · opciones"), { input: [{ json: { models } }] })).map(f => f.fieldLabel);
+for (const key of ["probe", "fit_mib", "previous_depth", "common", "arms", "turn", "turns"]) {
+  ok(`Ctx exposes ${key}`, ctxLabels.includes(key));
+}
+const image = { depths: [4096], probe: "image", arms: "none", fit_mib: 14336,
+  common: "--ctx-size 32768 --mmproj /models/m/mmproj.gguf", turn: 32, turns: 2 };
+const deep = { depths: [49152], previous_depth: 32768, fit_mib: 1, common: "--ctx-size 65536" };
+for (const prefix of ["Ctx", "One"]) {
+  // Follow the generated graph all the way to the HTTP boundary.
+  const submit = knobs => {
+    const form = { "GGUF (ruta)": "a/a.gguf" };
+    let json = prefix === "One" ? one({ ...form, stage: "ladder", "knobs (JSON)": JSON.stringify(knobs) })
+      : ctx({ ...form, ...Object.fromEntries(Object.entries(knobs).map(([k,v]) => [k, String(v)])) });
+    const next = name => w.connections[name].main[0][0].node;
+    for (let name = next(`${prefix} · solicitud`); name !== `${prefix} · POST /runs`; name = next(name)) {
+      json = run(node(name), { input: [{ json }] })[0].json;
+    }
+    return json;
+  };
+  for (const [knobs, accepted] of [
+    [{ ...deep, turns: 1, turn: 15616 }, true], [{ ...deep, turns: 1, turn: 15617 }, false],
+    [{ ...image, turn: 25856 }, true], [{ ...image, turn: 25857 }, false],
+    [{ arms: "dflash", common: "-mmap" }, true],
+    [{ arms: "dflash", common: "-mm /models/m/mmproj.gguf" }, false],
+    [{ arms: "dflash", common: "-mmu=projector" }, false],
+  ]) {
+    let sent = false;
+    try { sent = submit(knobs).stage === "ladder"; } catch {}
+    ok(`${prefix} boundary ${JSON.stringify(knobs)}`, sent === accepted);
+  }
+  for (const knobs of [image, deep, { ...deep, depths: [61440], previous_depth: 49152 },
+    { depths: [32768], fit_mib: 12000, common: "-c 49152" }, { depths: [8192, 16384] }]) {
+    const body = submit(knobs);
+    ok(`${prefix} sends ladder ${knobs.depths}`, body.stage === "ladder" &&
+      Object.keys(knobs).every(k => JSON.stringify(body.knobs[k]) === JSON.stringify(knobs[k])) &&
+      (knobs.depths[0] <= 16384 || body.knobs.probe === "retrieval"));
+  }
+  for (const bad of [{ depths: [32768] }, { ...deep, depths: [32768,49152] },
+    { ...deep, previous_depth: 49152 }, { ...deep, depths: [61440] }, { ...deep, probe: "image" },
+    { ...deep, common: "-c 49152" }, { ...deep, turn: 16128 }, { ...deep, turns: -1 },
+    { ...deep, common: "-c 65536 -c 32768" }, { ...deep, common: "-c 65536 --foo 1" },
+    { ...image, fit_mib: 0 }, { ...image, fit_mib: 14337 }, { ...image, fit_mib: 1.5 },
+    { ...image, arms: "dflash" }, { ...image, common: "-c 32768" },
+    { ...image, common: "-c 32768 --mmproj /models/../bad.gguf" }, { ...image, probe: "other" },
+    { probe: "retrieval", depths: [8192] }, { depths: [8192], previous_depth: 32768 }, { depths: [0] }]) {
+    let refused = false;
+    try { submit(bad); } catch { refused = true; }
+    ok(`${prefix} rejects ${JSON.stringify(bad)}`, refused);
+  }
+}
+
 // 5. The row and the page.
+for (const prefix of ["Ctx", "One"]) {
+  const raw = { stage: "ladder", model: byId.model, knobs: deep };
+  const validated = run(node(`${prefix} · validate`), { input: [{ json: structuredClone(raw) }] })[0].json;
+  const saved = run(node(`${prefix} · fila`), { nodes: {
+    [`${prefix} · solicitud`]: raw, [`${prefix} · validate`]: validated,
+    [`${prefix} · opciones`]: { models }, [`${prefix} · estado`]: { stage: "ladder", state: "done" },
+  } })[0].json;
+  ok(`${prefix} logs inferred probe`, JSON.parse(saved.knobs).probe === "retrieval" &&
+    saved.knobs === JSON.stringify(validated.knobs) && !raw.knobs.probe);
+}
 const runJson = {
   id: "20261210T101010Z-abcdef", stage: "battery", state: "done", created: "2026-12-10T10:10:10Z",
   duration_s: 812, verdict: "saved tg64=17.2 pp=88.4 (base tg64=16.9 pp=87.1)", result: { tg64: 17.2, pp: 88.4 },
@@ -198,6 +259,52 @@ ok("an unmeasured spec and ctx say no medido", (onlyBench.html.match(/no medido/
 
 // 6c. The recipe is the configuration, not the verdict: the flags the sidecar measured.
 const withTables = (row, tables) => ({ json: Object.assign({}, row.json, { tables: JSON.stringify(tables) }) });
+const proof = { arm: "none", kind: "retrieval", depth: 32768, served_ctx: 49152, turn: 0,
+  input_tokens: 32811, completion_tokens: 9, answer: "123456", expected: "123456", verified: true, rss: 101, hwm: 120, memavail: 9000 };
+const evidence = [proof, { ...proof, turn: 1, input_tokens: 32911, rss: 124, hwm: 140 }];
+const wrongAnswer = [proof, { ...evidence[1], answer: "<test>" }];
+const checked = { probe: "retrieval", depths: [4096, 8192], arms: "none ngram", turns: 1,
+  common: "-c 49152", fit_mib: 13000 };
+const complete = ["none", "ngram"].flatMap(arm => [[4096, 0], [8192, 0], [8192, 1]].map(([depth, turn]) =>
+  ({ ...proof, arm, depth, turn, input_tokens: depth + 43 + turn * 100 })));
+function ladderViews(knobs, evidence, state = "done") {
+  const request = { stage: "ladder", model: byId.model, knobs };
+  const validated = run(node("Ctx · validate"), { input: [{ json: structuredClone(request) }] })[0].json;
+  const saved = run(node("Ctx · fila"), { nodes: {
+    "Ctx · estado": { ...runJson, stage: "ladder", state, tables: { evidence } },
+    "Ctx · solicitud": request, "Ctx · validate": validated, "Ctx · opciones": { models },
+  } })[0].json;
+  const report = run(node("Report · página"), { input: [{ json: saved }],
+    nodes: { "Report · criterio": { label: "Model B" } } })[0].json;
+  return { saved: saved.html, report: report.html };
+}
+for (const [label, entries, valid] of [
+  ["all arms and turns", complete, true],
+  ["flag only", [{ kind: "retrieval", verified: true }], false],
+  ["missing arm", complete.slice(3), false], ["missing depth", complete.slice(1), false],
+  ["missing turn", complete.slice(0, -1), false], ["duplicate", [...complete, complete[0]], false],
+  ...[{ depth: 4097 }, { turn: 2 }, { answer: "123455" }, { expected: "", answer: "" },
+    { served_ctx: 65536 }, { input_tokens: 8192 }, { completion_tokens: 17 }, { verified: false },
+    { answer: "123457", expected: "123457" }, { hwm: undefined }, { kind: "image" }].map(change =>
+    [JSON.stringify(change), [...complete.slice(0, -1), { ...complete.at(-1), ...change }], false]),
+]) {
+  for (const [page, html] of Object.entries(ladderViews(checked, entries)))
+    ok(`${page} retrieval proof: ${label}`, html.includes("Retrieval verified") === valid);
+}
+const singleArm = { ...checked, depths: [32768], arms: "none" };
+for (const [state, entries, verified] of [["done", evidence, true], ["failed", evidence, false],
+  ["done", wrongAnswer, false], ["done", [proof, { ...evidence[1], verified: false }], false],
+  ["done", [{ ...proof, verified: false }], false], ["done", [], false],
+  ["done", [{ ...proof, kind: "image", encoding: "encoded" }], false]]) {
+  for (const [view, html] of Object.entries(ladderViews(singleArm, entries, state))) {
+    ok(`${view} retrieval verdict ${state} ${entries.length} expected ${verified}`, html.includes("Retrieval verified") === verified);
+    if (verified) ok(`${view} actual usage and turn growth`, ["32811", "32911", "49152", "completion_tokens",
+      "123456", "140", "<td>23</td>"].every(s => html.includes(s)));
+    if (entries === wrongAnswer) ok(`${view} escaped incorrect answer`,
+      html.includes("&lt;test&gt;") && html.includes("123456") && !html.includes("<test>"));
+    if (entries[0]?.kind === "image") ok("image encoding evidence", html.includes("encoded"));
+  }
+}
 const flagsRow = { json: Object.assign({}, rowOf("spec-grid", "2026-12-10T12:00:00Z", "winner    mtp_nmax2 pooled 1.043", "r3").json, { result: JSON.stringify({ winner: "mtp_nmax2_nmin1_pmin0" }) }) };
 const flagsPage2 = run(node("Report · página"), {
   input: [

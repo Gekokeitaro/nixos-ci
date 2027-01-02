@@ -32,7 +32,7 @@ criteria, and ends on a **form ending** page whose HTML comes from the query.
 |---|---|---|---|
 | Bench | form | `battery` | 2 min |
 | Spec | form | `probe` if arms, else `spec-grid` | 5 min |
-| Ctx | form | `ceiling`, or `ladder` if depths | 5 min |
+| Ctx | form | `ceiling`, or `ladder` with any ladder field | 5 min |
 | One | form | any of the five stages, knobs in JSON | 2 min |
 | Estado | form | nothing — reads `GET /runs` and the chosen run | — |
 | Report | form | data table query, no run | — |
@@ -48,6 +48,42 @@ axis`, refusing the pairs that name different calls, and **One** lists all six s
 included. `mtp-head` answers `embedded` / `absent` / `error`; `absent` is the only answer that asks
 for a draft model. The one thing still hand-run is `-n`/`DRYRUN=1`: a dry run prints no closing line,
 so the API would record it `failed`.
+
+### Checked ladders
+
+Use the **Ctx** fields or select `ladder` in **One** and paste the equivalent
+knobs. Both validate before `POST /runs`. Example (replace the fit estimate
+and projector path with measured inputs):
+
+```json
+{"depths":[4096],"arms":"none","probe":"image","fit_mib":13500,
+ "common":"--ctx-size 32768 --mmproj /models/m/mmproj.gguf","turn":32,"turns":2}
+```
+
+`image` pairs a fixed blue PNG with a text control. A projector requires
+`arms: "none"`; keep DFlash separate, including the `-mm` and `-mmu`
+projector aliases on legacy fills. `retrieval` checks a session key.
+Routine text fills through 16384 can omit `probe` and `fit_mib`. Deeper
+requests always use retrieval: send `[32768]` alone, then `[49152]` with
+`previous_depth: 32768`, then `[61440]` with `previous_depth: 49152`.
+Attest the preceding depth only after reviewing its evidence.
+
+For checked runs supply `fit_mib` from 1 to 14336 (16 GiB minus 2 GiB reserve)
+and the served `--ctx-size` in `common`: 32768, 49152 or 65536. Both forms
+require `max(depths) + turn + 256 * turns + 255 + overhead < ctx`.
+`turn` defaults to 16 output tokens, `turns` to zero extra blocks. Allow
+255 tokens for rounding and 2048 for image framing (256 otherwise).
+The runner checks the calibrated blocks and actual served context.
+
+The completion page and **Report** show `tables.evidence` by run and turn:
+requested depth, actual input and completion tokens, served context, answers,
+encoding evidence, RSS change from turn zero, peak process VmHWM and available
+memory. The row stores the validated knobs, including inferred retrieval.
+For a completed retrieval run, both pages check every requested arm and
+depth in runner order, with extra turns only on each arm's last depth.
+Each turn needs the same six-digit key for that depth, increasing input
+usage, bounded output, the requested window and memory readings. A bare
+`verified` flag or missing request metadata cannot establish retrieval.
 
 Every completion page carries the same style block (`.wrap`, `.card`, state chips) and one shape:
 title, metadata grid, the evidence in cards, the log behind a `<details>`. The report ends with

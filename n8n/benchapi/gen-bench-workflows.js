@@ -49,9 +49,107 @@ const model = typed ? (typed.startsWith('/') ? typed : '/models/' + typed) : ((p
 if (!model) throw new Error('Sin modelo: elige uno servido o escribe la ruta de un GGUF dentro de /models');`;
 
 // The completion-page chrome is shared; the bench page needs no extra rule.
-const CHROME = ESC + page();
+// rss-ladder.sh emits one pass per arm, extending only the final depth.
+function retrievalProof(tables, knobs) {
+  if (!knobs || knobs.probe !== "retrieval") return false;
+  const { depths = [4096, 8192, 16384], arms = "none ngram", turns = 0, turn = 16, common } = knobs;
+  const ctx = Number(/(?:^|\s)(?:-c|--ctx-size)\s+(32768|49152|65536)(?:\s|$)/.exec(common)?.[1]);
+  if (!ctx || !Array.isArray(depths) || !depths.length || typeof arms !== "string" ||
+      !Number.isSafeInteger(turns) || turns < 0 || !Number.isSafeInteger(turn) || turn < 1) return false;
+  const names = arms.trim().split(/\s+/);
+  const { evidence, guard } = tables;
+  if (evidence.length !== names.length * (depths.length + turns) ||
+      (guard && (guard.probe !== "retrieval" || guard.window !== ctx))) return false;
+  const positive = n => Number.isSafeInteger(n) && n > 0;
+  let i = 0;
+  for (const arm of names) {
+    for (const [j, depth] of depths.entries()) {
+      let previous = 0, key;
+      const last = j === depths.length - 1 ? turns : 0;
+      for (let t = 0; t <= last; t++) {
+        const r = evidence[i++];
+        if (!arm || !positive(depth) || r?.arm !== arm || r.depth !== depth || r.turn !== t ||
+            r.kind !== "retrieval" || r.verified !== true || r.failure || r.served_ctx !== ctx ||
+            !positive(r.input_tokens) || r.input_tokens < depth || r.input_tokens <= previous ||
+            r.input_tokens + turn >= ctx || !positive(r.completion_tokens) || r.completion_tokens > turn ||
+            typeof r.expected !== "string" || !/^[1-9]\d{5}$/.test(r.expected) || r.answer !== r.expected ||
+            (t && key !== r.expected) || !positive(r.rss) || !positive(r.hwm) || !positive(r.memavail)) return false;
+        key = r.expected;
+        previous = r.input_tokens;
+      }
+    }
+  }
+  return true;
+}
+
+const CHROME = ESC + page() + `
+${retrievalProof}
+function ladderEvidence(state, tables, id, knobs) {
+  const rows = tables?.evidence;
+  if (!Array.isArray(rows) || !rows.length) return '';
+  const verified = state === 'done' && retrievalProof(tables, knobs);
+  const keys = ['arm', 'kind', 'depth', 'served_ctx', 'turn', 'input_tokens', 'completion_tokens',
+    'answer', 'expected', 'encoding', 'verified', 'rss', 'rss_delta', 'hwm', 'memavail'];
+  const base = new Map();
+  return '<h3>Ladder · ' + esc(id) + '</h3>' + (verified ? '<p>Retrieval verified</p>' : '')
+    + '<table><tr>' + keys.map(k => '<th>' + k + '</th>').join('') + '</tr>'
+    + rows.map(r => {
+      if (!r) return '';
+      const key = [r.arm, r.kind, r.depth].join('/');
+      if (r.turn === 0) base.set(key, r.rss);
+      const delta = base.has(key) ? r.rss - base.get(key) : '';
+      return '<tr>' + keys.map(k => '<td>' + esc(k === 'rss_delta' ? delta : r[k]) + '</td>').join('') + '</tr>';
+    }).join('') + '</table>';
+}`;
 
 // ---------------------------------------------------------------------------- one stage section
+
+// Embedded in both request paths, immediately before POST /runs. Mirrors benchapi/ladder.go.
+function guardLadder(request) {
+  if (request.stage !== "ladder") return request;
+  const k = request.knobs;
+  const { depths = [16384], common = "", arms = "", turn = 16, turns = 0 } = k;
+  if (!Array.isArray(depths) || !depths.length || !depths.every(d => Number.isSafeInteger(d) && d > 0))
+    throw new Error("Supply positive integer depths");
+  const depth = Math.max(...depths);
+  if (typeof common !== "string" || typeof arms !== "string" ||
+      (/(?:^|\s)(?:-mmu?(?==|\s|$)|--mmproj)/i.test(common) && /dflash/i.test(common + " " + arms)))
+    throw new Error("Keep DFlash separate from the projector");
+  if (k.probe !== undefined && !["image", "retrieval"].includes(k.probe))
+    throw new Error("Choose image or retrieval");
+  if (depth > 16384) {
+    const steps = [32768, 49152, 61440];
+    const i = steps.indexOf(depth);
+    if (i < 0 || depths.length !== 1 || k.previous_depth !== steps[i - 1] || k.probe === "image")
+      throw new Error("Request one depth in order: 32768, 49152, 61440; supply previous_depth after the first");
+    k.probe = "retrieval";
+  } else if (k.previous_depth !== undefined) {
+    throw new Error("previous_depth requires a finalist");
+  }
+  if (!k.probe && k.fit_mib === undefined) return request;
+  if (!Number.isInteger(k.fit_mib) || k.fit_mib < 1 || k.fit_mib > 14336)
+    throw new Error("fit_mib must be 1..14336");
+  const allowed = ["none", "mtp", "ngram", "ngram128", "mtp-ngram", "dspark", "dflash", "draft-simple"];
+  if (k.arms !== undefined && !arms.trim().split(/\s+/).every(a => allowed.includes(a)))
+    throw new Error("Unknown ladder arm");
+  let ctx, projector;
+  const flags = common.trim().split(/\s+/);
+  for (let i = 0; i < flags.length; i += 2) {
+    const value = flags[i + 1];
+    if (["--ctx-size", "-c"].includes(flags[i]) && !ctx && ["32768", "49152", "65536"].includes(value))
+      ctx = Number(value);
+    else if (flags[i] === "--mmproj" && !projector && /^\/models\/[\w][\w.-]*\/[\w][\w.-]*\.gguf$/.test(value))
+      projector = value;
+    else throw new Error("Use --ctx-size 32768, 49152 or 65536 and optional --mmproj /models/folder/file.gguf");
+  }
+  if ((k.probe === "image" && !projector) || (projector && arms !== "none"))
+    throw new Error("Image requires --mmproj; use arms none with a projector");
+  const overhead = k.probe === "image" ? 2048 : 256;
+  if (!ctx || !Number.isInteger(turn) || !Number.isInteger(turns) || turn < 1 || turns < 0 ||
+      depth + turn + 256 * turns + 255 + overhead >= ctx)
+    throw new Error("Insufficient window headroom or invalid turn count");
+  return request;
+}
 
 function stageSection({ prefix, title, stageJs, fieldsJs, minutes, note, columnX }) {
   const n = (s) => `${prefix} · ${s}`;
@@ -81,7 +179,8 @@ function stageSection({ prefix, title, stageJs, fieldsJs, minutes, note, columnX
 const pages = $input.all();
 const log = pages.map((p) => p.json.text || '').join('');
 const run = $('${n("estado")}').first().json;
-const sent = $('${n("solicitud")}').first().json;
+const request = $('${n("solicitud")}').first().json;
+const sent = request.stage === 'ladder' ? $('${n("validate")}').first().json : request;
 const tail = log.length > 20000 ? log.slice(-20000) : log;
 const result = run.result ? JSON.stringify(run.result, null, 2) : '';
 const html = STYLE + '<div class="wrap"><h2>' + esc(run.stage) + ' ' + chip(run.state) + '</h2>'
@@ -90,6 +189,7 @@ const html = STYLE + '<div class="wrap"><h2>' + esc(run.stage) + ' ' + chip(run.
           ['Duración', esc(run.duration_s) + ' s']])
   + '<h3>Veredicto</h3>' + card(run.stage, '<pre>' + esc(run.verdict || run.error || '(sin veredicto)') + '</pre>')
   + (result ? '<h3>Resultado</h3>' + card('result', '<pre>' + esc(result) + '</pre>') : '')
+  + (run.stage === 'ladder' ? ladderEvidence(run.state, run.tables, run.id, sent.knobs) : '')
   + '<h3>Log</h3><p class="sub">cola de ' + log.length + ' bytes</p>'
   + '<details><pre>' + esc(tail) + '</pre></details></div>';
 return [{ json: {
@@ -143,6 +243,11 @@ return [{ json: {
     [n("fila")]: { main: [[{ node: n("registro"), type: "main", index: 0 }]] },
     [n("registro")]: { main: [[{ node: n("fin"), type: "main", index: 0 }]] },
   };
+  if (prefix === "Ctx" || prefix === "One") {
+    nodes.push(code(n("validate"), `return [{ json: (${guardLadder})($input.first().json) }];`, [columnX + 990, y + 180]));
+    connections[n("validate")] = connections[n("solicitud")];
+    connections[n("solicitud")] = { main: [[{ node: n("validate"), type: "main", index: 0 }]] };
+  }
   return { nodes, connections };
 }
 
@@ -175,7 +280,14 @@ const ctxFields = `(models) => [
   { fieldLabel: 'GGUF (ruta)', requiredField: false, placeholder: '/models/<carpeta>/<fichero>.gguf' },
   { fieldLabel: 'ceiling', fieldType: 'number', requiredField: false, defaultValue: 65536 },
   { fieldLabel: 'budget_mib', fieldType: 'number', requiredField: false },
-  { fieldLabel: 'depths', requiredField: false, placeholder: 'vacío = ceiling; si no, 8192 16384 32768' },
+  { fieldLabel: 'depths', placeholder: '8192 16384 or one finalist: 32768, then 49152, then 61440' },
+  { fieldLabel: 'probe', fieldType: 'dropdown', fieldOptions: { values: [{ option: 'image' }, { option: 'retrieval' }] } },
+  { fieldLabel: 'fit_mib', fieldType: 'number', placeholder: '1..14336 (2 GiB reserve)' },
+  { fieldLabel: 'previous_depth', fieldType: 'number', placeholder: '32768 for 49152; 49152 for 61440' },
+  { fieldLabel: 'common', placeholder: '--ctx-size 32768 --mmproj /models/m/mmproj.gguf' },
+  { fieldLabel: 'arms', placeholder: 'none with --mmproj' },
+  { fieldLabel: 'turn', fieldType: 'number', placeholder: 'Output tokens (16)' },
+  { fieldLabel: 'turns', fieldType: 'number', placeholder: 'Extra turns (0)' },
 ];`;
 
 const oneFields = `(models) => [
@@ -271,7 +383,7 @@ addSection(stageSection({
     "  battery    device, load_mode, threads",
     "  mtp-head   (ninguno: responde embedded | absent | error)",
     "  ceiling    budget_mib, reserve_mib, floor, ceiling, step, arms, health",
-    "  ladder     arms, depths, cache, turns, turn",
+    "  ladder     arms, depths, cache, turns, turn, probe, common, fit_mib, previous_depth",
     "  probe      arms",
     "  spec-grid  axis, phase",
     "",
@@ -302,13 +414,19 @@ if (axis) { knobs.axis = axis; }
 if (phases.length) { knobs.phase = phases; }
 return [{ json: { stage: arms ? 'probe' : 'spec-grid', model, knobs } }];`,
   "Ctx": `const knobs = {};
-if (String(f.depths || '').trim()) {
+for (const key of ['probe', 'common', 'arms']) {
+  if (String(f[key] ?? '').trim()) knobs[key] = String(f[key]).trim();
+}
+for (const key of ['fit_mib', 'previous_depth', 'turn', 'turns']) {
+  if (String(f[key] ?? '').trim()) knobs[key] = Number(f[key]);
+}
+if (String(f.depths ?? '').trim()) {
   knobs.depths = String(f.depths).split(/[ ,]+/).filter(Boolean).map(Number);
-} else {
+} else if (!Object.keys(knobs).length) {
   knobs.ceiling = Number(String(f.ceiling || '65536').trim() || 65536);
   if (String(f.budget_mib || '').trim()) { knobs.budget_mib = Number(f.budget_mib); }
 }
-return [{ json: { stage: knobs.depths ? 'ladder' : 'ceiling', model, knobs } }];`,
+return [{ json: { stage: 'ceiling' in knobs ? 'ceiling' : 'ladder', model, knobs } }];`,
   "One": `let knobs = {};
 const raw = String(f['knobs (JSON)'] || '').trim();
 if (raw) { try { knobs = JSON.parse(raw); } catch (e) { throw new Error('knobs no es JSON válido: ' + e.message); } }
@@ -600,6 +718,7 @@ return [{ json: { html:
   STYLE + '<div class="wrap"><h2>' + esc(model) + '</h2>'
   + '<p class="sub">' + rows.length + ' ejecución(es) · ' + Object.keys(latest).length + ' etapa(s) medida(s)</p>'
   + '<h3>Presets para el .nix (tres objetivos, lo mejor medido de cada etapa)</h3>' + recipe
+  + rows.filter(r => r.stage === 'ladder').map(r => ladderEvidence(r.state, parse(r.tables), r.run_id, parse(r.knobs))).join('')
   + '<h3>Ejecuciones</h3><table>'
   + '<tr><th>Fecha</th><th>Etapa</th><th>Estado</th><th>Veredicto</th><th>Duración</th><th>Run</th></tr>'
   + table + '</table>'
