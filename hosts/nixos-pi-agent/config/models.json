@@ -322,6 +322,22 @@
           "thinkingLevelMap": {
             "medium": "high"
           }
+        },
+        {
+          "id": "llamacpp/Ora Computing Qwen4 35B A3B DFlash2 Ora 2.6bpw",
+          "reasoning": true,
+          "contextWindow": 32768,
+          "thinkingLevelMap": {
+            "medium": "high"
+          }
+        },
+        {
+          "id": "llamacpp/Ora Computing Qwen4 35B A3B MTP Ora 2.6bpw",
+          "reasoning": true,
+          "contextWindow": 32768,
+          "thinkingLevelMap": {
+            "medium": "high"
+          }
         }
       ]
     }

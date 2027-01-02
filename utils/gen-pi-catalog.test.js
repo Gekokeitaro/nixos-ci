@@ -46,6 +46,19 @@ test("the pi catalogue lists only the 32k reasoning base for Ora Qwen4", () => {
   ]);
 });
 
+test("Ora Qwen4 CORE diagnostics retain the base effort mapping and window on refresh", () => {
+  const catalog = require("../hosts/nixos-pi-agent/config/models.json");
+  const prefix = "llamacpp/Ora Computing Qwen4 35B A3B ";
+  const expected = ["", "DFlash2 ", "MTP "].map((variant) => ({
+    id: prefix + variant + "Ora 2.6bpw", reasoning: true, contextWindow: 32768,
+    thinkingLevelMap: { medium: "high" },
+  }));
+  for (const c of [catalog, buildCatalog(catalog, [])]) {
+    assert.deepEqual(c.providers["llama-swap"].models.filter((m) =>
+      m.id.startsWith(prefix) && m.id.includes("2.6bpw")), expected);
+  }
+});
+
 test("catalog refresh keeps the effort mapping on its base and aliases only", () => {
   const catalog = structuredClone(staticCatalog);
   catalog.providers["llama-swap"].models[0].thinkingLevelMap = { medium: "high" };
